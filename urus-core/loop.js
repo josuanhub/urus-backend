@@ -6,6 +6,10 @@
  *   - para usar una herramienta responde un JSON {"tool":"...","input":{...}}
  *   - cuando termina, responde texto normal (markdown). Así el texto largo nunca rompe un JSON.
  * Los pasos sin dependencias entre sí corren en paralelo (máximo 3 a la vez).
+ *
+ * v2.1 — ENTREGA REAL: un paso no se da por terminado si el agente solo ANUNCIÓ lo que iba a hacer
+ *   ("Primero verifico…"). Se le pide hasta 2 veces que haga el trabajo; si no lo hace, el paso
+ *   queda como FALLIDO (no como entregado) y el run termina como 'completed_with_issues'.
  */
 'use strict';
 
@@ -16,6 +20,20 @@ const Memory = require('./memory');
 
 const MAX_TOOL_ROUNDS = 3;
 const MAX_PARALLEL = 3;
+const MAX_NUDGES = 2; // veces que se le exige al agente que haga el trabajo antes de dar el paso por fallido
+
+// ¿El texto es solo una promesa/anuncio y no el trabajo? (heurística conservadora)
+const PROMISE_RE = /^\W*(primero|antes de|voy a|déjame|dejame|permíteme|permiteme|procedo|a continuación|ahora (voy|procedo)|verifico|reviso|consulto|busco|empiezo|comienzo|necesito (verificar|revisar|consultar|buscar))\b/i;
+function looksIncomplete(text) {
+  const t = String(text || '').trim();
+  if (t.length < 150) return true;
+  if (t.length < 700 && (PROMISE_RE.test(t) || /(:|…|\.\.\.)\s*$/.test(t))) return true;
+  return false;
+}
+
+const NUDGE = 'Tu respuesta anterior solo anuncia lo que vas a hacer y no contiene el trabajo. No anuncies ni prometas. ' +
+  'Si necesitas datos y tienes herramientas, responde ahora ÚNICAMENTE con el JSON de la herramienta. ' +
+  'Si no, entrega AHORA el resultado FINAL completo y listo para usar.';
 
 function clip(v, n) {
   let s;
@@ -47,6 +65,7 @@ function toolProtocol(toolNames) {
     '- Para usar una herramienta responde ÚNICAMENTE con un JSON: {"tool":"nombre","input":{...}} — sin texto antes ni después.',
     '- Recibirás el resultado y podrás llamar otra herramienta o terminar.',
     '- Cuando tengas lo necesario, responde con tu resultado FINAL en texto normal (markdown), sin JSON.',
+    '- Nunca anuncies lo que vas a hacer: o llamas la herramienta, o entregas el resultado.',
     '- Nunca inventes datos: si una herramienta falla o no hay dato, dilo en el resultado.',
   ].join('\n');
 }
@@ -93,6 +112,7 @@ async function runAgentStep(step, rc) {
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
   const toolsUsed = [];
   const models = new Set();
+  let nudges = 0;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const r = await Models.callRoute(agent.route, {
@@ -103,10 +123,23 @@ async function runAgentStep(step, rc) {
     models.add(r.provider + '/' + r.model);
 
     const call = tools.length ? parseToolCall(r.text, tools) : null;
-    if (!call) return { output: r.text, tools_used: toolsUsed, model: [...models].join(', ') };
+    if (!call) {
+      if (looksIncomplete(r.text)) {
+        if (nudges < MAX_NUDGES) {
+          nudges++;
+          await rc.emit('step_retry', { step: step.id, attempt: nudges, reason: 'solo anunció lo que iba a hacer' });
+          messages.push({ role: 'assistant', content: r.text });
+          messages.push({ role: 'user', content: NUDGE });
+          round--; // insistir no gasta el presupuesto de herramientas (está acotado por MAX_NUDGES)
+          continue;
+        }
+        return { output: r.text, incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
+      }
+      return { output: r.text, tools_used: toolsUsed, model: [...models].join(', ') };
+    }
 
     if (round === MAX_TOOL_ROUNDS) {
-      return { output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', tools_used: toolsUsed, model: [...models].join(', ') };
+      return { output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
     }
 
     messages.push({ role: 'assistant', content: r.text });
@@ -133,7 +166,7 @@ async function runAgentStep(step, rc) {
         : 'La herramienta ' + call.tool + ' falló: ' + res.error + '. Intenta otra cosa o entrega el resultado con lo que tengas, indicando la limitación.\n\n' + tail,
     });
   }
-  return { output: '', tools_used: toolsUsed, model: [...models].join(', ') };
+  return { output: '', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
 }
 
 async function runPanel(step, rc) {
@@ -176,6 +209,9 @@ async function runStep(step, rc) {
     const agent = Registry.getAgent(step.agent);
     if (!agent) throw new Error("agente '" + step.agent + "' no existe");
     const r = agent.type === 'panel' ? await runPanel(step, rc) : await runAgentStep(step, rc);
+    if (r.incomplete) {
+      throw new Error('el agente no entregó el trabajo (solo anunció lo que iba a hacer): ' + clip(String(r.output || '').replace(/\s+/g, ' ').trim(), 120));
+    }
     const out = { title: step.title, agent: step.agent, skill: step.skill, output: r.output, tools_used: r.tools_used || [], model: r.model, ms: Date.now() - t0 };
     await rc.emit('step_done', { step: step.id, agent: step.agent, ms: out.ms, tools: out.tools_used.length });
     return out;
@@ -206,6 +242,7 @@ const SYNTH_SYSTEM = [
   'Eres URUS MASTER. Entregas al Operador el resultado final de un trabajo hecho por varios agentes.',
   'Escribe en español, directo, con estructura clara (markdown ligero). Sin relleno ni frases de coach.',
   'Usa SOLO lo que está en los resultados de los pasos. No agregues datos nuevos. Si un paso falló o falta información, dilo.',
+  'Si lo pedido (un mensaje, una lista, un guion…) no está en los resultados, NO lo inventes: indica claramente que falta.',
   'Cierra siempre con una sección "Siguiente movimiento" con UNA acción concreta.',
 ].join('\n');
 
@@ -235,7 +272,8 @@ const QA_SYSTEM = [
   'Marca passed=false SOLO si ocurre alguno de estos casos:',
   '(a) no responde a lo que el Operador pidió;',
   '(b) afirma hechos del mundo real (cifras, fechas, nombres, URLs) que NO aparecen en los resultados de los pasos — esto aplica a investigación y datos, NO a contenido creativo ni propuestas;',
-  '(c) contradice los resultados de los pasos.',
+  '(c) contradice los resultados de los pasos;',
+  '(d) NO contiene el producto concreto que se pidió, listo para usar (por ejemplo: pidió un mensaje, una lista o un guion y el entregable solo describe cómo se haría, promete verificar algo o anuncia lo que hará).',
   'No marques fallas por estilo. Responde SOLO JSON: {"passed": true|false, "issues": ["..."], "verdict": "una frase"}',
 ].join('\n');
 
@@ -311,6 +349,13 @@ async function runPlan({ runId, intent, plan, context, projectId, emit }) {
     }
   }
   qa.revised = revised;
+
+  // Un paso fallido NUNCA se esconde: el run no puede quedar 'completed' si falta parte del trabajo.
+  const failedSteps = plan.steps.filter((s) => rc.outputs[s.id] && rc.outputs[s.id].failed);
+  if (failedSteps.length) {
+    qa.passed = false;
+    qa.issues = [...(qa.issues || []), ...failedSteps.map((s) => 'El paso ' + s.id + ' (' + s.title + ') no entregó resultado: ' + rc.outputs[s.id].error)];
+  }
   await safeEmit('qa_done', { passed: qa.passed, revised });
 
   const models = new Set();
@@ -320,10 +365,11 @@ async function runPlan({ runId, intent, plan, context, projectId, emit }) {
   }
   if (synthModel) models.add(synthModel);
 
+  // Solo lo verificado entra a la memoria como resultado; lo incompleto se marca para no contaminarla.
   try {
     await Memory.save({
-      content: 'Intención: ' + intent + '\n\nResultado:\n' + clip(deliverable, 3000),
-      type: 'run_result', projectId, runId, agent: 'master',
+      content: 'Intención: ' + intent + '\n\nResultado' + (qa.passed ? '' : ' (INCOMPLETO — revisar)') + ':\n' + clip(deliverable, 3000),
+      type: qa.passed ? 'run_result' : 'run_incomplete', projectId, runId, agent: 'master',
     });
   } catch (e) {
     console.warn('[OS loop] no se pudo guardar en memoria:', e.message);
@@ -339,4 +385,4 @@ async function runPlan({ runId, intent, plan, context, projectId, emit }) {
   };
 }
 
-module.exports = { runPlan, parseToolCall, buildContextText };
+module.exports = { runPlan, parseToolCall, buildContextText, looksIncomplete };
