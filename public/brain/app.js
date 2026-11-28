@@ -85,6 +85,9 @@
       case 'qa_done': return ev.passed ? 'Calidad aprobada' : 'Calidad: se corrigió algo';
       case 'done': return 'Listo';
       case 'failed': return 'Falló: ' + (ev.error || '');
+      case 'step_retry': return 'Un agente solo prometió; se le pide que haga el trabajo (intento ' + ev.attempt + ')';
+      case 'step_failed': return 'Un paso no entregó resultado: ' + (ev.step || '');
+      case 'qa_revision': return 'Corrigiendo el informe según la revisión';
       default: return null;
     }
   }
@@ -171,7 +174,12 @@
           li.textContent = t; if (evs[seen].type === 'done') li.className = 'done';
           $('log').appendChild(li);
         }
-        if (run.status === 'completed') { stop(); $('run').disabled = false; setState('Completado.'); show(run); }
+        if (run.status === 'completed' || run.status === 'completed_with_issues') {
+          stop(); $('run').disabled = false;
+          var qa = (run.result && run.result.qa) || {};
+          setState(run.status === 'completed' ? 'Completado.' : 'Terminó con observaciones: ' + ((qa.issues || []).join(' · ') || 'revisa el resultado antes de usarlo'));
+          show(run);
+        }
         else if (run.status === 'needs_input') { stop(); $('run').disabled = false; setState('Necesita más datos: ' + ((run.result && run.result.question) || 'aclara tu encargo')); }
         else if (run.status === 'failed') { stop(); $('run').disabled = false; setState('Falló: ' + (run.error || 'sin detalle')); }
       }).catch(fail);
@@ -209,7 +217,7 @@
   var fmt = function (d) { try { return new Date(d).toLocaleString('es'); } catch (e) { return ''; } };
 
   /* ---- historial ---- */
-  var STATUS = { completed: 'completado', failed: 'falló', running: 'en curso', planning: 'planificando', needs_input: 'necesita datos' };
+  var STATUS = { completed: 'completado', failed: 'falló', completed_with_issues: 'con observaciones', running: 'en curso', planning: 'planificando', needs_input: 'necesita datos' };
   function loadHist() {
     var box = $('histList'); box.textContent = 'Cargando…';
     api('/runs?limit=30&project=' + encodeURIComponent(current.slug)).then(function (d) {
