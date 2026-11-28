@@ -3102,7 +3102,6 @@ await pool.query(`
   `);
 
   // ---------- MULTI-CLIENTE: conexiones WhatsApp por cliente ----------
-  await pool.query(`DROP TABLE IF EXISTS wa_connections CASCADE;`);
   
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wa_connections (
@@ -3247,7 +3246,7 @@ await pool.query(`ALTER TABLE dealer_inventory ADD COLUMN IF NOT EXISTS estado_v
 console.log("✅ Dealer OS tables ready");
 
   // ===== TABLA DEALERS (faltaba) — registra a Iván =====
-  await pool.query(`DROP TABLE IF EXISTS dealers CASCADE;`);
+  
   await pool.query(`
     CREATE TABLE IF NOT EXISTS dealers (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
