@@ -1,14 +1,6 @@
 /**
  * URUS OS v2 — ROUTES
- * Montaje en server.js (una línea):
- *   app.use("/v1/os-brain", require("./urus-core/routes")({ pool, openai }));
- *
- * Auth: header x-studio-password (el mismo que Studio y /urus). También acepta x-os-brain-key.
- *
- * POST /intent NO te hace esperar: responde al instante con un run_id y trabaja en segundo plano.
- * Tú consultas GET /run/:id y ves el progreso (events) y el resultado cuando termina.
- *
- * v2.1 — PATCH /projects/:ref (editar) y DELETE /projects/:ref (eliminar), para la pantalla /brain.
+ * Montaje: app.use("/v1/os-brain", require("./urus-core/routes")({ pool, openai }));
  */
 'use strict';
 
@@ -52,7 +44,16 @@ module.exports = function osRouter({ pool, openai }) {
   let active = 0;
   let cleaned = false;
 
-  // ── Auth ──  (falla cerrado: sin STUDIO_PASSWORD en Railway, este router no responde)
+  // Las vistas previas pertenecen a esta instancia del servidor.
+  const previews = new Map();
+  const previewLifetime = 30 * 60 * 1000;
+
+  function prunePreviews() {
+    for (const [id, preview] of previews) {
+      if (preview.expires <= Date.now()) previews.delete(id);
+    }
+  }
+
   router.use((req, res, next) => {
     const secret = process.env.STUDIO_PASSWORD;
     if (!secret) return res.status(503).json({ ok: false, error: 'STUDIO_PASSWORD no está definida en el servidor' });
@@ -62,9 +63,7 @@ module.exports = function osRouter({ pool, openai }) {
     return res.status(401).json({ ok: false, error: 'unauthorized' });
   });
 
-  // ── Runs que quedaron colgados por un redeploy: se marcan como fallidos (una vez por arranque).
-  //    Un proceso recién arrancado no tiene runs propios, así que todo 'planning'/'running' es huérfano.
-  //    (Si algún día corres 2 instancias a la vez, hay que cambiar esto.)
+  // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.
   router.use(async (req, res, next) => {
     if (!cleaned) {
       cleaned = true;
@@ -73,7 +72,7 @@ module.exports = function osRouter({ pool, openai }) {
           `UPDATE os_runs SET status = 'failed', error = 'interrumpido por reinicio del servidor', updated_at = now()
            WHERE status IN ('planning', 'running')`
         );
-      } catch (e) { cleaned = false; } // la tabla puede no existir aún en el primer arranque
+      } catch (e) { cleaned = false; }
     }
     next();
   });
@@ -83,7 +82,6 @@ module.exports = function osRouter({ pool, openai }) {
     res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 300) });
   });
 
-  // ── Helpers de runs ──
   const makeEmitter = (runId) => async (type, data = {}) => {
     try {
       await pool.query(
@@ -92,19 +90,23 @@ module.exports = function osRouter({ pool, openai }) {
       );
     } catch (e) { console.warn('[OS] no se pudo registrar evento:', e.message); }
   };
+
   const setStatus = (runId, status) =>
     pool.query(`UPDATE os_runs SET status = $2, updated_at = now() WHERE id = $1`, [runId, status]);
+
   const finish = (runId, status, result) =>
     pool.query(`UPDATE os_runs SET status = $2, result = $3::jsonb, updated_at = now() WHERE id = $1`,
       [runId, status, JSON.stringify(result)]);
-  const getRun = async (runId) => (await pool.query(`SELECT * FROM os_runs WHERE id = $1`, [runId])).rows[0] || null;
 
-  async function executeRun(runId, intent, project) {
+  const getRun = async (runId) =>
+    (await pool.query(`SELECT * FROM os_runs WHERE id = $1`, [runId])).rows[0] || null;
+
+  async function executeRun(runId, intent, project, approved) {
     const emit = makeEmitter(runId);
     let timer;
     try {
       const work = (async () => {
-        const understood = await Master.understand({ intent, project });
+        const understood = approved || await Master.understand({ intent, project });
         await pool.query(`UPDATE os_runs SET plan = $2::jsonb, updated_at = now() WHERE id = $1`,
           [runId, JSON.stringify({ ...understood.plan, warnings: understood.warnings, planner: understood.planner })]);
         await emit('plan_ready', {
@@ -124,12 +126,15 @@ module.exports = function osRouter({ pool, openai }) {
         await finish(runId, result.status, result);
         await emit('done', { status: result.status, elapsed_s: result.elapsed_s });
       })();
-      const deadline = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('el run superó el límite de 8 minutos')), RUN_DEADLINE_MS); });
+      const deadline = new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error('el run superó el límite de 8 minutos')), RUN_DEADLINE_MS);
+      });
       await Promise.race([work, deadline]);
     } catch (e) {
       const msg = String(e.message || e).slice(0, 1000);
       console.error('[OS] run', runId, 'falló:', msg);
-      await pool.query(`UPDATE os_runs SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [runId, msg]).catch(() => {});
+      await pool.query(`UPDATE os_runs SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`,
+        [runId, msg]).catch(() => {});
       await emit('failed', { error: msg.slice(0, 300) });
     } finally {
       clearTimeout(timer);
@@ -140,13 +145,13 @@ module.exports = function osRouter({ pool, openai }) {
   async function resolveProject(ref, res) {
     if (!ref) return { project: null };
     const project = await Master.loadProject(String(ref));
-    if (!project) { res.status(404).json({ ok: false, error: 'proyecto no encontrado: ' + ref }); return { stop: true }; }
+    if (!project) {
+      res.status(404).json({ ok: false, error: 'proyecto no encontrado: ' + ref });
+      return { stop: true };
+    }
     return { project };
   }
 
-  // ═════════ ENDPOINTS ═════════
-
-  // Estado general: qué proveedores y herramientas están vivos
   router.get('/status', wrap(async (req, res) => {
     const chains = {};
     for (const route of Object.keys(Registry.CHAINS)) {
@@ -163,7 +168,6 @@ module.exports = function osRouter({ pool, openai }) {
 
   router.get('/registry', (req, res) => res.json({ ok: true, registry: Registry.fullSnapshot() }));
 
-  // Crea los 4 proyectos iniciales (idempotente)
   router.post('/seed', wrap(async (req, res) => {
     const created = [];
     for (const p of SEED_PROJECTS) {
@@ -200,7 +204,6 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, projects: r.rows });
   }));
 
-  // Editar un proyecto (nombre, descripción, instrucciones permanentes)
   router.patch('/projects/:ref', wrap(async (req, res) => {
     const { project, stop } = await resolveProject(req.params.ref, res);
     if (stop) return;
@@ -217,7 +220,6 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, project: r.rows[0] });
   }));
 
-  // Eliminar un proyecto (sus runs quedan guardados, sin proyecto)
   router.delete('/projects/:ref', wrap(async (req, res) => {
     const { project, stop } = await resolveProject(req.params.ref, res);
     if (stop) return;
@@ -225,40 +227,83 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, deleted: project.slug });
   }));
 
-  // Solo planifica (no ejecuta nada): sirve para ver qué haría el OS antes de gastar tokens
   router.post('/plan', wrap(async (req, res) => {
     const intent = String(req.body && req.body.intent || '').trim();
     if (!intent || intent.length > 4000) return res.status(400).json({ ok: false, error: 'intent requerido (máx 4000 caracteres)' });
     const { project, stop } = await resolveProject(req.body.project || req.body.project_id, res);
     if (stop) return;
     const u = await Master.understand({ intent, project });
-    res.json({ ok: true, plan: u.plan, warnings: u.warnings, planner: u.planner,
+
+    let previewId = null;
+    if (req.body.review === true && !u.plan.needs_clarification) {
+      prunePreviews();
+      if (previews.size >= 128) return res.status(429).json({ ok: false, error: 'Demasiadas vistas previas abiertas. Intenta más tarde.' });
+      previewId = crypto.randomUUID();
+      previews.set(previewId, {
+        intent, projectId: project ? project.id : null,
+        understood: u, expires: Date.now() + previewLifetime,
+      });
+    }
+    res.json({ ok: true, preview_id: previewId, plan: u.plan, warnings: u.warnings, planner: u.planner,
       context_used: { personal: u.context.personal.length, project_memory: u.context.project_memory.length } });
   }));
 
-  // EL PRINCIPAL: intención → plan → ejecución → verificación → memoria
+  // El ID de la vista previa identifica también su ejecución.
+  router.post('/approve', wrap(async (req, res) => {
+    const { preview_id: id, intent, project: ref } = req.body || {};
+    if (!UUID_RE.test(id || '')) return res.status(400).json({ ok: false, error: 'Revisa el plan antes de aprobar.' });
+    const { project, stop } = await resolveProject(ref, res);
+    if (stop) return;
+    const projectId = project ? project.id : null;
+    const reply = () => res.status(202).json({ ok: true, run_id: id, poll: '/v1/os-brain/run/' + id });
+    const matches = (savedIntent, savedProject) => savedIntent === intent && savedProject === projectId;
+    const existing = await getRun(id);
+    if (existing && matches(existing.intent, existing.project_id)) return reply();
+    prunePreviews();
+    const preview = previews.get(id);
+    if (!preview || !matches(preview.intent, preview.projectId)) {
+      return res.status(409).json({ ok: false, error: 'Esta vista previa ya no está disponible para este encargo. Vuelve a revisar el plan.' });
+    }
+    if (active >= MAX_ACTIVE_RUNS) return res.status(429).json({ ok: false, error: 'Hay tres encargos activos. Intenta más tarde.' });
+    active++;
+    let started = false;
+    try {
+      const ins = await pool.query(
+        `INSERT INTO os_runs (id, project_id, intent, status) VALUES ($1, $2, $3, 'planning') ON CONFLICT (id) DO NOTHING RETURNING id`,
+        [id, projectId, intent]
+      );
+      if (ins.rowCount) {
+        started = true;
+        executeRun(id, intent, project, preview.understood);
+      }
+      previews.delete(id);
+      return reply();
+    } finally {
+      if (!started) active--;
+    }
+  }));
+
+  // Ejecución directa cuando el Operador no pide revisión previa.
   router.post('/intent', wrap(async (req, res) => {
     const intent = String(req.body && req.body.intent || '').trim();
     if (!intent || intent.length > 4000) return res.status(400).json({ ok: false, error: 'intent requerido (máx 4000 caracteres)' });
     if (active >= MAX_ACTIVE_RUNS) return res.status(429).json({ ok: false, error: 'hay ' + active + ' runs activos; espera a que termine uno' });
-    active++; // el cupo se reserva EN EL MISMO INSTANTE en que se revisa (si no, pedidos simultáneos se cuelan)
+    active++;
     let started = false;
     try {
       const { project, stop } = await resolveProject(req.body.project || req.body.project_id, res);
       if (stop) return;
-
       const ins = await pool.query(
         `INSERT INTO os_runs (project_id, intent, status) VALUES ($1, $2, 'planning') RETURNING id`,
         [project ? project.id : null, intent]
       );
       const runId = ins.rows[0].id;
-      started = true; // desde aquí executeRun libera el cupo cuando termine
-
+      started = true;
       if (req.body.sync === true) {
         await executeRun(runId, intent, project);
         return res.json({ ok: true, run: await getRun(runId) });
       }
-      executeRun(runId, intent, project); // segundo plano
+      executeRun(runId, intent, project);
       return res.status(202).json({ ok: true, run_id: runId, status: 'planning', poll: '/v1/os-brain/run/' + runId });
     } finally {
       if (!started) active = Math.max(0, active - 1);
@@ -282,7 +327,7 @@ module.exports = function osRouter({ pool, openai }) {
     }
     const r = await pool.query(
       `SELECT id, project_id, intent, status, created_at, updated_at FROM os_runs
-       WHERE ($1::uuid IS NULL OR project_id = $1::uuid) ORDER BY created_at DESC LIMIT $2`,
+       WHERE ($1::uuid IS NULL OR project_id = $1) ORDER BY created_at DESC LIMIT $2`,
       [projectId, limit]
     );
     res.json({ ok: true, runs: r.rows });
