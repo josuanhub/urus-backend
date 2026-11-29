@@ -565,7 +565,11 @@ module.exports = function urusChatRouter(pool) {
 
       // ---------- RAMA IMAGEN ----------
       if (mimeType.startsWith("image/")) {
-        const client = getOpenAIClient();
+        const URUS_VISION_MODEL = "qwen/qwen3.8-27b";
+const client = new OpenAI({
+  apiKey: process.env.STUDIO_GROQ_KEY,
+  baseURL: "https://api.groq.com/openai/v1",
+});
         const visionResp = await client.chat.completions.create({
           model: URUS_VISION_MODEL,
           max_tokens: 2500,
