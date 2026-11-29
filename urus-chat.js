@@ -890,13 +890,21 @@ const client = new OpenAI({
 const necesitaWeb = !consultaUltimaFoto && req.body?.web !== false && URUS_WEB_ALWAYS;
       const web = necesitaWeb ? await buscarWeb(message) : null;
 
-      const systemFinal = web
-        ? systemPrompt + "\n\nTienes acceso a información de internet:\n" + web.texto
-        : systemPrompt;
+           const systemFinal = consultaUltimaFoto
+        ? [
+            "Responde en español de Puerto Rico usando el registro de la última foto guardada.",
+            "Aclara que la respuesta proviene del análisis guardado.",
+            "Si falta el dato solicitado, dilo. Responde brevemente.",
+          ].join("\n")
+        : web
+          ? systemPrompt + "\n\nTienes acceso a información de internet:\n" + web.texto
+          : systemPrompt;
 
       const messages = [
         { role: "system", content: systemFinal },
-        ...history.map((h) => ({ role: h.role, content: h.content })),
+        ...(consultaUltimaFoto
+          ? [{ role: "user", content: memoriesUnicas[0].content }]
+          : history.map(h => ({ role: h.role, content: h.content }))),
         { role: "user", content: message },
       ];
 
