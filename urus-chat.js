@@ -813,6 +813,35 @@ const client = new OpenAI({
       const enNucleo = new Set(nucleoRows.map((r) => r.content));
       const memoriesUnicas = memories.filter((m) => !enNucleo.has(m.content));
 
+            // Cuando el Operador pregunta por la última foto, buscarla por fecha.
+      const preguntaFoto = message.toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+      if (/\b(ultima|mas reciente)\s+(foto|imagen|captura)\b|\b(foto|imagen|captura)\s+mas reciente\b/.test(preguntaFoto)) {
+        const fotos = await pool.query(
+          `SELECT content, metadata->>'filename' AS nombre
+           FROM jarvis_memory
+           WHERE source = $1
+             AND type = 'document'
+             AND metadata->>'mime_type' LIKE 'image/%'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1`,
+          [MEMORY_SOURCE]
+        );
+
+        const foto = fotos.rows[0];
+        memoriesUnicas.length = 0;
+        memoriesUnicas.push({
+          type: "referencia de la última foto",
+          content: foto
+            ? `Última foto con análisis guardado: ${foto.nombre || "sin nombre"}. ` +
+              `Responde desde este análisis. Si otro recuerdo lo contradice, señala la discrepancia. ` +
+              `Si aquí falta el dato, dilo. Análisis más reciente:\n` +
+              foto.content.split("\nAnálisis: ").slice(1).join("\nAnálisis: ")
+            : "No se encontró una foto con análisis guardado."
+        });
+      }
+
       // PASADO: conversaciones antiguas que se parecen a este mensaje
       const pasado = await searchPastConversations(
         qVec,
