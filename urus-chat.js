@@ -886,7 +886,8 @@ const client = new OpenAI({
 
       // 3. Internet. Igual que antes: busca en cada mensaje.
       //    Puedes apagarlo por request con { "web": false }.
-      const necesitaWeb = req.body?.web === false ? false : URUS_WEB_ALWAYS;
+      const consultaUltimaFoto = memoriesUnicas.some(m => m.type === "referencia de la última foto");
+const necesitaWeb = !consultaUltimaFoto && req.body?.web !== false && URUS_WEB_ALWAYS;
       const web = necesitaWeb ? await buscarWeb(message) : null;
 
       const systemFinal = web
