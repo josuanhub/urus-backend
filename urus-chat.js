@@ -610,7 +610,32 @@ const client = new OpenAI({
         }
 
         const buffer = Buffer.from(fileB64, "base64");
-        const parsed = await pdfParse(buffer);
+                const parsed = await pdfParse(buffer, {
+          pagerender: async (pagina) => {
+            const contenido = await pagina.getTextContent();
+            const lineas = [];
+            let alturaAnterior;
+
+            for (const pieza of contenido.items) {
+              const altura = pieza.transform[5];
+              if (altura !== alturaAnterior || !lineas.length) {
+                lineas.push([]);
+              }
+              lineas[lineas.length - 1].push(pieza.str);
+              alturaAnterior = altura;
+            }
+
+            const textoPagina = lineas
+              .map(partes => partes.join(" ").trim())
+              .join("\n")
+              .trim();
+
+            return textoPagina
+              ? `[Página ${pagina.pageNumber}]\n${textoPagina}`
+              : "";
+          },
+        });
+        
         const texto = String(parsed.text || "").trim();
 
         if (!texto) {
