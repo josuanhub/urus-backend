@@ -176,12 +176,22 @@
     'Por qué les costaría irse (valor que se acumula, sin atarlos): ', '',
     'INSTRUCCIONES: Si me falta algo, pregúntamelo antes de proponer. Luego dame 3 formas posibles, compáralas contra mis condiciones, marca qué es DATO y qué es HIPÓTESIS, y dime cuál probar primero con una prueba barata de 7 días. No inventes cifras.'
   ].join('\n');
-  $('tpl').addEventListener('click', function () {
+  var TEMPLATE_GAPS = [
+    'BRECHAS PARA UN OBJETIVO', '',
+    'Objetivo que quiero lograr (por ejemplo, un unicornio, una empresa que valga mil millones de dólares): ', '',
+    'Lo que ya tengo (relaciones, habilidades, activos, dinero, tiempo): ', '',
+    'Lo que me preocupa que me falte: ', '',
+    'Horas por semana que tengo hoy, y cuántas podría dedicar si el objetivo lo exige: ', '',
+    'INSTRUCCIONES: Primero dime qué exige realmente ese objetivo: mercado, producto, distribución, capital, equipo, relaciones, permisos o licencias, y tiempo. Para cada capacidad dime si la TENGO (dato mío), es PROBABLE (hipótesis) o me FALTA. Por cada FALTA dime qué tipo de persona o recurso hace falta (por ejemplo: alcalde, comisionado, cofundador técnico, experto legal, inversionista), cómo conseguirlo o con qué sustituirlo, y cuál es la brecha que bloquea todo lo demás. Dime con honestidad si mis horas, mi dinero y mis recursos alcanzan para el objetivo, o si el objetivo o el plan tendrían que cambiar. Si una brecha involucra funcionarios públicos o contratos con el gobierno, avísame que hay que revisar las reglas de contratación y de conflicto de intereses con un profesional. Marca qué es DATO y qué es HIPÓTESIS. No inventes cifras ni nombres de personas. Termina con las 3 acciones más baratas de esta semana para empezar a cerrar la brecha más importante.'
+  ].join('\n');
+  function fillTemplate(text) {
     var cur = $('intent').value.trim();
     if (cur && !window.confirm('¿Reemplazar lo que escribiste por la plantilla?')) return;
-    var box = $('intent'); box.value = TEMPLATE; box.style.minHeight = '300px'; box.focus();
-    var i = TEMPLATE.indexOf(': ') + 2; box.setSelectionRange(i, i); box.scrollTop = 0;
-  });
+    var box = $('intent'); box.value = text; box.style.minHeight = '300px'; box.focus();
+    var i = text.indexOf(': ') + 2; box.setSelectionRange(i, i); box.scrollTop = 0;
+  }
+  $('tpl').addEventListener('click', function () { fillTemplate(TEMPLATE); });
+  $('tpl2').addEventListener('click', function () { fillTemplate(TEMPLATE_GAPS); });
 
   /* ---- ajustes del proyecto ---- */
   function fillSet() {
