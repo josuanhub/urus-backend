@@ -568,7 +568,8 @@ module.exports = function urusChatRouter(pool) {
       
       let answer;
       let modoUsado;
-
+      const paginasPDF = [];
+      
       // ---------- RAMA IMAGEN ----------
       if (mimeType.startsWith("image/")) {
         const URUS_VISION_MODEL = "qwen/qwen3.8-27b";
@@ -630,6 +631,7 @@ const client = new OpenAI({
               .join("\n")
               .trim();
 
+            paginasPDF.push({ n: pagina.pageNumber, texto: textoPagina });
             return textoPagina
               ? `[Página ${pagina.pageNumber}]\n${textoPagina}`
               : "";
@@ -690,6 +692,22 @@ const client = new OpenAI({
               at: new Date().toISOString(),
             }
           );
+
+        for (const p of paginasPDF.sort((a, b) => a.n - b.n)) {
+          if (!p.texto) continue;
+          await saveMemory(
+            `DOCUMENTO: ${filename}\nPágina ${p.n}\n${p.texto.slice(0, 4000)}`,
+            "document",
+            {
+              filename,
+              mime_type: mimeType,
+              session_id: sessionId,
+              pagina: p.n,
+              at: new Date().toISOString(),
+            }
+          );
+        }
+          
         } catch (e) {
           console.warn("[URUS_CHAT] no se pudo guardar el análisis:", e.message);
         }
