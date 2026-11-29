@@ -806,7 +806,11 @@ boot();
 
     const voces = motor.getVoices();
     const idioma = voz => voz.lang.toLowerCase().replace(/_/g, '-');
-    const voz = ['es-pr', 'es-us', 'es-419', 'es-mx']
+        const paulinas = voces.filter(v => /paulina/i.test(v.name));
+    const voz = paulinas.find(v => /premium|enhanced|mejorada|calidad superior/i.test(v.name))
+      || paulinas[0]
+      || ['es-pr', 'es-us', 'es-419', 'es-mx']
+  
       .map(region => voces.find(v => idioma(v) === region))
       .find(Boolean) || voces.find(v => /^es(-|$)/.test(idioma(v)));
 
