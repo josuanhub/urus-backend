@@ -778,5 +778,83 @@ window.send=async function(){
   
 boot();
 </script>
+
+  <script>
+/* Voz del dispositivo para el botón 🔊 y la lectura automática de URUS */
+(() => {
+  let lecturaActual = null;
+  const detenerOriginal = stopAudio;
+
+  stopAudio = function () {
+    lecturaActual = null;
+    detenerOriginal();
+  };
+
+  speak = function (texto, boton) {
+    const mismoBoton = speaking && btnNow === boton;
+    stopAudio();
+    if (mismoBoton) return;
+
+    let pendiente = plain(texto).replace(/\s+/g, ' ').trim();
+    if (!pendiente) return;
+
+    const motor = window.speechSynthesis;
+    if (!motor || !window.SpeechSynthesisUtterance) {
+      hint.textContent = 'Este navegador no ofrece lectura en voz alta.';
+      return;
+    }
+
+    const voces = motor.getVoices();
+    const idioma = voz => voz.lang.toLowerCase().replace(/_/g, '-');
+    const voz = ['es-pr', 'es-us', 'es-419', 'es-mx']
+      .map(region => voces.find(v => idioma(v) === region))
+      .find(Boolean) || voces.find(v => /^es(-|$)/.test(idioma(v)));
+
+    const turno = {};
+    lecturaActual = turno;
+    speaking = true;
+    btnNow = boton;
+    hint.textContent = HINT_DEFAULT;
+    if (boton) {
+      boton.classList.add('playing');
+      boton.textContent = '⏹';
+    }
+
+    function leerTramo() {
+      if (lecturaActual !== turno) return;
+      if (!pendiente) {
+        stopAudio();
+        return;
+      }
+
+      let fin = Math.min(150, pendiente.length);
+      if (fin < pendiente.length) {
+        const espacio = pendiente.lastIndexOf(' ', fin);
+        if (espacio > 0) fin = espacio;
+      }
+
+      const frase = new SpeechSynthesisUtterance(pendiente.slice(0, fin));
+      pendiente = pendiente.slice(fin).trimStart();
+      turno.frase = frase;
+      frase.lang = voz ? voz.lang : 'es-PR';
+      if (voz) frase.voice = voz;
+      frase.onend = leerTramo;
+      frase.onerror = function () {
+        if (lecturaActual !== turno) return;
+        stopAudio();
+        hint.textContent = 'Toca 🔊 para volver a intentar la lectura.';
+      };
+      try {
+        motor.speak(frase);
+      } catch {
+        frase.onerror();
+      }
+    }
+
+    leerTramo();
+  };
+})();
+</script>
+  
 </body>
 </html>
