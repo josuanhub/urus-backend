@@ -9,7 +9,7 @@
   ];
   var $ = function (id) { return document.getElementById(id); };
   var pw = sessionStorage.getItem('brain_pw') || '';
-  var tab = 'run', current = null, polling = null, lastText = '';
+  var tab = 'chat', current = null, polling = null, lastText = '';
 
   function api(path, opts) {
     opts = opts || {};
@@ -23,10 +23,11 @@
   function showApp() {
     $('login').classList.add('hide');
     $('app').classList.remove('hide');
+    showView("home", $("start"));
     loadProjects();
   }
   function showLogin(msg) {
-    sessionStorage.removeItem('brain_pw'); pw = '';
+    resetChat(); chatDrafts.clear(); $('chatInput').value=''; sessionStorage.removeItem('brain_pw'); pw = '';
     $('app').classList.add('hide');
     $('login').classList.remove('hide');
     $('err').textContent = msg || '';
@@ -45,6 +46,57 @@
   });
   $('logout').addEventListener('click', function () { stop(); showLogin(''); });
 
+  let ideaProject;
+  function showView(id, selected) {
+    for (const view of ['home','directory','projectView']) $(view).classList.toggle('hide',view !== id);
+    document.querySelectorAll('aside .on').forEach(el => el.classList.remove('on'));
+    if (selected) selected.classList.add('on');
+    document.querySelector('aside').classList.remove('open');
+    $('menuToggle').setAttribute('aria-expanded','false');
+  }
+  $('menuToggle').onclick = () => $('menuToggle').setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+  $('start').onclick = () => showView('home',$('start'));
+  function directory(title, button) {
+    showView('directory',button);
+    $('directoryTitle').textContent = title;
+    $('directoryBody').replaceChildren();
+    return $('directoryBody');
+  }
+  $('ideas').onclick = () => {
+    if (ideaProject) return select(ideaProject);
+    directory('Ideas',$('ideas')).textContent = 'Crea el proyecto Ideas con el botón + para guardar tus ideas.';
+  };
+  $('agents').onclick = async () => {
+    const body = directory('Agentes y habilidades',$('agents'));
+    const list = document.createElement('div');
+    body.append(list);
+    try {
+      const data = await api('/registry');
+      for (const agent of data.registry.agents) list.append(item('div',agent.role,agent.skills.join(' · ')));
+    } catch { list.textContent = 'No se pudo cargar el registro de agentes.'; }
+  };
+  document.querySelectorAll('[data-tool]').forEach(button => {
+    button.onclick = () => {
+      const title = button.dataset.tool;
+      const body = directory(title,button);
+      const form = document.createElement('form');
+      const label = document.createElement('label');
+      label.textContent = 'Dirección de '+title;
+      const url = document.createElement('input');
+      url.type = 'url'; url.required = true; url.placeholder = 'https://…';
+      url.value = localStorage.getItem('brain.tool.'+title) || '';
+      const open = document.createElement('button');
+      open.className = 'btn'; open.textContent = 'Abrir '+title;
+      label.append(url); form.append(label,open); body.append(form);
+      form.onsubmit = event => {
+        event.preventDefault();
+        const target = new URL(url.value);
+        if (target.protocol !== 'https:') { url.setCustomValidity('Usa una dirección HTTPS.'); url.reportValidity(); return; }
+        localStorage.setItem('brain.tool.'+title,target.href); location.assign(target.href);
+      };
+      url.oninput = () => url.setCustomValidity('');
+    };
+  });
   function loadProjects(done) {
     var list = DEFAULTS.slice();
     api('/projects').then(function (d) {
@@ -54,18 +106,20 @@
       }
     }).catch(function () {}).then(function () {
       var nav = $('projects'); nav.textContent = '';
-      list.forEach(function (p) {
+      ideaProject = list.find(p => p.slug === "ideas");
+      list.filter(p => p !== ideaProject).forEach(function (p) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'proj'; b.textContent = p.name; b.dataset.slug = p.slug;
         b.addEventListener('click', function () { select(p, list); });
         nav.appendChild(b);
       });
-      select(current && list.filter(function (p) { return p.slug === current.slug; })[0] || list[0], list);
+      if (current) { const updated = list.find(p => p.slug === current.slug); if (updated) select(updated, list); }
       if (done) done();
     });
   }
   function select(p, list) {
-    current = p;
+    showView('projectView', p === ideaProject ? $('ideas') : null);
+    current = p; resetChat(); if(tab==='chat') loadChat();
     $('title').textContent = p.name;
     Array.prototype.forEach.call($('projects').children, function (b) { b.classList.toggle('on', b.dataset.slug === p.slug); });
     stop(); $('log').classList.add('hide'); $('result').classList.add('hide'); $('tools').classList.add('hide'); setState('');
@@ -206,7 +260,7 @@
   $('setDel').addEventListener('click', function () {
     if (!window.confirm('¿Eliminar “' + current.name + '”? Sus encargos quedan guardados, pero el proyecto desaparece de la lista.')) return;
     api('/projects/' + encodeURIComponent(current.slug), { method: 'DELETE' }).then(function (d) {
-      if (d && d.ok) { current = null; tab = 'run'; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); }); ['run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); }); loadProjects(); }
+      if (d && d.ok) { current = null; tab = 'run'; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); }); ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); }); loadProjects(); }
       else $('setState').textContent = 'No se pudo: ' + ((d && d.error) || '');
     }).catch(fail);
   });
@@ -257,9 +311,9 @@
   /* ---- pestañas ---- */
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () {
-      tab = b.dataset.tab;
+      tab = b.dataset.tab; resetChat(); if(tab==='chat') loadChat();
       Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x === b); });
-      ['run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== tab); });
+      ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== tab); });
       if (tab === 'hist') loadHist(); if (tab === 'mem') loadMem(); if (tab === 'set') fillSet();
     });
   });
@@ -290,7 +344,7 @@
   function openRun(id, intent) {
     tab = 'run';
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); });
-    ['run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); });
+    ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); });
     $('intent').value = intent || ''; $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide'); $('run').disabled = true; setState('Cargando…');
     poll(id);
@@ -355,6 +409,81 @@
     close(); if (code) out.push('<pre>' + buf.join('\n') + '</pre>');
     return out.join('\n');
   }
+
+  const chatDrafts = new Map(), pendingChat = new Set();
+  let chatVersion = 0, speech = null, firstTurn = null;
+  function stopVoice() {
+    if (speech) { const old=speech; speech=null; old.abort(); }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+  function resetChat() {
+    chatVersion++; stopVoice(); firstTurn=null;
+    $('chatTurns').replaceChildren(); $('chatOlder').hidden=true;
+    $('chatInput').value=current ? (chatDrafts.get(current.slug)?.text || '') : '';
+    $('chatSend').disabled=!current || pendingChat.has(current.slug);
+    $('chatInfo').textContent='';
+  }
+  function turnNode(turn) {
+    const article=document.createElement('article');
+    for (const [speaker,text] of [['Tú',turn.question],['Brain',turn.answer]]) {
+      const h=document.createElement('strong'), p=document.createElement('p');
+      h.textContent=speaker; p.textContent=text; p.style.whiteSpace='pre-wrap'; article.append(h,p);
+    }
+    if (window.speechSynthesis) {
+      const b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.textContent='Escuchar respuesta';
+      b.onclick=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(turn.answer);u.lang='es-PR';speechSynthesis.speak(u);};
+      article.append(b);
+    }
+    return article;
+  }
+  async function loadChat(older=false) {
+    if (!current || tab!=='chat') return;
+    const version=++chatVersion, slug=current.slug;
+    try {
+      const d=await api('/projects/'+encodeURIComponent(slug)+'/chat'+(older?'?before='+firstTurn:''));
+      if(version!==chatVersion || current?.slug!==slug || tab!=='chat') return;
+      if(!d.ok) throw new Error(d.error);
+      const nodes=d.turns.map(turnNode);
+      if(older) $('chatTurns').prepend(...nodes); else $('chatTurns').replaceChildren(...nodes);
+      firstTurn=d.turns[0]?.id || null; $('chatOlder').hidden=!d.more;
+      $('chatInfo').textContent=pendingChat.has(slug)?'Brain está respondiendo…':(firstTurn?'':'Empieza la conversación de este proyecto.');
+    } catch(e) {if(version===chatVersion) $('chatInfo').textContent=e.auth?'Vuelve a iniciar sesión.':'No se pudo cargar la conversación.';}
+  }
+  $('chatInput').oninput=()=>{if(current) chatDrafts.set(current.slug,{text:$('chatInput').value});};
+  $('chatOlder').onclick=()=>loadChat(true);
+  $('chatSend').onclick=async()=>{
+    if(!current) return;
+    const slug=current.slug, question=$('chatInput').value.trim();
+    if(!question || pendingChat.has(slug)) return;
+    const draft=chatDrafts.get(slug)||{};
+    const request_id=draft.request_id || crypto.randomUUID();
+    chatDrafts.set(slug,{text:question,request_id});pendingChat.add(slug);
+    $('chatSend').disabled=true; $('chatInfo').textContent='Brain está respondiendo…';
+    try {
+      const d=await api('/projects/'+encodeURIComponent(slug)+'/chat',{method:'POST',body:JSON.stringify({question,request_id})});
+      if(!d.ok) throw new Error(d.error);
+      if(chatDrafts.get(slug)?.request_id===request_id) chatDrafts.delete(slug);
+      if(current?.slug===slug && tab==='chat' && pw) {
+        $('chatInput').value=chatDrafts.get(slug)?.text || ''; pendingChat.delete(slug); await loadChat();
+      }
+    } catch(e) {if(current?.slug===slug) $('chatInfo').textContent='No se completó el envío. '+(e.message||'Reintenta.');}
+    finally {pendingChat.delete(slug);if(current?.slug===slug) $('chatSend').disabled=false;}
+  };
+  const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition;
+  $('chatMic').disabled=!Recognition;
+  if(!Recognition) $('chatMic').textContent='Dictado no disponible en este navegador';
+  $('chatMic').onclick=()=>{
+    if(speech){stopVoice();return;}
+    if(!current) return;
+    const slug=current.slug, rec=new Recognition();speech=rec;rec.lang='es-PR';
+    rec.onresult=e=>{
+      if(current?.slug!==slug || speech!==rec || tab!=='chat')return;
+      $('chatInput').value=($('chatInput').value+' '+e.results[0][0].transcript).trim();$('chatInput').oninput();
+    };
+    rec.onerror=()=>{if(speech===rec)$('chatInfo').textContent='Dictado interrumpido. Puedes escribir o volver a dictar.';};
+    rec.onend=()=>{if(speech===rec)speech=null;$('chatMic').textContent='Dictar';};
+    try {rec.start();$('chatMic').textContent='Detener dictado';}catch(e){stopVoice();}
+  };
 
   if (pw) { api('/status').then(function (d) { if (d && d.ok) showApp(); }).catch(function () { showLogin(''); }); }
 })();

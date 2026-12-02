@@ -350,5 +350,61 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, id, project: project.slug, type });
   }));
 
+  let chatSchema;
+  function ensureChat() {
+    if (!chatSchema) chatSchema = pool.query(`CREATE TABLE IF NOT EXISTS os_project_chat (
+      id BIGSERIAL PRIMARY KEY, project_id UUID NOT NULL REFERENCES os_projects(id) ON DELETE CASCADE,
+      request_id UUID NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL,
+      UNIQUE(project_id, request_id))`).catch(e => { chatSchema = null; throw e; });
+    return chatSchema;
+  }
+
+  router.get('/projects/:ref/chat', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    await ensureChat();
+    const before = req.query.before || null;
+    if (before && !/^\d{1,18}$/.test(before)) return res.status(400).json({ok:false,error:'Página inválida'});
+    const { rows } = await pool.query(`SELECT id, question, answer FROM os_project_chat WHERE project_id=$1
+      AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 41`, [project.id,before]);
+    res.json({ok:true, more:rows.length>40, turns:rows.slice(0,40).reverse()});
+  }));
+
+  router.post('/projects/:ref/chat', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    const question = String(req.body?.question || '').trim();
+    const request = req.body?.request_id;
+    if (!question || question.length > 6000 || !UUID_RE.test(request || ''))
+      return res.status(400).json({ok:false,error:'Mensaje inválido (máximo 6000 caracteres).'});
+    await ensureChat();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS acquired', ['brain-chat:'+project.id]);
+      if (!lock.rows[0].acquired) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ok:false,error:'Este proyecto está respondiendo. Reintenta en un momento.'});
+      }
+      const old = await client.query('SELECT question,answer FROM os_project_chat WHERE project_id=$1 AND request_id=$2',[project.id,request]);
+      if (old.rows.length) {
+        await client.query('COMMIT');
+        if (old.rows[0].question!==question) return res.status(409).json({ok:false,error:'El identificador pertenece a otro mensaje.'});
+        return res.json({ok:true});
+      }
+      const history = await client.query('SELECT question,answer FROM os_project_chat WHERE project_id=$1 ORDER BY id DESC LIMIT 12',[project.id]);
+      const messages = [{role:'system',content:'Eres URUS Brain. Contesta en español de Puerto Rico. Atiende la petición concreta y conserva el tema. Solo puedes conversar aquí. Proyecto: '+project.name+'\n'+(project.instructions||'')}];
+      for (const turn of history.rows.reverse()) messages.push({role:'user',content:turn.question},{role:'assistant',content:turn.answer});
+      messages.push({role:'user',content:question});
+      const reply = await Models.callRoute('planning',{messages,max_tokens:2000});
+      await client.query('INSERT INTO os_project_chat(project_id,request_id,question,answer) VALUES($1,$2,$3,$4)',[project.id,request,question,reply.text]);
+      await client.query('COMMIT');
+      res.json({ok:true});
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally { client.release(); }
+  }));
+
   return router;
 };
