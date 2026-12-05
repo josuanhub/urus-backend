@@ -350,6 +350,56 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, id, project: project.slug, type });
   }));
 
+  let fileSchema;
+  function ensureProjectFiles() {
+    if (!fileSchema) {
+      fileSchema = pool.query(`CREATE TABLE IF NOT EXISTS os_project_files (
+        id UUID PRIMARY KEY, project_id UUID NOT NULL REFERENCES os_projects(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, content TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`).catch(error => { fileSchema = null; throw error; });
+    }
+    return fileSchema;
+  }
+
+  router.get('/projects/:ref/files', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    await ensureProjectFiles();
+    const { rows } = await pool.query(
+      'SELECT id, name, created_at FROM os_project_files WHERE project_id=$1 ORDER BY created_at DESC, id LIMIT 100',
+      [project.id]
+    );
+    res.json({ ok: true, files: rows });
+  }));
+
+  router.get('/projects/:ref/files/:id', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ ok: false, error: 'Archivo no encontrado.' });
+    await ensureProjectFiles();
+    const { rows } = await pool.query(
+      'SELECT id, name, content, created_at FROM os_project_files WHERE project_id=$1 AND id=$2',
+      [project.id, req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ ok: false, error: 'Archivo no encontrado.' });
+    res.json({ ok: true, file: rows[0] });
+  }));
+
+  router.post('/projects/:ref/files', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    const { name, content } = req.body || {};
+    if (typeof name !== 'string' || name.length > 160 || /[\/\\\u0000-\u001f]/.test(name) || !/\.(txt|md|csv)$/i.test(name) ||
+        typeof content !== 'string' || !content.trim() || content.includes('\u0000') || Buffer.byteLength(content) > 40000) {
+      return res.status(400).json({ ok: false, error: 'Adjunta un TXT, MD o CSV de hasta 40 KB.' });
+    }
+    await ensureProjectFiles();
+    const id = crypto.randomUUID();
+    await pool.query('INSERT INTO os_project_files (id, project_id, name, content) VALUES ($1, $2, $3, $4)',
+      [id, project.id, name, content]);
+    res.status(201).json({ ok: true, id });
+  }));
+
   let chatSchema;
   function ensureChat() {
     if (!chatSchema) chatSchema = pool.query(`CREATE TABLE IF NOT EXISTS os_project_chat (

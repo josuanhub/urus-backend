@@ -86,6 +86,7 @@ aside .out{align-self:flex-start}
 @media(max-width:720px){#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{display:block;padding:8px 12px;max-height:42vh}aside h1{display:inline}aside #navItems{display:none}aside.open #navItems{display:block}#menuToggle{float:right}aside .proj{width:100%;text-align:left}}
 @media(min-width:721px){#menuToggle{display:none}}
 </style>
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body>
 <section id="login">
@@ -102,11 +103,11 @@ aside .out{align-self:flex-start}
   <aside>
     <button id="menuToggle" class="btn ghost" aria-expanded="false" aria-controls="navItems">Menú</button><h1>⬡ URUS Brain</h1>
     <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
-    <a class="proj" href="/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
+    <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
     <div class="group">Proyectos<button id="newProj" aria-label="Nuevo proyecto">＋</button></div>
     <nav id="projects" aria-label="Proyectos"></nav>
     <div class="group">Herramientas</div>
-    <a class="proj" href="/jarvis/jarvis.html">✧　Jarvis</a><a class="proj" href="/studio/">▤　Studio</a>
+    <a class="proj" href="https://urus-backend-production.up.railway.app/jarvis/jarvis.html">✧　Jarvis</a><a class="proj" href="https://urus-backend-production.up.railway.app/studio/">▤　Studio</a>
     <button class="proj" data-tool="Factory">▱　Factory</button><button class="proj" data-tool="Simulador">⚗　Simulador</button>
     <hr><button class="proj" id="agents">♧　Agentes y habilidades</button>
     <hr><button class="btn ghost out" id="logout" type="button">Salir</button></div>
@@ -114,10 +115,11 @@ aside .out{align-self:flex-start}
    <section id="home" aria-label="Inicio"><img src="orb.webp" alt="URUS"></section>
    <section id="directory" class="wrap hide"><h2 id="directoryTitle"></h2><div id="directoryBody"></div></section>
    <div class="wrap hide" id="projectView">
-    <h2 id="title">Proyecto</h2>
+    <p class="breadcrumb">Proyectos <span aria-hidden="true">/</span> <span id="projectCrumb"></span></p><h2 id="title">Proyecto</h2>
     <div class="tabs" role="tablist">
       <button class="tab on" data-tab="chat" type="button">Chat</button>
-      <button class="tab" data-tab="run" type="button">Encargo</button>
+      <button class="tab" data-tab="files" type="button">Archivos</button>
+      <button class="tab" data-tab="run" type="button">Tareas</button>
       <button class="tab" data-tab="hist" type="button">Historial</button>
       <button class="tab" data-tab="mem" type="button">Memoria</button>
       <button class="tab" data-tab="set" type="button">Ajustes</button>
@@ -126,9 +128,19 @@ aside .out{align-self:flex-start}
     <section id="sec-chat">
       <button class="btn ghost" id="chatOlder" hidden>Mensajes anteriores</button>
       <div id="chatTurns"></div>
-      <label class="fld">Mensaje a este proyecto<textarea id="chatInput" maxlength="6000"></textarea></label>
-      <div class="row"><button class="btn ghost" id="chatMic">Dictar</button><button class="btn" id="chatSend">Enviar</button></div>
+      <div class="composer">
+        <textarea id="chatInput" aria-label="Mensaje a este proyecto" placeholder="Escribe o dicta en este proyecto…" maxlength="6000" rows="2"></textarea>
+        <button class="btn ghost" id="chatMic" type="button">Dictar</button><button class="btn" id="chatSend" type="button">Enviar</button>
+      </div>
       <p id="chatInfo" role="status"></p>
+    </section>
+    <section id="sec-files" class="hide">
+      <form id="fileForm">
+        <label class="fld">Adjuntar un archivo de texto al proyecto<input id="fileInput" type="file" accept=".txt,.md,.csv" required></label>
+        <button class="btn" type="submit">Guardar archivo</button>
+        <p id="fileStatus" role="status"></p>
+      </form>
+      <div id="fileList" class="list"></div>
     </section>
     <section id="sec-run" class="hide">
       <p class="sub">Escribe qué quieres que haga. El Brain planifica, investiga, escribe y guarda el resultado en este proyecto.</p>

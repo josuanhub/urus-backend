@@ -120,7 +120,7 @@
   function select(p, list) {
     showView('projectView', p === ideaProject ? $('ideas') : null);
     current = p; resetChat(); if(tab==='chat') loadChat();
-    $('title').textContent = p.name;
+    $('title').textContent = p.name; $('projectCrumb').textContent = p.name; if (tab === 'files') loadFiles();
     Array.prototype.forEach.call($('projects').children, function (b) { b.classList.toggle('on', b.dataset.slug === p.slug); });
     stop(); $('log').classList.add('hide'); $('result').classList.add('hide'); $('tools').classList.add('hide'); setState('');
     if (tab === 'hist') loadHist(); if (tab === 'mem') loadMem(); if (tab === 'set') fillSet();
@@ -147,14 +147,14 @@
     }
   }
 
-  function startRun(intent) {
+  function startRun(intent, previewId) {
     $('planBox').classList.add('hide');
     stop();
     $('run').disabled = true;
     $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide');
     setState('Enviando…');
-    api('/intent', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) })
+    api(previewId ? '/approve' : '/intent', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, preview_id: previewId }) })
       .then(function (d) {
         if (!d || !d.run_id) throw new Error((d && d.error) || 'El servidor no devolvió un número de pedido.');
         setState('Trabajando… suele tardar 1 a 3 minutos.');
@@ -167,23 +167,23 @@
     if (!intent) { setState('Escribe primero qué quieres hacer.'); return; }
     if (!$('review').checked) { startRun(intent); return; }
     $('planBox').classList.add('hide'); $('run').disabled = true; setState('Armando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) }).then(function (d) {
+    api('/plan', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, review: true }) }).then(function (d) {
       $('run').disabled = false; setState('');
       if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent);
+      showPlan(d.plan, intent, d.preview_id);
     }).catch(fail);
   });
 
   function replan(intent) {
     $('planBox').classList.add('hide'); $('run').disabled = true; setState('Ajustando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) }).then(function (d) {
+    api('/plan', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, review: true }) }).then(function (d) {
       $('run').disabled = false; setState('');
       if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent);
+      showPlan(d.plan, intent, d.preview_id);
     }).catch(fail);
   }
 
-  function showPlan(plan, intent) {
+  function showPlan(plan, intent, previewId) {
     var box = $('planBox'); box.textContent = '';
     function para(label, text) { if (!text) return; var q = document.createElement('p'); var b = document.createElement('strong'); b.textContent = label + ' '; q.appendChild(b); q.appendChild(document.createTextNode(text || '')); box.appendChild(q); }
     para('Entendí:', plan.intent_understood); para('Entregaré:', plan.final_deliverable);
@@ -209,7 +209,7 @@
     }
     else {
       var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Aprobar y ejecutar';
-      ok.addEventListener('click', function () { startRun(intent); }); tools.appendChild(ok);
+      ok.addEventListener('click', function () { if (previewId) startRun(intent, previewId); else setState('Vuelve a revisar el plan.'); }); tools.appendChild(ok);
     }
     var no = document.createElement('button'); no.type = 'button'; no.className = 'btn ghost'; no.textContent = 'Cancelar';
     no.addEventListener('click', function () { box.classList.add('hide'); $('intent').focus(); }); tools.appendChild(no);
@@ -260,7 +260,7 @@
   $('setDel').addEventListener('click', function () {
     if (!window.confirm('¿Eliminar “' + current.name + '”? Sus encargos quedan guardados, pero el proyecto desaparece de la lista.')) return;
     api('/projects/' + encodeURIComponent(current.slug), { method: 'DELETE' }).then(function (d) {
-      if (d && d.ok) { current = null; tab = 'run'; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); }); ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); }); loadProjects(); }
+      if (d && d.ok) { current = null; tab = 'run'; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); }); ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); }); loadProjects(); }
       else $('setState').textContent = 'No se pudo: ' + ((d && d.error) || '');
     }).catch(fail);
   });
@@ -311,9 +311,9 @@
   /* ---- pestañas ---- */
   Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
     b.addEventListener('click', function () {
-      tab = b.dataset.tab; resetChat(); if(tab==='chat') loadChat();
+      tab = b.dataset.tab; resetChat(); if(tab==='chat') loadChat(); if(tab==='files') loadFiles();
       Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x === b); });
-      ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== tab); });
+      ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== tab); });
       if (tab === 'hist') loadHist(); if (tab === 'mem') loadMem(); if (tab === 'set') fillSet();
     });
   });
@@ -344,7 +344,7 @@
   function openRun(id, intent) {
     tab = 'run';
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); });
-    ['chat', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); });
+    ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); });
     $('intent').value = intent || ''; $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide'); $('run').disabled = true; setState('Cargando…');
     poll(id);
@@ -424,10 +424,12 @@
     $('chatInfo').textContent='';
   }
   function turnNode(turn) {
-    const article=document.createElement('article');
+    const article=document.createElement('article'); article.className='chat-turn';
     for (const [speaker,text] of [['Tú',turn.question],['Brain',turn.answer]]) {
       const h=document.createElement('strong'), p=document.createElement('p');
-      h.textContent=speaker; p.textContent=text; p.style.whiteSpace='pre-wrap'; article.append(h,p);
+      const bubble=document.createElement('div');
+      bubble.className=speaker==='Tú'?'chat-bubble operator':'chat-bubble';
+      h.textContent=speaker==='Brain'?'URUS Brain':speaker; p.textContent=text; bubble.append(h,p); article.append(bubble);
     }
     if (window.speechSynthesis) {
       const b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.textContent='Escuchar respuesta';
@@ -456,7 +458,7 @@
     const slug=current.slug, question=$('chatInput').value.trim();
     if(!question || pendingChat.has(slug)) return;
     const draft=chatDrafts.get(slug)||{};
-    const request_id=draft.request_id || crypto.randomUUID();
+    const request_id=draft.text===question && draft.request_id || crypto.randomUUID();
     chatDrafts.set(slug,{text:question,request_id});pendingChat.add(slug);
     $('chatSend').disabled=true; $('chatInfo').textContent='Brain está respondiendo…';
     try {
@@ -469,6 +471,54 @@
     } catch(e) {if(current?.slug===slug) $('chatInfo').textContent='No se completó el envío. '+(e.message||'Reintenta.');}
     finally {pendingChat.delete(slug);if(current?.slug===slug) $('chatSend').disabled=false;}
   };
+  async function loadFiles() {
+    if (!current) return;
+    const slug=current.slug, box=$('fileList');
+    box.textContent='Cargando archivos…';
+    try {
+      const result=await api('/projects/'+encodeURIComponent(slug)+'/files');
+      if (current?.slug!==slug || tab!=='files') return;
+      if (!result.ok) throw new Error(result.error);
+      box.replaceChildren();
+      if (!result.files.length) box.textContent='Todavía no hay archivos de texto en este proyecto.';
+      for (const entry of result.files) {
+        const row=item('button',entry.name,new Date(entry.created_at).toLocaleDateString('es-PR'));
+        row.type='button'; row.classList.add('btn-item');
+        row.onclick=async()=>{
+          try {
+            const result=await api('/projects/'+encodeURIComponent(slug)+'/files/'+entry.id);
+            if (!result.ok) throw new Error(result.error);
+            const dialog=document.createElement('dialog'), title=document.createElement('h3'), text=document.createElement('pre');
+            const close=document.createElement('button'); close.className='btn ghost'; close.textContent='Cerrar';
+            title.textContent=result.file.name; text.textContent=result.file.content;
+            close.onclick=()=>dialog.close(); dialog.onclose=()=>dialog.remove(); dialog.append(title,text,close);
+            document.body.append(dialog); dialog.showModal();
+          } catch(e) { $('fileStatus').textContent=e.message; }
+        };
+        box.append(row);
+      }
+    } catch(e) { if(current?.slug===slug && tab==='files') box.textContent=e.message; }
+  }
+  $('fileForm').onsubmit=async(event)=>{
+    event.preventDefault();
+    const file=$('fileInput').files[0], slug=current?.slug, button=event.submitter;
+    if (!file || !slug) return;
+    if (!/\.(txt|md|csv)$/i.test(file.name) || file.size>40000) {
+      $('fileStatus').textContent='Elige un TXT, MD o CSV de hasta 40 KB.'; return;
+    }
+    button.disabled=true;
+    try {
+      const result=await api('/projects/'+encodeURIComponent(slug)+'/files',{method:'POST',body:JSON.stringify({name:file.name,content:await file.text()})});
+      if (!result.ok) throw new Error(result.error);
+      if (current?.slug===slug && tab==='files') {
+        $('fileInput').value=''; $('fileStatus').textContent='Archivo guardado.'; await loadFiles();
+      }
+    } catch(e) { if(current?.slug===slug) $('fileStatus').textContent=e.message; }
+    finally { button.disabled=false; }
+  };
+  $('chatInput').addEventListener('keydown',event=>{
+    if(event.key==='Enter' && !event.shiftKey && !event.isComposing){event.preventDefault();$('chatSend').click();}
+  });
   const Recognition=window.SpeechRecognition || window.webkitSpeechRecognition;
   $('chatMic').disabled=!Recognition;
   if(!Recognition) $('chatMic').textContent='Dictado no disponible en este navegador';
