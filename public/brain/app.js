@@ -438,86 +438,77 @@
     'Si falta contexto o no hubo una decisión confirmada, dilo claramente.'
   );
   let playback = null;
-  function stopPlayback() {
-    if (playback) playback.controller.abort();
+  const synth = window.speechSynthesis;
+  const voiceKey = 'brain.speech.voice';
+  const voiceLabel = document.createElement('label');
+  const voicePicker = document.createElement('select');
+  voiceLabel.append('Voz de lectura ', voicePicker);
+  voiceLabel.hidden = true;
+  $('chatInfo').before(voiceLabel);
+
+  function spanishVoices() {
+    return synth ? synth.getVoices().filter(voice => /^es(?:[-_]|$)/i.test(voice.lang)) : [];
   }
 
-  async function playBrainVoice(text, button) {
+  function preferredVoice(voices) {
+    return voices.find(voice => voice.voiceURI === localStorage.getItem(voiceKey)) ||
+      voices.find(voice => /m[oó]nica|paulina|helena|sabina|dalia|elvira|paloma|pen[eé]lope|conchita|female|femenina/i.test(voice.name)) ||
+      voices.find(voice => /google español/i.test(voice.name)) ||
+      voices[0];
+  }
+
+  function refreshVoices() {
+    const voices = spanishVoices();
+    voicePicker.replaceChildren();
+    for (const voice of voices) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = voice.name + ' (' + voice.lang + ')';
+      voicePicker.append(option);
+    }
+    voiceLabel.hidden = voices.length < 2;
+    voicePicker.value = preferredVoice(voices)?.voiceURI || '';
+  }
+
+  voicePicker.onchange = () => localStorage.setItem(voiceKey, voicePicker.value);
+  if (synth) {
+    refreshVoices();
+    synth.addEventListener('voiceschanged', refreshVoices);
+  }
+
+  function stopPlayback() {
+    if (!playback) return;
+    const { button } = playback;
+    playback = null;
+    synth.cancel();
+    button.textContent = 'Escuchar respuesta';
+  }
+
+  function playBrainVoice(text, button) {
     const sameButton = playback?.button === button;
     stopPlayback();
     if (sameButton || !text.trim()) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const request = { controller, button };
+    if (!synth) {
+      $('chatInfo').textContent = 'Este navegador no tiene lectura de voz disponible.';
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = preferredVoice(spanishVoices());
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || 'es-ES';
+    utterance.rate = 1.02;
+    const request = { button, utterance };
     playback = request;
     button.textContent = 'Detener voz';
-    $('chatInfo').textContent = '';
-    try {
-      // URUS Chat's voice endpoint accepts at most 4096 UTF-16 units.
-      const parts = [];
-      let remaining = text.trim();
-      while (remaining.length > 4000) {
-        const space = remaining.lastIndexOf(' ', 4000);
-        const end = space > 0 ? space : 4000;
-        parts.push(remaining.slice(0, end));
-        remaining = remaining.slice(end).trimStart();
-      }
-      if (remaining) parts.push(remaining);
-      for (const part of parts) {
-        const response = await fetch('/v1/urus/voice', {
-          method: 'POST', signal,
-          headers: { 'Content-Type': 'application/json', 'x-studio-password': pw },
-          body: JSON.stringify({ text: part, voice: 'nova' })
-        });
-        if (!response.ok) {
-          const data = await response.json().catch(() => ({}));
-          const detail = String(data.error || '');
-          let message = 'El servicio de voz Nova no respondió. Intenta de nuevo.';
-          if (response.status === 401) message = 'La sesión no tiene acceso a la voz Nova. Vuelve a iniciar sesión en Brain.';
-          else if (/insufficient_quota|billing|quota|cr[eé]dito/i.test(detail)) message = 'OpenAI rechazó la voz Nova por saldo o límite de la cuenta.';
-          else if (/OPENAI_API_KEY|incorrect api key|invalid_api_key/i.test(detail)) message = 'Falta configurar una clave válida para la voz Nova en el servidor de pruebas.';
-          else if (response.status === 429 || /rate.limit/i.test(detail)) message = 'El servicio de voz alcanzó su límite temporal. Intenta en un momento.';
-          throw new Error(message);
-        }
-        const blob = await response.blob();
-        if (signal.aborted) break;
-        const url = URL.createObjectURL(blob);
-        try {
-          const audio = new Audio(url);
-          let onAbort;
-          await new Promise((resolve, reject) => {
-            onAbort = () => { audio.pause(); resolve(); };
-            signal.addEventListener('abort', onAbort, { once: true });
-            audio.onended = resolve;
-            audio.onerror = () => reject(new Error('El navegador no pudo reproducir el audio de Nova.'));
-            audio.play().catch(error => {
-              if (signal.aborted) return;
-              if (error.name !== 'NotAllowedError') {
-                reject(new Error('El navegador no pudo reproducir el audio de Nova.'));
-                return;
-              }
-              audio.controls = true;
-              button.after(audio);
-              $('chatInfo').textContent = 'El navegador bloqueó el inicio automático. Pulsa reproducir en el control de audio.';
-            });
-          }).finally(() => {
-            audio.remove();
-            signal.removeEventListener('abort', onAbort);
-            audio.onended = null;
-            audio.onerror = null;
-          });
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-    } catch (error) {
-      if (!signal.aborted) $('chatInfo').textContent = error instanceof TypeError
-        ? 'No se pudo conectar con el servicio de voz. Intenta de nuevo.'
-        : error.message;
-    } finally {
-      if (playback === request) playback = null;
-      if (playback?.button !== button) button.textContent = 'Escuchar respuesta';
-    }
+    const finish = error => {
+      if (playback !== request) return;
+      playback = null;
+      button.textContent = 'Escuchar respuesta';
+      if (error) $('chatInfo').textContent = 'El navegador no pudo usar esa voz. Prueba otra voz de lectura.';
+    };
+    utterance.onend = () => finish(false);
+    utterance.onerror = () => finish(true);
+    synth.speak(utterance);
   }
 
   function stopVoice() {
