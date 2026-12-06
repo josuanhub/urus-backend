@@ -1,10 +1,11 @@
 const Groq = require("groq-sdk");
 const OpenAI = require("openai").default;
+const Models = require("../../urus-core/models");
 const { classifyEvent } = require("../../events/eventClassifier");
 const { routeEvent } = require("../../events/eventRouter");
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 function getPool() {
   const pool = global.__URUS_DB__;
@@ -94,7 +95,7 @@ async function callAIMini(messages, temperature = 0.2, max_tokens = 200) {
 // EMBEDDINGS — OpenAI (solo para búsqueda semántica)
 // ═══════════════════════════════════════
 async function generateEmbedding(text) {
-  if (!process.env.OPENAI_API_KEY) return null;
+  if (!openai) return null;
   try {
     const res = await openai.embeddings.create({
       model: "text-embedding-3-small",
@@ -263,24 +264,11 @@ async function chat(req, res) {
       { role: "user", content: userWithContext }
     ];
 
-    let reply;
-    const lowerMsg = userMessage.toLowerCase();
-
-    if (lowerMsg.includes("noticia") || lowerMsg.includes("puerto rico") || lowerMsg.includes("news")) {
-      const fakeReq = { body: { instruction: userMessage } };
-      const fakeRes = { json: (data) => data };
-      const execResult = await execute(fakeReq, fakeRes);
-      reply = execResult?.ok && execResult.result
-        ? `🔎 Datos en tiempo real:\n\n` + execResult.result.slice(0, 5).map(a => `• ${a.title} (${a.source})\n${a.url}`).join("\n\n")
-        : "No pude obtener datos en tiempo real.";
-    } else {
-      const completionChat = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: messages,
-        temperature: 0.4
-      });
-      reply = completionChat.choices[0].message.content;
-    }
+    const { text: reply } = await Models.call({
+      chain: [{ provider: "deepseek", model: process.env.JARVIS_DEEPSEEK_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash" }],
+      messages,
+      temperature: 0.4
+    });
 
     await pool.query(`INSERT INTO jarvis_chat_history (role, content) VALUES ($1, $2)`, ["user", userMessage]);
     await pool.query(`INSERT INTO jarvis_chat_history (role, content) VALUES ($1, $2)`, ["assistant", reply]);
