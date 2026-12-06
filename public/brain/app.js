@@ -119,7 +119,7 @@
   }
   function select(p, list) {
     showView('projectView', p === ideaProject ? $('ideas') : null);
-    current = p; resetChat(); if(tab==='chat') loadChat();
+    current = p; $('chatInput').placeholder = 'Escribe o dicta en ' + p.name + '…'; resetChat(); if(tab==='chat') loadChat();
     $('title').textContent = p.name; $('projectCrumb').textContent = p.name; if (tab === 'files') loadFiles();
     Array.prototype.forEach.call($('projects').children, function (b) { b.classList.toggle('on', b.dataset.slug === p.slug); });
     stop(); $('log').classList.add('hide'); $('result').classList.add('hide'); $('tools').classList.add('hide'); setState('');
