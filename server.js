@@ -9993,36 +9993,24 @@ async function buildAndPersistIndex(filename, fileContent) {
 // ── AST NAVIGATOR v4 ─────────────────────────────────────────
 
 async function astNavigatorAgent(instruction, fileContent, targetFile = 'server.js') {
-  console.log('[ASTNavigator v5] Usando índice persistente...');
   const lines = fileContent.split('\n');
-let indexEntries = [];
-  try {
-    const result = await pool.query(
-      `SELECT entry_type, name, path, line_start, line_end, signature FROM file_index WHERE filename = $1 ORDER BY line_start ASC`,
-      [targetFile]
-    );
-    indexEntries = result.rows;
-    
-  } catch(e) {
-    console.log('[ASTNavigator] Índice no disponible, construyendo en memoria...');
+  const indexEntries = [];
+  for (const [index, line] of lines.entries()) {
+    const code = line.trim();
+    const fn = code.match(/^(?:async\s+)?function\s+(\w+)\s*\(/)
+      || code.match(/^(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>)/);
+    if (fn) indexEntries.push({ entry_type: 'function', name: fn[1], line_start: index + 1 });
+    const endpoint = code.match(/^app\.(get|post|put|delete|patch)\s*\(\s*['"\x60]([^'"\x60]+)['"\x60]/);
+    if (endpoint) indexEntries.push({ entry_type: 'endpoint', name: endpoint[1].toUpperCase() + ' ' + endpoint[2], line_start: index + 1 });
   }
-  if (indexEntries.length === 0) {
-    console.log('[ASTNavigator] Fallback: indexando en memoria...');
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const lineNum = i + 1;
-      const asyncFn = line.match(/^(?:async\s+)?function\s+(\w+)\s*\(/);
-      if (asyncFn) indexEntries.push({ entry_type: 'function', name: asyncFn[1], line_start: lineNum, signature: line.trim().slice(0, 120) });
-      const constFn = line.match(/^(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function|\()/);
-      if (constFn) indexEntries.push({ entry_type: 'function', name: constFn[1], line_start: lineNum, signature: line.trim().slice(0, 120) });
-      const endpoint = line.match(/^app\.(get|post|put|delete|patch)\s*\(\s*['"`]([^'"`]+)['"`]/);
-      if (endpoint) indexEntries.push({ entry_type: 'endpoint', name: `${endpoint[1].toUpperCase()} ${endpoint[2]}`, path: endpoint[2], line_start: lineNum, signature: line.trim().slice(0, 120) });
-    }
-  }
+  if (!indexEntries.length) throw new Error('No encontré funciones ni rutas en este archivo.');
+  const requestedWords = new Set(instruction.toLowerCase().match(/[\w$]+/g) || []);
+  const named = indexEntries.filter(entry => requestedWords.has(entry.name.toLowerCase()));
+  const relevantEntries = named.length ? named : indexEntries;
   console.log(`[ASTNavigator] Índice: ${indexEntries.length} entradas`);
   const Anthropic = require('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.STUDIO_ANTHROPIC_KEY || process.env.ANTHROPIC_API_KEY });
-  const indexList = indexEntries.map(e => `L${e.line_start}: [${e.entry_type}] ${e.name}`).join('\n');
+  const indexList = relevantEntries.map(e => `L${e.line_start}: [${e.entry_type}] ${e.name}`).join('\n');
 const extractMsg = await client.messages.create({
     model: 'claude-sonnet-4-6',
     max_tokens: 300,
@@ -10044,27 +10032,13 @@ const extractMsg = await client.messages.create({
   let extracted;
   try { extracted = JSON.parse(raw); } catch(e) { throw new Error('No se pudo parsear respuesta del Navigator'); }
   console.log(`[ASTNavigator] Claude eligió: "${extracted.name}" en línea ${extracted.line_number}`);
-  let entry = indexEntries.find(e => e.line_start === extracted.line_number);
-  if (!entry) {
-    const byName = indexEntries.filter(e => e.name === extracted.name || e.name.includes(extracted.name)).sort((a, b) => b.line_start - a.line_start)[0];
-    if (byName) { extracted.line_number = byName.line_start; entry = byName; console.log(`[ASTNavigator] Corregido a línea ${byName.line_start}`); }
-    else throw new Error(`"${extracted.name}" no está en el índice`);
-  }
-
-  if (entry && entry.signature) {
-    const rawName = String(extracted.name);
-    const endpointMatch = rawName.match(/^([A-Z]+)\s+(\/.*)/);
-    const normalizedName = endpointMatch
-      ? `${endpointMatch[1].toLowerCase()}('${endpointMatch[2]}`
-      : rawName.toLowerCase();
-    if (!entry.signature.toLowerCase().includes(normalizedName)) {
-      throw new Error(`El nombre elegido por el Navigator ("${extracted.name}") no coincide con el contenido real en esa línea del índice ("${entry.signature}") — posible desincronización, ejecuta /reindex antes de reintentar`);
-    }
-  }
-  
-const startIdx = Math.max(0, extracted.line_number - 1);
+  const exactMatches = relevantEntries.filter(entry => entry.name === extracted.name);
+  const entry = exactMatches.find(item => item.line_start === extracted.line_number)
+    || (exactMatches.length === 1 ? exactMatches[0] : null);
+  if (!entry) throw new Error('El bloque indicado no coincide con el archivo de la rama de pruebas.');
+  const startIdx = entry.line_start - 1;
   const MAX_FN_LINES = 300;
-  let endIdx = Math.min(lines.length - 1, startIdx + MAX_FN_LINES);
+  let endIdx = -1;
   let braceCount = 0, started = false;
   for (let i = startIdx; i < lines.length && i < startIdx + MAX_FN_LINES; i++) {
     const line = lines[i] || '';
@@ -10072,8 +10046,9 @@ const startIdx = Math.max(0, extracted.line_number - 1);
       if (ch === '{') { braceCount++; started = true; }
       if (ch === '}') braceCount--;
     }
-    if (started && braceCount === 0) { endIdx = Math.min(i + 1, lines.length - 1); break; }
+    if (started && braceCount === 0) { endIdx = i; break; }
   }
+  if (endIdx < startIdx) throw new Error('No pude delimitar el bloque solicitado.');
   const content = lines.slice(startIdx, endIdx + 1).join('\n');
   console.log(`[ASTNavigator] ✅ "${extracted.name}" líneas ${startIdx + 1}-${endIdx + 1}, confianza 9/10`);
   return {
