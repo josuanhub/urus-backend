@@ -717,18 +717,38 @@
   }
 
   #notif.show { opacity: 1; transform: translateY(0); }
-#studio-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,42%);min-height:0;flex:1}
+
+#studio-workspace{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;flex:1;background:#080d17}
+#studio-workspace.review-open{grid-template-columns:minmax(0,1fr) minmax(310px,35%)}
 #studio-conversation{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
-#studio-review{overflow:auto;min-width:0;padding:24px;background:#101622;border-left:1px solid #34313a;color:#f1e8d9}
-#studio-review-title{font:400 24px Georgia,serif;margin:0 0 14px;color:#f1dfb4}
-#studio-review p{line-height:1.5;color:#c9c6c4;margin:0 0 14px}
-#studio-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px;padding:12px;background:#080d17;border:1px solid #282f3e;border-radius:6px}
+#sidebar,#topbar{background:#0d1420}
+#topbar{min-height:60px}
+#project-name{font-size:15px}
+#messages{padding:28px clamp(16px,4vw,56px);gap:22px}
+#messages .msg-row{width:100%;max-width:780px;margin-inline:auto;padding:0;border:0;background:transparent}
+#messages .msg-content{padding:0;font-size:15px;line-height:1.7;overflow-wrap:anywhere}
+#messages .user-row .msg-content{align-self:flex-end;max-width:min(90%,660px);padding:12px 17px;background:#18243a;border:1px solid #34405a;border-radius:16px 16px 4px 16px;white-space:pre-wrap}
+#messages .user-row .msg-meta{align-self:flex-end}
+#messages .msg-time{margin-left:8px;color:#a9b3c7}
+#messages .msg-actions{padding-left:0}
+#messages .msg-action-btn{color:#a9b3c7}
+#input-area{background:#080d17;padding-inline:clamp(10px,2.5vw,26px)}
+#input-wrapper{max-width:860px;margin-inline:auto;background:#111b2c;border:1px solid #34415b;border-radius:16px}
+#file-drop-zone{max-width:860px;margin-inline:auto}
+#input{font-size:15px;color:#f4efe4}
+#studio-review{overflow:auto;min-width:0;padding:24px;background:#101927;border-left:1px solid #2e3a51;color:#f1e8d9}
+#studio-review[hidden],#studio-review-toggle[hidden]{display:none}
+#studio-review-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+#studio-review-title{font:400 25px Georgia,serif;margin:0;color:#f3dfb8}
+#studio-review p{line-height:1.5;color:#c9d1df;margin:0 0 14px}
+#studio-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px;padding:12px;background:#080d17;border:1px solid #303d53;border-radius:8px}
 #studio-review summary{cursor:pointer;margin:12px 0;color:#f0d39b}
-#studio-review a{display:inline-block;margin:6px 10px 6px 0;color:#f0d39b}
-#studio-review .tool-btn,#prepare-edit-btn{font-weight:700;border:1px solid #8d7342;color:#efd6a1;margin:4px}
-#studio-review .studio-approve,#prepare-edit-btn{background:#c8a650;color:#111}
+#studio-review a{display:inline-block;margin:8px 10px 6px 0;color:#f0d39b}
+#studio-review .tool-btn,#prepare-edit-btn{font-weight:700;border:1px solid #887243;color:#efd6a1;padding:8px 11px;border-radius:8px}
+#studio-review .studio-approve,#prepare-edit-btn{background:#dbb971;color:#171108}
+#studio-review-content .tool-btn{margin:4px 8px 6px 0}
 #studio-review button:disabled,#prepare-edit-btn:disabled{opacity:.55}
-@media(max-width:850px){#studio-workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,35%)}#studio-review{padding:15px;border-left:0;border-top:1px solid #34313a}}
+@media(max-width:960px){#studio-workspace.review-open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(140px,40%)}#studio-review{padding:16px;border-left:0;border-top:1px solid #343e51}}
 </style>
 </head>
 <body>
@@ -794,6 +814,7 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
+        <button class="top-btn" id="studio-review-toggle" aria-controls="studio-review" aria-expanded="false" hidden onclick="setStudioReviewOpen(true)">Ver propuesta</button>
         <button class="top-btn" onclick="clearChat()">Limpiar</button>
       </div>
     </div>
@@ -806,7 +827,7 @@
           <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
         </svg>
         <h2>URUS STUDIO</h2>
-        <p>Sistema operativo activo. Contexto cargado. Selecciona un proyecto y ejecuta.</p>
+        <p>Escribe para conversar o pulsa Preparar cambio para revisar una edición.</p>
         <div class="welcome-chips">
           <div class="chip" onclick="quickSend('¿Cuál es el estado actual de DealerFlow?')">Estado DealerFlow</div>
           <div class="chip" onclick="quickSend('Dame el código del endpoint de prospects para Iván')">Código prospects</div>
@@ -878,9 +899,11 @@
     </div>
 
     </div>
-    <aside id="studio-review" aria-labelledby="studio-review-title">
-      <h2 id="studio-review-title">Propuesta de cambio</h2>
-      <p id="studio-review-empty">Escribe qué quieres cambiar y pulsa <strong>Preparar cambio</strong>. Aquí podrás revisar y aprobar la propuesta.</p>
+    <aside id="studio-review" aria-labelledby="studio-review-title" hidden>
+      <div id="studio-review-header">
+        <h2 id="studio-review-title" tabindex="-1">Propuesta de cambio</h2>
+        <button class="top-btn" type="button" onclick="setStudioReviewOpen(false, true)">Cerrar</button>
+      </div>
       <div id="studio-review-content"></div>
     </aside>
     </div>
@@ -1014,9 +1037,19 @@ async function login() {
     stopTTS();
   }
 
+  function setStudioReviewOpen(open, restoreFocus = false) {
+    const toggle = document.getElementById('studio-review-toggle');
+    document.getElementById('studio-review').hidden = !open;
+    document.getElementById('studio-workspace').classList.toggle('review-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) document.getElementById('studio-review-title').focus();
+    else if (restoreFocus) toggle.focus();
+  }
+
   function resetStudioReview() {
     document.getElementById('studio-review-content').replaceChildren();
-    document.getElementById('studio-review-empty').hidden = false;
+    document.getElementById('studio-review-toggle').hidden = true;
+    setStudioReviewOpen(false);
   }
 
   function clearChat() {
@@ -1482,7 +1515,8 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
           };
           panel.append(saveIdea, approve, status);
           review.replaceChildren(panel);
-          document.getElementById('studio-review-empty').hidden = true;
+          document.getElementById('studio-review-toggle').hidden = false;
+          setStudioReviewOpen(true);
         } else if (!data.branch) {
           addMessage('assistant', 'El servidor recibió la edición, pero no informó la rama de destino. Revisa el commit en GitHub.');
         } else {
