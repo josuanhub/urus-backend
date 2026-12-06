@@ -717,6 +717,18 @@
   }
 
   #notif.show { opacity: 1; transform: translateY(0); }
+#studio-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,42%);min-height:0;flex:1}
+#studio-conversation{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+#studio-review{overflow:auto;min-width:0;padding:24px;background:#101622;border-left:1px solid #34313a;color:#f1e8d9}
+#studio-review-title{font:400 24px Georgia,serif;margin:0 0 14px;color:#f1dfb4}
+#studio-review p{line-height:1.5;color:#c9c6c4;margin:0 0 14px}
+#studio-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px;padding:12px;background:#080d17;border:1px solid #282f3e;border-radius:6px}
+#studio-review summary{cursor:pointer;margin:12px 0;color:#f0d39b}
+#studio-review a{display:inline-block;margin:6px 10px 6px 0;color:#f0d39b}
+#studio-review .tool-btn,#prepare-edit-btn{font-weight:700;border:1px solid #8d7342;color:#efd6a1;margin:4px}
+#studio-review .studio-approve,#prepare-edit-btn{background:#c8a650;color:#111}
+#studio-review button:disabled,#prepare-edit-btn:disabled{opacity:.55}
+@media(max-width:850px){#studio-workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,35%)}#studio-review{padding:15px;border-left:0;border-top:1px solid #34313a}}
 </style>
 </head>
 <body>
@@ -786,6 +798,7 @@
       </div>
     </div>
 
+    <div id="studio-workspace"><div id="studio-conversation">
     <!-- MESSAGES -->
     <div id="messages">
       <div id="welcome">
@@ -852,6 +865,7 @@
           </button>
           <div id="toolbar-right">
             <span id="char-count">0</span>
+            <button type="button" class="tool-btn" id="prepare-edit-btn" onclick="sendMessage(true)">Preparar cambio</button>
             <button id="send-btn" onclick="sendMessage()">
               EJECUTAR
               <svg viewBox="0 0 24 24" fill="currentColor">
@@ -863,10 +877,19 @@
       </div>
     </div>
 
+    </div>
+    <aside id="studio-review" aria-labelledby="studio-review-title">
+      <h2 id="studio-review-title">Propuesta de cambio</h2>
+      <p id="studio-review-empty">Escribe qué quieres cambiar y pulsa <strong>Preparar cambio</strong>. Aquí podrás revisar y aprobar la propuesta.</p>
+      <div id="studio-review-content"></div>
+    </aside>
+    </div>
   </div>
 </div>
 
 <div id="notif"></div>
+
+
 
 <script>
 // ── STATE ──
@@ -946,25 +969,38 @@ async function loadStudioMemory() {
     } catch(e) {}
   }
 
-function login() {
-    console.log('test cache');
-    const pwd = document.getElementById('pwd-input').value;
-    if (pwd === 'urus2026') {
-      if (!window.studioSessionId) { window.studioSessionId = crypto.randomUUID(); }
-      password = pwd;
+let studioLoginPending = false;
+async function login() {
+    if (studioLoginPending) return;
+    const input = document.getElementById('pwd-input');
+    const candidate = input.value;
+    if (!candidate) return;
+    studioLoginPending = true;
+    try {
+      const response = await fetch('/v1/studio/access', {
+        headers: { 'x-studio-password': candidate },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Acceso no confirmado');
+      if (!window.studioSessionId) window.studioSessionId = crypto.randomUUID();
+      password = candidate;
+      input.value = '';
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
       document.getElementById('input').focus();
       loadStudioMemory();
-    } else {
-      const inp = document.getElementById('pwd-input');
-      inp.classList.add('error');
-      inp.value = '';
-      setTimeout(() => inp.classList.remove('error'), 400);
+    } catch {
+      input.classList.add('error');
+      input.value = '';
+      input.focus();
+      setTimeout(() => input.classList.remove('error'), 400);
+    } finally {
+      studioLoginPending = false;
     }
   }
   // ── PROJECT ──
   function setProject(id, name) {
+    resetStudioReview();
     currentProject = id;
     history = [];
     document.getElementById('project-name').textContent = name;
@@ -978,7 +1014,14 @@ function login() {
     stopTTS();
   }
 
+  function resetStudioReview() {
+    document.getElementById('studio-review-content').replaceChildren();
+    document.getElementById('studio-review-empty').hidden = false;
+  }
+
   function clearChat() {
+    resetStudioReview();
+
     history = [];
     stopTTS();
     const msgs = document.getElementById('messages');
@@ -1072,14 +1115,17 @@ function login() {
 
     if (role === 'assistant') {
       actions.innerHTML = `
-        <button class="msg-action-btn" onclick="copyText(this, \`${content.replace(/`/g,'\\`')}\`)">
+        <button type="button" class="msg-action-btn">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           Copiar
         </button>
-        <button class="msg-action-btn" onclick="speakText(\`${content.replace(/`/g,'\\`')}\`)">
+        <button type="button" class="msg-action-btn">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
           Escuchar
         </button>`;
+      const [copy, speak] = actions.querySelectorAll('button');
+      copy.onclick = () => copyText(copy, content);
+      speak.onclick = () => speakText(content);
     }
 
     row.appendChild(meta);
@@ -1100,7 +1146,7 @@ function login() {
 //
 // Reemplaza TODA esa función por esta:
 // ============================================================
-async function sendMessage() {
+async function sendMessage(prepareEdit = false) {
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
@@ -1111,6 +1157,21 @@ const input = document.getElementById('input');
     updateCount();
 
     addMessage('user', text);
+
+    if (prepareEdit) {
+      const prepareButton = document.getElementById('prepare-edit-btn');
+      prepareButton.disabled = true;
+      try {
+        await handleSelfEdit(text, true);
+      } finally {
+        prepareButton.disabled = false;
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
+
 
     // ── ARCHIVOS PENDIENTES ───────────────────────────────
     let userMessageContent = null;
@@ -1241,7 +1302,7 @@ if (text.startsWith('/reindex')) {
     // Ejemplo: /edit agrega la regla fundamental en masterPlannerAgent
     if (text.startsWith('/edit ')) {
       const instruction = text.slice(6).trim();
-      await handleSelfEdit(instruction, false);
+      await handleSelfEdit(instruction, true);
       btn.disabled = false;
       input.focus();
       return;
@@ -1298,7 +1359,8 @@ if (text.startsWith('/reindex')) {
     btn.disabled = false;
     input.focus();
   }
-async function handleSelfEdit(instruction, previewOnly) {
+async function handleSelfEdit(instruction, previewOnly, targetFile) {
+    const proposalProject = currentProject;
     console.log('[handleSelfEdit] instruction:', instruction, '| previewOnly:', previewOnly);
     const endpoint = previewOnly
       ? '/v1/studio/self-edit/preview'
@@ -1323,7 +1385,7 @@ async function handleSelfEdit(instruction, previewOnly) {
           'Content-Type':      'application/json',
           'x-studio-password': password
         },
-        body: JSON.stringify({ instruction })
+        body: JSON.stringify({ instruction, targetFile })
       });
 
       document.getElementById('typing-indicator').style.display = 'none';
@@ -1339,36 +1401,104 @@ async function handleSelfEdit(instruction, previewOnly) {
 
       if (data.ok) {
         const nav = data.navigation || {};
-        const val = data.validation || {};
+        const syntaxStatus = data.syntax?.valid === true
+          ? 'Validación de sintaxis completada'
+          : 'Validación de sintaxis sin confirmar';
         const diff = data.diff || {};
 
         if (previewOnly) {
-          addMessage('assistant',
-            `✅ **PREVIEW GENERADO** (${data.elapsed_seconds || 0}s)\n\n` +
-            `**Navigator encontró:**\n` +
-            `• Función: \`${nav.function || 'N/A'}\`\n` +
-            `• Líneas: \`${nav.lines || 'N/A'}\`\n` +
-            `• Tipo: \`${nav.operation || nav.edit_type || 'N/A'}\`\n` +
-            `• Confianza: \`${nav.confidence || 'N/A'}/10\`\n\n` +
-            `**Validator:** Confianza \`${val.confidence || 8}/10\`\n\n` +
-            `**Original:**\n\`\`\`javascript\n${diff.original || ''}\n\`\`\`\n\n` +
-            `**Modificado:**\n\`\`\`javascript\n${diff.modified || ''}\n\`\`\`\n\n` +
-            `Para aplicar el cambio:\n\`/edit ${instruction}\``
-          );
+          addMessage('assistant', 'Propuesta de cambio lista para revisar.');
+          if (currentProject !== proposalProject) return;
+          const review = document.getElementById('studio-review-content');
+          const panel = document.createElement('div');
+          const summary = document.createElement('p');
+          summary.textContent = [data.targetFile, data.branch, data.targetFile?.endsWith('.js') ? syntaxStatus : 'Prueba visual pendiente'].filter(Boolean).join(' · ');
+          panel.append(summary);
+          const details = document.createElement('details');
+          details.open = true;
+          const label = document.createElement('summary');
+          label.textContent = 'Ver cambios';
+          details.append(label);
+          for (const [title, code] of [['Original', diff.original], ['Propuesto', diff.modified]]) {
+            const heading = document.createElement('strong');
+            const block = document.createElement('pre');
+            heading.textContent = title;
+            block.textContent = code || '';
+            details.append(heading, block);
+          }
+          panel.append(details);
+          const status = document.createElement('p');
+          status.setAttribute('role', 'status');
+          const approve = document.createElement('button');
+          approve.type = 'button';
+          approve.className = 'tool-btn studio-approve';
+          approve.textContent = 'Aprobar y aplicar en pruebas';
+          approve.disabled = !data.proposalId;
+          approve.onclick = async () => {
+            approve.disabled = true;
+            status.textContent = 'Aplicando la propuesta revisada…';
+            try {
+              const response = await fetch('/v1/studio/self-edit/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+                body: JSON.stringify({ proposalId: data.proposalId })
+              });
+              const result = await response.json();
+              if (!response.ok || !result.ok) throw new Error(result.error || 'No se confirmó el cambio.');
+              status.textContent = 'Cambio guardado en ' + result.branch + ' · ' + (result.commit || result.file);
+              for (const [text, url] of [['Ver commit', result.commitUrl], ['Abrir vista de pruebas', result.previewUrl]]) {
+                if (!url) continue;
+                const link = document.createElement('a');
+                link.textContent = text;
+                link.href = url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                panel.append(' ', link);
+              }
+              await saveToMemory('edit', instruction, { commit: result.commit, branch: result.branch, file: result.file });
+            } catch (error) {
+              status.textContent = error.message;
+            }
+          };
+          const saveIdea = document.createElement('button');
+          saveIdea.type = 'button';
+          saveIdea.className = 'tool-btn';
+          saveIdea.textContent = 'Guardar en Ideas';
+          saveIdea.onclick = async () => {
+            saveIdea.disabled = true;
+            try {
+              const response = await fetch('/v1/studio/memory/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+                body: JSON.stringify({ type: 'idea', content: instruction, project: 'Ideas', metadata: { file: data.targetFile, branch: data.branch } })
+              });
+              const result = await response.json();
+              if (!response.ok || !result.ok) throw new Error(result.error || 'No se pudo guardar la idea.');
+              saveIdea.textContent = 'Idea guardada';
+            } catch (error) {
+              status.textContent = error.message;
+              saveIdea.disabled = false;
+            }
+          };
+          panel.append(saveIdea, approve, status);
+          review.replaceChildren(panel);
+          document.getElementById('studio-review-empty').hidden = true;
+        } else if (!data.branch) {
+          addMessage('assistant', 'El servidor recibió la edición, pero no informó la rama de destino. Revisa el commit en GitHub.');
         } else {
           addMessage('assistant',
-            `✅ **CAMBIO APLICADO** (${data.elapsed_seconds || 0}s)\n\n` +
+            `✅ **CAMBIO GUARDADO PARA REVISIÓN** (${data.elapsed_seconds || 0}s)\n\n` +
             `**Navigator:**\n` +
             `• Función: \`${nav.function || 'N/A'}\`\n` +
             `• Líneas: \`${nav.lines || 'N/A'}\`\n` +
             `• Confianza: \`${nav.confidence || 'N/A'}/10\`\n\n` +
-            `**Validator:** \`${val.confidence || 8}/10\`\n\n` +
+            `**Sintaxis:** ${syntaxStatus}\n\n` +
             `**Commit:** \`${data.commit || 'N/A'}\`\n\n` +
-            `🚀 Railway redesplegará en ~2 minutos.\n` +
-            `El cambio estará en producción automáticamente.`
+            `**Rama:** ${data.branch}\n` +
+            `Revisa el cambio en GitHub antes de publicarlo.`
           );
-          showNotif('✅ Cambio aplicado — Railway redesplegando...');
-          saveToMemory('edit', instruction, { commit: data.commit, section: nav.function });
+          showNotif('✅ Cambio en ' + data.branch);
+          saveToMemory('edit', instruction, { commit: data.commit, section: nav.function, branch: data.branch });
         }
       } else {
         addMessage('assistant',

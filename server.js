@@ -7667,7 +7667,7 @@ app.post("/v1/dealer/prospects/:id/toggle-bot", async (req, res) => {
 // 🧠 URUS STUDIO
 // =============================
 
-const STUDIO_PASSWORD = 'urus2026';
+const STUDIO_PASSWORD = process.env.STUDIO_PASSWORD;
 const STUDIO_GROQ_KEY = process.env.STUDIO_GROQ_KEY;
 
 const STUDIO_CONTEXT = `Eres el núcleo de inteligencia de URUS OS. Asistes a Josuan Rivera Bayón, Fundador y Arquitecto Principal de URUS.
@@ -7699,12 +7699,16 @@ REGLAS DE RESPUESTA:
 // Studio auth middleware
 const studioAuth = (req, res, next) => {
   const pwd = req.headers['x-studio-password'];
-  if (pwd !== STUDIO_PASSWORD) {
+  if (!STUDIO_PASSWORD || pwd !== STUDIO_PASSWORD) {
     return res.status(401).json({ error: 'Acceso denegado' });
   }
   next();
 };
 
+
+app.get('/v1/studio/access', studioAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ ok: true });
+});
 
 app.get('/v1/studio/files', studioAuth, async (req, res) => {
   try {
@@ -9839,12 +9843,13 @@ app.post('/v1/factory/project/:id/integrations/whatsapp-twilio/configurar-dueno'
 // UTILIDADES COMPARTIDAS
 // ─────────────────────────────────────────────────────────────
 
-async function githubReadFile(filename = 'server.js') {
+async function githubReadFile(filename = 'server.js', branch) {
   const GITHUB_TOKEN    = process.env.GITHUB_TOKEN;
   const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 
+  const ref = branch ? '?ref=' + encodeURIComponent(branch) : '';
   const res = await fetch(
-`https://api.github.com/repos/${GITHUB_USERNAME}/urus-backend/contents/${filename}`,
+`https://api.github.com/repos/${GITHUB_USERNAME}/urus-backend/contents/${filename}${ref}`,
     {
       headers: {
         Authorization: `token ${GITHUB_TOKEN}`,
@@ -9861,7 +9866,7 @@ async function githubReadFile(filename = 'server.js') {
   return { content, sha: data.sha };
 }
 
-async function githubWriteFile(filename = 'server.js', newContent, sha, commitMessage) {
+async function githubWriteFile(filename = 'server.js', newContent, sha, commitMessage, branch) {
   const GITHUB_TOKEN    = process.env.GITHUB_TOKEN;
   const GITHUB_USERNAME = process.env.GITHUB_USERNAME;
 
@@ -9877,7 +9882,8 @@ async function githubWriteFile(filename = 'server.js', newContent, sha, commitMe
       body: JSON.stringify({
         message: commitMessage,
         content: Buffer.from(newContent).toString('base64'),
-        sha
+        sha,
+        branch
       })
     }
   );
@@ -10139,14 +10145,32 @@ REGLAS ABSOLUTAS:
 // SELF-EDIT ORCHESTRATOR v3 — determinista + protegido
 // ─────────────────────────────────────────────────────────────
 
+const studioEditPreviews = new Map();
+const STUDIO_EDIT_PREVIEW_TTL_MS = 30 * 60 * 1000;
+
+function pruneStudioEditPreviews() {
+  for (const [id, proposal] of studioEditPreviews) {
+    if (proposal.expires <= Date.now() && !proposal.applying) studioEditPreviews.delete(id);
+  }
+}
+
 async function selfEditOrchestrator(instruction, previewOnly = false, targetFile = 'server.js') {
   console.log(`[Orchestrator v3] ${previewOnly ? 'PREVIEW' : 'EDIT'}: "${instruction.slice(0, 80)}"`);
 
   const startTime = Date.now();
 
-  // PASO 1 — Leer archivo
-  const { content: fileContent, sha } = await githubReadFile(targetFile);
-  const previousSha = sha;
+  const branch = process.env.STUDIO_EDIT_BRANCH?.trim() || 'studio/pruebas';
+
+  if (!/^studio\/[a-z0-9][a-z0-9-]*$/.test(branch || '')) {
+    return {
+      ok: false,
+      stage: 'staging_branch',
+      error: 'Configura STUDIO_EDIT_BRANCH con una rama existente como studio/pruebas.'
+    };
+  }
+
+  // Read from the same branch that will receive the edit.
+  const { content: fileContent, sha } = await githubReadFile(targetFile, branch);
   console.log(`[Orchestrator] Archivo leído: ${fileContent.split('\n').length} líneas`);
 
  // PASO 2 — AST NAVIGATOR (determinista)
@@ -10172,34 +10196,27 @@ async function selfEditOrchestrator(instruction, previewOnly = false, targetFile
   }
 
   // PASO 3 — PRECISION EDITOR
-  const modifiedSection = await precisionEditorAgent(instruction, navigation, fileContent);
+  const editedSection = await precisionEditorAgent(instruction, navigation, fileContent);
+  const indent = navigation.content.match(/^[ \t]*/)[0];
+  const modifiedSection = indent + editedSection.trimStart();
 
   // PASO 4 — SYNTAX VALIDATOR
   const lines = fileContent.split('\n');
-const before = lines.slice(0, navigation.startIdx || 0).join('\n');
-const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
-  const fullFile = [before, modifiedSection, after].filter(Boolean).join('\n');
+  const startLine = navigation.startIdx || 0;
+  const endLine = (navigation.endIdx || 0) + 1;
+  const fullFile = [...lines.slice(0, startLine), modifiedSection, ...lines.slice(endLine)].join('\n');
 
- const syntaxCheck = { valid: true, issues: [] };
+  const syntaxCheck = targetFile.endsWith('.js')
+    ? validarSintaxisReal(fullFile)
+    : { valid: true, issues: [] };
 
   if (!syntaxCheck.valid) {
-    console.log('[Orchestrator] Sintaxis inválida, auto-corrigiendo...');
-    // Intentar corrección automática
-    const fixMsg = await precisionEditorAgent(
-      `Corrige estos errores de sintaxis JavaScript sin cambiar la lógica: ${syntaxCheck.issues.join(', ')}`,
-      { ...navigation, content: modifiedSection, operation: 'replace', context: 'corrección de sintaxis' },
-      fileContent
-    );
-    const fixedFull = [before, fixMsg, after].filter(Boolean).join('\n');
-    const fixedSyntax = { valid: true, issues: [] };
-    if (!fixedSyntax.valid) {
-      return {
-        ok: false,
-        stage: 'syntax_validator',
-        error: `Sintaxis inválida después de auto-corrección: ${fixedSyntax.issues.join(', ')}`,
-        issues: fixedSyntax.issues
-      };
-    }
+    return {
+      ok: false,
+      stage: 'syntax_validator',
+      error: 'La edición genera JavaScript inválido. No se hizo commit.',
+      issues: syntaxCheck.issues
+    };
   }
 
   // PASO 5 — Verificación de tamaño
@@ -10216,9 +10233,22 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
 
   // Preview — no hace commit
   if (previewOnly) {
+    pruneStudioEditPreviews();
+    if (studioEditPreviews.size >= 16) {
+      return { ok: false, error: 'Hay demasiadas propuestas abiertas. Intenta más tarde.' };
+    }
+    if (fullFile === fileContent) return { ok: false, error: 'La propuesta no modifica el archivo.' };
+    const proposalId = crypto.randomUUID();
+    studioEditPreviews.set(proposalId, {
+      branch, targetFile, sha, fullFile, instruction,
+      expires: Date.now() + STUDIO_EDIT_PREVIEW_TTL_MS
+    });
     return {
       ok: true,
       preview: true,
+      proposalId,
+      targetFile,
+      branch,
       navigation: {
         function: navigation.target_function,
         lines: `${navigation.start_line}-${navigation.end_line}`,
@@ -10228,8 +10258,8 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
       },
       syntax: { valid: syntaxCheck.valid },
       diff: {
-        original: navigation.content.slice(0, 800),
-        modified: modifiedSection.slice(0, 800)
+        original: navigation.content,
+        modified: modifiedSection
       },
       elapsed_seconds: elapsed
     };
@@ -10237,26 +10267,7 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
 
   // PASO 6 — Commit
   const commitMsg = `feat(studio-ai): ${instruction.slice(0, 72)}`;
-  const commitResult = await githubWriteFile(targetFile, fullFile, sha, commitMsg);
-  const newSha = commitResult?.content?.sha || sha;
-
-  console.log(`[Orchestrator] ✅ Commit en ${elapsed}s`);
-  setImmediate(() => buildAndPersistIndex('server.js', fullFile).catch(e => console.error('[AutoReindex]', e.message)));
-
-  // Health Monitor en background
-  setImmediate(async () => {
-    try {
-      await new Promise(r => setTimeout(r, 3 * 60 * 1000));
-      const healthRes = await fetch('https://www.urusverify.com/health');
-      if (!healthRes.ok) {
-        console.log('[HealthMonitor] ❌ Servidor crashó — GitHub Actions hará rollback');
-      } else {
-        console.log('[HealthMonitor] ✅ Servidor saludable');
-      }
-    } catch(e) {
-      console.log('[HealthMonitor] ❌ Servidor no responde — GitHub Actions hará rollback');
-    }
-  });
+  await githubWriteFile(targetFile, fullFile, sha, commitMsg, branch);
 
   return {
     ok: true,
@@ -10270,7 +10281,8 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
     syntax: { valid: syntaxCheck.valid },
     commit: commitMsg,
     elapsed_seconds: elapsed,
-    message: 'Cambio aplicado. GitHub Actions monitorea el deploy automáticamente.'
+    branch,
+    message: `Cambio guardado en ${branch}, listo para revisión.`
   };
 }
 
@@ -10280,6 +10292,9 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
 
 function detectTargetFile(instruction) {
   const text = instruction.toLowerCase();
+  const explicitPath = instruction.match(/\b(?:[\w.-]+\/)+[\w.-]+\.(?:html|js|css)\b/i);
+  if (explicitPath) return explicitPath[0];
+  if (/\b(?:nucleus|brain)\b/i.test(instruction) && /\b(?:pantalla|menú|menu|interfaz|página|pagina|html)\b/i.test(instruction)) return 'public/brain/index.html';
   if (text.includes('index.html') || text.includes('studio/index')) return 'public/studio/index.html';
   if (text.includes('jarvis.html')) return 'public/jarvis/jarvis.html';
   if (text.includes('dealer-crm')) return 'public/studio/dealer-crm.html';
@@ -10303,7 +10318,7 @@ app.post('/v1/studio/self-edit', studioAuth, async (req, res) => {
   }
 
   try {
-   const result = await selfEditOrchestrator(instruction, false, targetFile);
+   const result = await selfEditOrchestrator(instruction, true, targetFile);
     return res.json(result);
   } catch (err) {
     console.error('[SelfEdit] Error:', err.message);
@@ -10326,6 +10341,50 @@ app.post('/v1/studio/self-edit/preview', studioAuth, async (req, res) => {
   } catch (err) {
     console.error('[SelfEdit Preview] Error:', err.message);
     return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/v1/studio/self-edit/approve', studioAuth, async (req, res) => {
+  pruneStudioEditPreviews();
+  const id = req.body?.proposalId;
+  const proposal = studioEditPreviews.get(id);
+  const branch = process.env.STUDIO_EDIT_BRANCH?.trim() || 'studio/pruebas';
+  if (!proposal || proposal.branch !== branch || !/^studio\/[a-z0-9][a-z0-9-]*$/.test(branch)) {
+    return res.status(409).json({ ok: false, error: 'La propuesta ya no está disponible. Prepara otra vista previa.' });
+  }
+  if (proposal.result) return res.json(proposal.result);
+  if (proposal.applying) {
+    return res.status(409).json({ ok: false, error: 'La propuesta ya se está aplicando.' });
+  }
+  proposal.applying = true;
+  try {
+    const current = await githubReadFile(proposal.targetFile, branch);
+    if (current.sha !== proposal.sha) {
+      studioEditPreviews.delete(id);
+      return res.status(409).json({ ok: false, error: 'El archivo cambió. Revisa una propuesta nueva antes de aplicar.' });
+    }
+    const message = `feat(studio-ai): ${proposal.instruction.slice(0, 72)}`;
+    const { commit } = await githubWriteFile(proposal.targetFile, proposal.fullFile, proposal.sha, message, branch);
+    proposal.result = { ok: true, branch, file: proposal.targetFile, commit: commit?.sha, commitUrl: commit?.html_url };
+    const previewOrigin = process.env.STUDIO_TEST_PREVIEW_ORIGIN ||
+      (branch === 'studio/pruebas' ? 'https://lucid-consideration-studio-pruebas.up.railway.app' : '');
+    if (previewOrigin && proposal.targetFile.startsWith('public/')) {
+      try {
+        const url = new URL(previewOrigin);
+        if (url.protocol === 'https:' && !url.username && !url.password) {
+          url.pathname = '/' + proposal.targetFile.slice('public/'.length).split('/').map(encodeURIComponent).join('/');
+          url.search = '';
+          url.hash = '';
+          proposal.result.previewUrl = url.href;
+        }
+      } catch {}
+    }
+    return res.json(proposal.result);
+  } catch (err) {
+    console.error('[Studio approval]', err.message);
+    return res.status(502).json({ ok: false, error: 'GitHub no confirmó el cambio. Verifica la rama antes de reintentar.' });
+  } finally {
+    proposal.applying = false;
   }
 });
 
