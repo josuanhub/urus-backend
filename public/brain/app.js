@@ -86,6 +86,10 @@
   document.querySelectorAll('[data-tool]').forEach(button => {
     button.onclick = () => {
       const title = button.dataset.tool;
+      if (title.toLowerCase() === 'jarvis') {
+        location.assign('/jarvis/jarvis.html');
+        return;
+      }
       const body = directory(title,button);
       const form = document.createElement('form');
       const label = document.createElement('label');
