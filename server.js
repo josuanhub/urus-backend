@@ -10214,6 +10214,13 @@ function pruneStudioEditPreviews() {
   }
 }
 
+function studioInputLabelChange(instruction) {
+  if (!/\b(?:studio|estudio)\b/i.test(instruction)) return null;
+  if (!/Escribe tu instrucción(?:\.{3}|…)|\b(?:cuadro donde escribo|placeholder|campo de instrucci[oó]n)\b/i.test(instruction)) return null;
+  const label = instruction.match(/\bpor\s+[«“"]([^»”"\r\n]+)[»”"]/i)?.[1]?.trim();
+  return label || null;
+}
+
 async function selfEditOrchestrator(instruction, previewOnly = false, targetFile = 'server.js') {
   console.log(`[Orchestrator v3] ${previewOnly ? 'PREVIEW' : 'EDIT'}: "${instruction.slice(0, 80)}"`);
 
@@ -10229,36 +10236,56 @@ async function selfEditOrchestrator(instruction, previewOnly = false, targetFile
     };
   }
 
+  const inputLabel = previewOnly ? studioInputLabelChange(instruction) : null;
+  if (inputLabel && targetFile === 'server.js') targetFile = 'public/studio/index.html';
+
   // Read from the same branch that will receive the edit.
   const { content: fileContent, sha } = await githubReadFile(targetFile, branch);
   console.log(`[Orchestrator] Archivo leído: ${fileContent.split('\n').length} líneas`);
 
- // PASO 2 — AST NAVIGATOR (determinista)
   let navigation;
-  try {
-    navigation = await astNavigatorAgent(instruction, fileContent, targetFile);
-  } catch(navErr) {
-    return {
-      ok: false,
-      stage: 'navigator',
-      error: navErr.message,
-      hint: 'Menciona el nombre exacto de la función o endpoint. Ej: "en la función masterPlannerAgent" o "en el endpoint POST /v1/studio/tts"'
+  let modifiedSection;
+  if (inputLabel && targetFile === 'public/studio/index.html') {
+    const candidates = fileContent.split('\n').flatMap((line, index) =>
+      /<textarea\b[^>]*\bid="input"[^>]*\bplaceholder="[^"]*"/i.test(line) ? [{ line, index }] : []
+    );
+    if (candidates.length !== 1) {
+      return { ok: false, error: 'No pude identificar de forma única el cuadro de instrucciones de Studio.' };
+    }
+    const { line, index } = candidates[0];
+    const escaped = inputLabel.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    modifiedSection = line.replace(/\bplaceholder="[^"]*"/i, () => `placeholder="${escaped}"`);
+    navigation = {
+      target_function: 'Texto del cuadro de instrucciones', start_line: index + 1, end_line: index + 1,
+      startIdx: index, endIdx: index, content: line, confidence: 10, operation: 'replace'
     };
-  }
+  } else {
+    // PASO 2 — AST NAVIGATOR (determinista)
+    try {
+      navigation = await astNavigatorAgent(instruction, fileContent, targetFile);
+    } catch(navErr) {
+      return {
+        ok: false,
+        stage: 'navigator',
+        error: navErr.message,
+        hint: 'Menciona el nombre exacto de la función o endpoint. Ej: "en la función masterPlannerAgent" o "en el endpoint POST /v1/studio/tts"'
+      };
+    }
 
- if ((navigation.confidence || 0) < 4) {
-    return {
-      ok: false,
-      stage: 'navigator',
-      error: `No se encontró "${navigation.target_function}" en el archivo. Verifica el nombre exacto.`,
-      hint: 'El nombre debe aparecer exactamente como está en el código.'
-    };
-  }
+    if ((navigation.confidence || 0) < 4) {
+      return {
+        ok: false,
+        stage: 'navigator',
+        error: `No se encontró "${navigation.target_function}" en el archivo. Verifica el nombre exacto.`,
+        hint: 'El nombre debe aparecer exactamente como está en el código.'
+      };
+    }
 
-  // PASO 3 — PRECISION EDITOR
-  const editedSection = await precisionEditorAgent(instruction, navigation, fileContent);
-  const indent = navigation.content.match(/^[ \t]*/)[0];
-  const modifiedSection = indent + editedSection.trimStart();
+    // PASO 3 — PRECISION EDITOR
+    const editedSection = await precisionEditorAgent(instruction, navigation, fileContent);
+    const indent = navigation.content.match(/^[ \t]*/)[0];
+    modifiedSection = indent + editedSection.trimStart();
+  }
 
   // PASO 4 — SYNTAX VALIDATOR
   const lines = fileContent.split('\n');
@@ -10396,6 +10423,13 @@ app.post('/v1/studio/self-edit/preview', studioAuth, async (req, res) => {
 
   if (!instruction) {
     return res.status(400).json({ ok: false, error: 'instruction es requerida' });
+  }
+
+  if (targetFile === 'server.js' && !studioInputLabelChange(instruction) &&
+      !req.body?.targetFile && !/\bserver\.js\b|\b(?:endpoint|funci[oó]n)\s+\S|\/v1\//i.test(instruction)) {
+    return res.status(422).json({
+      ok: false, error: 'No pude identificar qué parte quieres cambiar. Indica la pantalla, el archivo o la función.'
+    });
   }
 
   try {
