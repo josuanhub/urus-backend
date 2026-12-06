@@ -21,6 +21,7 @@
     loadProjects();
   }
   function showLogin(msg) {
+    current = null; rememberProject(null);
     resetChat(); chatDrafts.clear(); $('chatInput').value=''; sessionStorage.removeItem('brain_pw'); pw = '';
     $('app').classList.add('hide');
     $('login').classList.remove('hide');
@@ -40,7 +41,20 @@
   });
   $('logout').addEventListener('click', function () { stop(); showLogin(''); });
 
-  let ideaProject;
+  let ideaProject, lastProject;
+  const resumeKey = 'brain.lastProject';
+  const resumeProject = document.createElement('button');
+  resumeProject.type = 'button';
+  resumeProject.className = 'btn';
+  resumeProject.hidden = true;
+  resumeProject.onclick = () => { if (lastProject) select(lastProject); };
+  $('home').append(resumeProject);
+
+  function rememberProject(project) {
+    lastProject = project;
+    resumeProject.hidden = !project;
+    resumeProject.textContent = project ? 'Continuar en ' + project.name : '';
+  }
   function showView(id, selected) {
     for (const view of ['home','directory','projectView']) $(view).classList.toggle('hide',view !== id);
     document.querySelectorAll('aside .on').forEach(el => el.classList.remove('on'));
@@ -97,6 +111,7 @@
       const list = d.projects;
       var nav = $('projects'); nav.textContent = list.length ? '' : 'Aún no hay proyectos.';
       ideaProject = list.find(p => p.slug === "ideas");
+      rememberProject(list.find(p => p.slug === localStorage.getItem(resumeKey)));
       list.filter(p => p !== ideaProject).forEach(function (p) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'proj'; b.textContent = p.name; b.dataset.slug = p.slug;
@@ -111,6 +126,8 @@
     });
   }
   function select(p, list) {
+    localStorage.setItem(resumeKey, p.slug);
+    rememberProject(p);
     showView('projectView', p === ideaProject ? $('ideas') : null);
     current = p; $('chatInput').placeholder = 'Escribe o dicta en ' + p.name + '…'; resetChat(); if(tab==='chat') loadChat();
     $('title').textContent = p.name; $('projectCrumb').textContent = p.name; if (tab === 'files') loadFiles();
@@ -405,13 +422,24 @@
 
   const chatDrafts = new Map(), pendingChat = new Set();
   let chatVersion = 0, speech = null, firstTurn = null;
+  const recapButton = document.createElement('button');
+  recapButton.type = 'button';
+  recapButton.className = 'btn ghost';
+  recapButton.textContent = '¿Dónde me quedé?';
+  recapButton.hidden = true;
+  $('chatInfo').before(recapButton);
+  recapButton.onclick = () => sendChat(
+    'Ayúdame a retomar este proyecto usando los mensajes recientes de esta conversación. ' +
+    'Dime en tres puntos dónde me quedé, cuál fue la última decisión confirmada y cuál es el siguiente paso sugerido. ' +
+    'Si falta contexto o no hubo una decisión confirmada, dilo claramente.'
+  );
   function stopVoice() {
     if (speech) { const old=speech; speech=null; old.abort(); }
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
   function resetChat() {
     chatVersion++; stopVoice(); firstTurn=null;
-    $('chatTurns').replaceChildren(); $('chatOlder').hidden=true;
+    $('chatTurns').replaceChildren(); $('chatOlder').hidden=true; recapButton.hidden=true;
     $('chatInput').value=current ? (chatDrafts.get(current.slug)?.text || '') : '';
     $('chatSend').disabled=!current || pendingChat.has(current.slug);
     $('chatInfo').textContent='';
@@ -441,18 +469,23 @@
       const nodes=d.turns.map(turnNode);
       if(older) $('chatTurns').prepend(...nodes); else $('chatTurns').replaceChildren(...nodes);
       firstTurn=d.turns[0]?.id || null; $('chatOlder').hidden=!d.more;
+      recapButton.hidden=!firstTurn;
+      recapButton.disabled=pendingChat.has(slug);
       $('chatInfo').textContent=pendingChat.has(slug)?'Brain está respondiendo…':(firstTurn?'':'Empieza la conversación de este proyecto.');
     } catch(e) {if(version===chatVersion) $('chatInfo').textContent=e.auth?'Vuelve a iniciar sesión.':'No se pudo cargar la conversación.';}
   }
   $('chatInput').oninput=()=>{if(current) chatDrafts.set(current.slug,{text:$('chatInput').value});};
   $('chatOlder').onclick=()=>loadChat(true);
-  $('chatSend').onclick=async()=>{
+  $('chatSend').onclick=()=>sendChat();
+  async function sendChat(recap) {
     if(!current) return;
-    const slug=current.slug, question=$('chatInput').value.trim();
+    const slug=current.slug, question=recap || $('chatInput').value.trim();
     if(!question || pendingChat.has(slug)) return;
     const draft=chatDrafts.get(slug)||{};
     const request_id=draft.text===question && draft.request_id || crypto.randomUUID();
-    chatDrafts.set(slug,{text:question,request_id});pendingChat.add(slug);
+    if(!recap) chatDrafts.set(slug,{text:question,request_id});
+    pendingChat.add(slug);
+    recapButton.disabled=true;
     $('chatSend').disabled=true; $('chatInfo').textContent='Brain está respondiendo…';
     try {
       const d=await api('/projects/'+encodeURIComponent(slug)+'/chat',{method:'POST',body:JSON.stringify({question,request_id})});
@@ -462,8 +495,11 @@
         $('chatInput').value=chatDrafts.get(slug)?.text || ''; pendingChat.delete(slug); await loadChat();
       }
     } catch(e) {if(current?.slug===slug) $('chatInfo').textContent='No se completó el envío. '+(e.message||'Reintenta.');}
-    finally {pendingChat.delete(slug);if(current?.slug===slug) $('chatSend').disabled=false;}
-  };
+    finally {
+      pendingChat.delete(slug);
+      if(current?.slug===slug) { $('chatSend').disabled=false; recapButton.disabled=false; }
+    }
+  }
   async function loadFiles() {
     if (!current) return;
     const slug=current.slug, box=$('fileList');
