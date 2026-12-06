@@ -854,6 +854,7 @@
           <div id="toolbar-right">
             <span id="char-count">0</span>
             <button type="button" class="tool-btn" id="factory-preview-btn" onclick="runFactoryPreview()">Probar Human Blueprint</button>
+            <button type="button" class="tool-btn" id="prepare-edit-btn" onclick="sendMessage(true)">Preparar cambio</button>
             <button id="send-btn" onclick="sendMessage()">
               EJECUTAR
               <svg viewBox="0 0 24 24" fill="currentColor">
@@ -1109,7 +1110,7 @@ async function login() {
 //
 // Reemplaza TODA esa función por esta:
 // ============================================================
-async function sendMessage() {
+async function sendMessage(prepareEdit = false) {
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
@@ -1120,6 +1121,19 @@ const input = document.getElementById('input');
     updateCount();
 
     addMessage('user', text);
+
+    if (prepareEdit) {
+      const prepareButton = document.getElementById('prepare-edit-btn');
+      prepareButton.disabled = true;
+      try {
+        await handleSelfEdit(text, true);
+      } finally {
+        prepareButton.disabled = false;
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
 
     // ── ARCHIVOS PENDIENTES ───────────────────────────────
     let userMessageContent = null;
@@ -1376,7 +1390,7 @@ if (text.startsWith('/reindex')) {
     // Ejemplo: /edit agrega la regla fundamental en masterPlannerAgent
     if (text.startsWith('/edit ')) {
       const instruction = text.slice(6).trim();
-      await handleSelfEdit(instruction, false);
+      await handleSelfEdit(instruction, true);
       btn.disabled = false;
       input.focus();
       return;
@@ -1526,18 +1540,80 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
         const diff = data.diff || {};
 
         if (previewOnly) {
-          addMessage('assistant',
-            `✅ **PREVIEW GENERADO** (${data.elapsed_seconds || 0}s)\n\n` +
-            `**Navigator encontró:**\n` +
-            `• Función: \`${nav.function || 'N/A'}\`\n` +
-            `• Líneas: \`${nav.lines || 'N/A'}\`\n` +
-            `• Tipo: \`${nav.operation || nav.edit_type || 'N/A'}\`\n` +
-            `• Confianza: \`${nav.confidence || 'N/A'}/10\`\n\n` +
-            `**Sintaxis:** ${syntaxStatus}\n\n` +
-            `**Original:**\n\`\`\`javascript\n${diff.original || ''}\n\`\`\`\n\n` +
-            `**Modificado:**\n\`\`\`javascript\n${diff.modified || ''}\n\`\`\`\n\n` +
-            `Para aplicar el cambio:\n\`/edit ${instruction}\``
-          );
+          addMessage('assistant', 'Propuesta de cambio lista para revisar.');
+          const row = document.getElementById('messages').lastElementChild;
+          const panel = document.createElement('div');
+          const summary = document.createElement('p');
+          summary.textContent = [data.targetFile, data.branch, data.targetFile?.endsWith('.js') ? syntaxStatus : 'Prueba visual pendiente'].filter(Boolean).join(' · ');
+          panel.append(summary);
+          const details = document.createElement('details');
+          details.open = true;
+          const label = document.createElement('summary');
+          label.textContent = 'Ver cambios';
+          details.append(label);
+          for (const [title, code] of [['Original', diff.original], ['Propuesto', diff.modified]]) {
+            const heading = document.createElement('strong');
+            const block = document.createElement('pre');
+            heading.textContent = title;
+            block.textContent = code || '';
+            details.append(heading, block);
+          }
+          panel.append(details);
+          const status = document.createElement('p');
+          status.setAttribute('role', 'status');
+          const approve = document.createElement('button');
+          approve.type = 'button';
+          approve.className = 'tool-btn';
+          approve.textContent = 'Aprobar y aplicar en pruebas';
+          approve.disabled = !data.proposalId;
+          approve.onclick = async () => {
+            approve.disabled = true;
+            status.textContent = 'Aplicando la propuesta revisada…';
+            try {
+              const response = await fetch('/v1/studio/self-edit/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+                body: JSON.stringify({ proposalId: data.proposalId })
+              });
+              const result = await response.json();
+              if (!response.ok || !result.ok) throw new Error(result.error || 'No se confirmó el cambio.');
+              status.textContent = 'Cambio guardado en ' + result.branch + ' · ' + (result.commit || result.file);
+              for (const [text, url] of [['Ver commit', result.commitUrl], ['Abrir vista de pruebas', result.previewUrl]]) {
+                if (!url) continue;
+                const link = document.createElement('a');
+                link.textContent = text;
+                link.href = url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                panel.append(' ', link);
+              }
+              await saveToMemory('edit', instruction, { commit: result.commit, branch: result.branch, file: result.file });
+            } catch (error) {
+              status.textContent = error.message;
+            }
+          };
+          const saveIdea = document.createElement('button');
+          saveIdea.type = 'button';
+          saveIdea.className = 'tool-btn';
+          saveIdea.textContent = 'Guardar en Ideas';
+          saveIdea.onclick = async () => {
+            saveIdea.disabled = true;
+            try {
+              const response = await fetch('/v1/studio/memory/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+                body: JSON.stringify({ type: 'idea', content: instruction, project: 'Ideas', metadata: { file: data.targetFile, branch: data.branch } })
+              });
+              const result = await response.json();
+              if (!response.ok || !result.ok) throw new Error(result.error || 'No se pudo guardar la idea.');
+              saveIdea.textContent = 'Idea guardada';
+            } catch (error) {
+              status.textContent = error.message;
+              saveIdea.disabled = false;
+            }
+          };
+          panel.append(saveIdea, approve, status);
+          row.append(panel);
         } else if (!data.branch) {
           addMessage('assistant', 'El servidor recibió la edición, pero no informó la rama de destino. Revisa el commit en GitHub.');
         } else {

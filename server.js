@@ -10149,6 +10149,15 @@ REGLAS ABSOLUTAS:
 // SELF-EDIT ORCHESTRATOR v3 — determinista + protegido
 // ─────────────────────────────────────────────────────────────
 
+const studioEditPreviews = new Map();
+const STUDIO_EDIT_PREVIEW_TTL_MS = 30 * 60 * 1000;
+
+function pruneStudioEditPreviews() {
+  for (const [id, proposal] of studioEditPreviews) {
+    if (proposal.expires <= Date.now() && !proposal.applying) studioEditPreviews.delete(id);
+  }
+}
+
 async function selfEditOrchestrator(instruction, previewOnly = false, targetFile = 'server.js') {
   console.log(`[Orchestrator v3] ${previewOnly ? 'PREVIEW' : 'EDIT'}: "${instruction.slice(0, 80)}"`);
 
@@ -10156,7 +10165,7 @@ async function selfEditOrchestrator(instruction, previewOnly = false, targetFile
 
   const branch = process.env.STUDIO_EDIT_BRANCH?.trim();
 
-  if (!previewOnly && !/^studio\/[a-z0-9][a-z0-9-]*$/.test(branch || '')) {
+  if (!/^studio\/[a-z0-9][a-z0-9-]*$/.test(branch || '')) {
     return {
       ok: false,
       stage: 'staging_branch',
@@ -10197,9 +10206,9 @@ async function selfEditOrchestrator(instruction, previewOnly = false, targetFile
 
   // PASO 4 — SYNTAX VALIDATOR
   const lines = fileContent.split('\n');
-const before = lines.slice(0, navigation.startIdx || 0).join('\n');
-const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
-  const fullFile = [before, modifiedSection, after].filter(Boolean).join('\n');
+  const startLine = navigation.startIdx || 0;
+  const endLine = (navigation.endIdx || 0) + 1;
+  const fullFile = [...lines.slice(0, startLine), modifiedSection, ...lines.slice(endLine)].join('\n');
 
   const syntaxCheck = targetFile.endsWith('.js')
     ? validarSintaxisReal(fullFile)
@@ -10228,9 +10237,22 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
 
   // Preview — no hace commit
   if (previewOnly) {
+    pruneStudioEditPreviews();
+    if (studioEditPreviews.size >= 16) {
+      return { ok: false, error: 'Hay demasiadas propuestas abiertas. Intenta más tarde.' };
+    }
+    if (fullFile === fileContent) return { ok: false, error: 'La propuesta no modifica el archivo.' };
+    const proposalId = crypto.randomUUID();
+    studioEditPreviews.set(proposalId, {
+      branch, targetFile, sha, fullFile, instruction,
+      expires: Date.now() + STUDIO_EDIT_PREVIEW_TTL_MS
+    });
     return {
       ok: true,
       preview: true,
+      proposalId,
+      targetFile,
+      branch,
       navigation: {
         function: navigation.target_function,
         lines: `${navigation.start_line}-${navigation.end_line}`,
@@ -10240,8 +10262,8 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
       },
       syntax: { valid: syntaxCheck.valid },
       diff: {
-        original: navigation.content.slice(0, 800),
-        modified: modifiedSection.slice(0, 800)
+        original: navigation.content,
+        modified: modifiedSection
       },
       elapsed_seconds: elapsed
     };
@@ -10274,6 +10296,9 @@ const after = lines.slice((navigation.endIdx || 0) + 1).join('\n');
 
 function detectTargetFile(instruction) {
   const text = instruction.toLowerCase();
+  const explicitPath = instruction.match(/\b(?:[\w.-]+\/)+[\w.-]+\.(?:html|js|css)\b/i);
+  if (explicitPath) return explicitPath[0];
+  if (/\b(?:nucleus|brain)\b/i.test(instruction) && /\b(?:pantalla|menú|menu|interfaz|página|pagina|html)\b/i.test(instruction)) return 'public/brain/index.html';
   if (text.includes('index.html') || text.includes('studio/index')) return 'public/studio/index.html';
   if (text.includes('jarvis.html')) return 'public/jarvis/jarvis.html';
   if (text.includes('dealer-crm')) return 'public/studio/dealer-crm.html';
@@ -10320,6 +10345,49 @@ app.post('/v1/studio/self-edit/preview', studioAuth, async (req, res) => {
   } catch (err) {
     console.error('[SelfEdit Preview] Error:', err.message);
     return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/v1/studio/self-edit/approve', studioAuth, async (req, res) => {
+  pruneStudioEditPreviews();
+  const id = req.body?.proposalId;
+  const proposal = studioEditPreviews.get(id);
+  const branch = process.env.STUDIO_EDIT_BRANCH?.trim();
+  if (!proposal || proposal.branch !== branch || !/^studio\/[a-z0-9][a-z0-9-]*$/.test(branch)) {
+    return res.status(409).json({ ok: false, error: 'La propuesta ya no está disponible. Prepara otra vista previa.' });
+  }
+  if (proposal.result) return res.json(proposal.result);
+  if (proposal.applying) {
+    return res.status(409).json({ ok: false, error: 'La propuesta ya se está aplicando.' });
+  }
+  proposal.applying = true;
+  try {
+    const current = await githubReadFile(proposal.targetFile, branch);
+    if (current.sha !== proposal.sha) {
+      studioEditPreviews.delete(id);
+      return res.status(409).json({ ok: false, error: 'El archivo cambió. Revisa una propuesta nueva antes de aplicar.' });
+    }
+    const message = `feat(studio-ai): ${proposal.instruction.slice(0, 72)}`;
+    const { commit } = await githubWriteFile(proposal.targetFile, proposal.fullFile, proposal.sha, message, branch);
+    proposal.result = { ok: true, branch, file: proposal.targetFile, commit: commit?.sha, commitUrl: commit?.html_url };
+    const previewOrigin = process.env.STUDIO_TEST_PREVIEW_ORIGIN;
+    if (previewOrigin && proposal.targetFile.startsWith('public/')) {
+      try {
+        const url = new URL(previewOrigin);
+        if (url.protocol === 'https:' && !url.username && !url.password) {
+          url.pathname = '/' + proposal.targetFile.slice('public/'.length).split('/').map(encodeURIComponent).join('/');
+          url.search = '';
+          url.hash = '';
+          proposal.result.previewUrl = url.href;
+        }
+      } catch {}
+    }
+    return res.json(proposal.result);
+  } catch (err) {
+    console.error('[Studio approval]', err.message);
+    return res.status(502).json({ ok: false, error: 'GitHub no confirmó el cambio. Verifica la rama antes de reintentar.' });
+  } finally {
+    proposal.applying = false;
   }
 });
 
