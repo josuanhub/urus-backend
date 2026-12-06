@@ -10366,6 +10366,9 @@ function detectTargetFile(instruction) {
     const match = instruction.match(/[\w\-\/]+\.js/);
     if (match) return match[0];
   }
+  const mentionsStudio = /\b(?:studio|estudio)\b/i.test(instruction);
+  const mentionsInterface = /\b(?:texto|placeholder|bot[oó]n|pantalla|interfaz|men[uú]s?|colores?|diseño)(?=\s|\p{P}|$)/iu.test(instruction);
+  if (mentionsStudio && mentionsInterface) return 'public/studio/index.html';
   return 'server.js';
 }
 // POST /v1/studio/self-edit
