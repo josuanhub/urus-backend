@@ -454,7 +454,15 @@
     }
     if (window.speechSynthesis) {
       const b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.textContent='Escuchar respuesta';
-      b.onclick=()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(turn.answer);u.lang='es-PR';speechSynthesis.speak(u);};
+      b.onclick=()=>{
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(turn.answer);
+        utterance.lang = 'es-ES';
+        utterance.rate = 1.02;
+        const voice = speechSynthesis.getVoices().find(voice => voice.lang.startsWith('es'));
+        if (voice) utterance.voice = voice;
+        speechSynthesis.speak(utterance);
+      };
       article.append(b);
     }
     return article;
