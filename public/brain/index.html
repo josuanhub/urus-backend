@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URUS Brain</title>
+<style>
+:root{--bg:#0d0c0a;--panel:#16140f;--line:#2c2718;--gold:#c9a24a;--gold2:#e6c878;--text:#ece6d6;--mute:#8d8672;--bad:#d9705f;--ok:#7fae7a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;margin:0}
+button,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hide{display:none!important}
+#login{min-height:100%;display:grid;place-items:center;padding:24px}
+#login form{width:100%;max-width:360px}
+#login h1{font-size:2.4rem;color:var(--gold2);margin-bottom:4px}
+#login p{color:var(--mute);margin:0 0 20px}
+input[type=password],input[type=text]{width:100%;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:12px}
+.btn{background:var(--gold);color:#17130a;border:0;border-radius:6px;padding:11px 18px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--line)}
+#err{color:var(--bad);min-height:1.4em;margin:10px 0 0;font-size:.9rem}
+#app{display:grid;grid-template-columns:230px 1fr;height:100%}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:22px 14px;overflow:auto}
+aside h1{font-size:1.5rem;color:var(--gold2);padding:0 8px 18px}
+.proj{display:block;width:100%;text-align:left;background:none;border:0;border-left:2px solid transparent;color:var(--mute);padding:9px 10px;cursor:pointer;border-radius:0 6px 6px 0}
+.proj:hover{color:var(--text)}
+.proj.on{color:var(--gold2);border-left-color:var(--gold);background:#1d1a12}
+.out{margin:18px 8px 0;font-size:.85rem}
+main h2{font-size:1.7rem;margin-bottom:4px}
+.sub{color:var(--mute);margin:0 0 18px}
+textarea{width:100%;min-height:110px;resize:vertical;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.row{display:flex;gap:10px;align-items:center;margin:12px 0 22px;flex-wrap:wrap}
+.state{color:var(--mute);font-size:.9rem}
+#log{list-style:none;margin:0 0 20px;padding:0;border-left:1px solid var(--line)}
+#log li{padding:3px 0 3px 14px;color:var(--mute);font-size:.9rem}
+#log li.done{color:var(--ok)}
+#result{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 24px 24px}
+#result h3,#result h4,#result h5{font-family:Georgia,serif;font-weight:400;color:var(--gold2);margin:1.4em 0 .3em}
+#result p{margin:.6em 0;max-width:72ch}
+#result ul,#result ol{max-width:72ch;padding-left:1.3em}
+#result code{background:#221e12;padding:1px 5px;border-radius:4px;font-size:.9em}
+#result pre{background:#110f0a;border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto;font-size:.85rem}
+#result hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.tools{display:flex;gap:10px;margin-top:14px}
+main{overflow:auto;padding:28px clamp(16px,4vw,48px) 60px}
+.wrap{max-width:860px;margin:0 auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:10px 0 18px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:8px 14px;cursor:pointer}
+.tab.on{color:var(--gold2);border-bottom-color:var(--gold)}
+.list .item{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:8px;color:var(--text)}
+button.item{cursor:pointer}button.item:hover{border-color:var(--gold)}
+.item small{display:block;color:var(--mute)}
+.item .bad{color:var(--bad)}
+select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;color:var(--text)}
+.proj.add{margin-top:10px;color:var(--gold)}
+.tools{flex-wrap:wrap}
+.chk{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:.9rem;margin:-10px 0 18px}
+.plan{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:14px 18px;margin:0 0 20px}
+.plan p{margin:.3em 0}.plan ol{padding-left:1.2em;margin:.5em 0 12px}.plan .tools{margin-top:6px}
+.fld{display:block;color:var(--mute);font-size:.9rem;margin-bottom:12px}.fld input,.fld textarea{margin-top:4px;color:var(--text)}
+.danger{color:var(--bad);border-color:var(--bad)}
+
+@media(max-width:720px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:12px;display:flex;gap:6px;overflow-x:auto;align-items:center}aside h1{padding:0 8px 0 0;font-size:1.2rem}.proj{width:auto;white-space:nowrap;border-left:0;border-bottom:2px solid transparent;border-radius:0}.proj.on{border-bottom-color:var(--gold)}.out{margin:0 0 0 auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+:root{--bg:#000413;--panel:#060c19;--line:#273040;--gold:#d5b472;--gold2:#efd49d;--text:#f2ecdf;--mute:#a7afba}
+#app{grid-template-columns:clamp(230px,21vw,350px) minmax(0,1fr)}
+aside{background:#030813;display:flex;flex-direction:column;gap:2px;padding:20px 15px;font-family:Georgia,serif}
+aside h1{font-size:clamp(23px,2vw,34px)}
+aside a.proj{text-decoration:none}
+aside .proj{color:var(--text);padding:7px 12px;display:block}
+aside .on{border-color:var(--gold);background:#362f22;border-radius:7px}
+aside .group{display:flex;align-items:center;justify-content:space-between;color:var(--gold2);font:600 .78rem system-ui;letter-spacing:.12em;margin:15px 10px 3px;text-transform:uppercase}
+#newProj{background:transparent;color:var(--gold2);border:0;cursor:pointer;font-size:1.4rem}
+#home{display:grid;place-items:center;height:100%;min-height:240px}
+#home img{width:min(85%,740px);max-height:85%;object-fit:contain;mix-blend-mode:lighten}
+main:has(#home:not(.hide)){padding:0}
+#projects .proj::before{content:"▱";margin-right:.7em;color:var(--gold2)}
+aside hr{width:100%;border:0;border-top:1px solid var(--line);margin:10px 0}
+aside .out{align-self:flex-start}
+.tabs{overflow-x:auto}
+#chatTurns .item{padding:14px 18px;margin:10px 0;background:var(--panel);border-radius:10px}
+@media(max-width:720px){#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{display:block;padding:8px 12px;max-height:42vh}aside h1{display:inline}aside #navItems{display:none}aside.open #navItems{display:block}#menuToggle{float:right}aside .proj{width:100%;text-align:left}}
+@media(min-width:721px){#menuToggle{display:none}}
+</style>
+<link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<section id="login">
+  <form id="loginForm">
+    <h1>URUS Brain</h1>
+    <p>Escribe tu contraseña para entrar.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+    <button class="btn" type="submit">Entrar</button>
+    <p id="err" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" class="hide">
+  <aside>
+    <button id="menuToggle" class="btn ghost" aria-expanded="false" aria-controls="navItems">Menú</button><h1>⬡ URUS Brain</h1>
+    <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
+    <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
+    <div class="group">Proyectos<button id="newProj" aria-label="Nuevo proyecto">＋</button></div>
+    <nav id="projects" aria-label="Proyectos"></nav>
+    <div class="group">Herramientas</div>
+    <a class="proj" href="https://urus-backend-production.up.railway.app/jarvis/jarvis.html">✧　Jarvis</a><a class="proj" href="https://urus-backend-production.up.railway.app/studio/">▤　Studio</a>
+    <button class="proj" data-tool="Factory">▱　Factory</button><button class="proj" data-tool="Simulador">⚗　Simulador</button>
+    <hr><button class="proj" id="agents">♧　Agentes y habilidades</button>
+    <hr><button class="btn ghost out" id="logout" type="button">Salir</button></div>
+  </aside><main>
+   <section id="home" aria-label="Inicio"><img src="orb.webp" alt="URUS"></section>
+   <section id="directory" class="wrap hide"><h2 id="directoryTitle"></h2><div id="directoryBody"></div></section>
+   <div class="wrap hide" id="projectView">
+    <p class="breadcrumb">Proyectos <span aria-hidden="true">/</span> <span id="projectCrumb"></span></p><h2 id="title">Proyecto</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="chat" type="button">Chat</button>
+      <button class="tab" data-tab="files" type="button">Archivos</button>
+      <button class="tab" data-tab="run" type="button">Tareas</button>
+      <button class="tab" data-tab="hist" type="button">Historial</button>
+      <button class="tab" data-tab="mem" type="button">Memoria</button>
+      <button class="tab" data-tab="set" type="button">Ajustes</button>
+    </div>
+
+    <section id="sec-chat">
+      <button class="btn ghost" id="chatOlder" hidden>Mensajes anteriores</button>
+      <div id="chatTurns"></div>
+      <div class="composer">
+        <textarea id="chatInput" aria-label="Mensaje a este proyecto" placeholder="Escribe o dicta en este proyecto…" maxlength="6000" rows="2"></textarea>
+        <button class="btn ghost" id="chatMic" type="button">Dictar</button><button class="btn" id="chatSend" type="button">Enviar</button>
+      </div>
+      <p id="chatInfo" role="status"></p>
+    </section>
+    <section id="sec-files" class="hide">
+      <form id="fileForm">
+        <label class="fld">Adjuntar un archivo de texto al proyecto<input id="fileInput" type="file" accept=".txt,.md,.csv" required></label>
+        <button class="btn" type="submit">Guardar archivo</button>
+        <p id="fileStatus" role="status"></p>
+      </form>
+      <div id="fileList" class="list"></div>
+    </section>
+    <section id="sec-run" class="hide">
+      <p class="sub">Escribe qué quieres que haga. El Brain planifica, investiga, escribe y guarda el resultado en este proyecto.</p>
+      <textarea id="intent" placeholder="Ejemplo: escribe el mensaje de venta de mi taller de oratoria"></textarea>
+      <div class="row">
+        <button class="btn" id="run" type="button">Ejecutar</button>
+        <button class="btn ghost" id="tpl" type="button">Plantilla: incubar idea</button>
+        <button class="btn ghost" id="tpl2" type="button">Plantilla: brechas y capacidades</button>
+        <span class="state" id="state"></span>
+      </div>
+      <label class="chk"><input type="checkbox" id="review" checked> Revisar el plan antes de ejecutar</label>
+      <div id="planBox" class="plan hide"></div>
+      <ul id="log" class="hide"></ul>
+      <article id="result" class="hide"></article>
+      <div class="tools hide" id="tools">
+        <button class="btn ghost" id="copy" type="button">Copiar resultado</button>
+        <button class="btn ghost" id="savemem" type="button">Guardar en la memoria del proyecto</button>
+      </div>
+    </section>
+
+    <section id="sec-hist" class="hide">
+      <p class="sub">Tus encargos anteriores en este proyecto. Pulsa uno para ver su resultado.</p>
+      <div id="histList" class="list"></div>
+    </section>
+
+    <section id="sec-mem" class="hide">
+      <p class="sub">Lo que este proyecto recuerda. Lo que guardes aquí lo leen los agentes en los próximos encargos.</p>
+      <textarea id="memText" placeholder="Una nota, decisión o idea para este proyecto"></textarea>
+      <div class="row">
+        <select id="memType"><option value="note">Nota</option><option value="decision">Decisión</option><option value="idea">Idea</option><option value="insight">Aprendizaje</option><option value="journal">Diario</option></select>
+        <button class="btn" id="memSave" type="button">Guardar</button>
+        <span class="state" id="memState"></span>
+      </div>
+      <div id="memList" class="list"></div>
+    </section>
+    <section id="sec-set" class="hide">
+      <p class="sub">Cómo se llama este proyecto y qué instrucciones permanentes siguen los agentes en él.</p>
+      <label class="fld">Nombre<input type="text" id="setName" maxlength="80"></label>
+      <label class="fld">De qué trata<input type="text" id="setDesc" maxlength="500"></label>
+      <label class="fld">Instrucciones permanentes<textarea id="setIns" maxlength="2000"></textarea></label>
+      <div class="row">
+        <button class="btn" id="setSave" type="button">Guardar cambios</button>
+        <button class="btn ghost danger" id="setDel" type="button">Eliminar proyecto</button>
+        <span class="state" id="setState"></span>
+      </div>
+    </section>
+   </div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

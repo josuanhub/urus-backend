@@ -308,6 +308,12 @@ const pool = new Pool({
 });
 
 // 🔧 FIX: alias para que db.query funcione
+const brainTestPool = process.env.RAILWAY_ENVIRONMENT_NAME === 'studio-pruebas' ? new Pool({
+  connectionString: DATABASE_URL,
+  ssl: needsSsl(DATABASE_URL) ? { rejectUnauthorized: false } : false,
+  options: '-c search_path=brain_studio_test,public'
+}) : null;
+
 const db = pool;
 global.__URUS_DB__ = pool;
 
@@ -375,6 +381,9 @@ app.use("/v1/decision", decisionRoutes);
 app.use("/v1/jarvis", require("./routes/jarvis.routes"));
 app.use("/v1/urus", require("./urus-chat")(pool));
 app.use("/v1/urus", require("./urus-agents")(pool));
+if (brainTestPool) {
+  app.use("/v1/os-brain", require("./urus-core/routes")({ pool: brainTestPool, openai }));
+}
 app.use("/v1/tenant", require("./routes/tenant.routes"));
 const trustRoutes = require("./routes/trust.routes");
 app.use("/v1/agent", trustRoutes);
@@ -3102,7 +3111,6 @@ await pool.query(`
   `);
 
   // ---------- MULTI-CLIENTE: conexiones WhatsApp por cliente ----------
-  await pool.query(`DROP TABLE IF EXISTS wa_connections CASCADE;`);
   
   await pool.query(`
     CREATE TABLE IF NOT EXISTS wa_connections (
@@ -3187,6 +3195,40 @@ await pool.query(`
   await pool.query(`ALTER TABLE jarvis_memory ADD COLUMN IF NOT EXISTS embedding vector(1536);`);
   await pool.query(`ALTER TABLE jarvis_memory ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'jarvis';`);
   await pool.query(`ALTER TABLE jarvis_memory ADD COLUMN IF NOT EXISTS agent TEXT;`);
+  if (brainTestPool) {
+    await pool.query('CREATE SCHEMA IF NOT EXISTS brain_studio_test');
+    await pool.query('CREATE TABLE IF NOT EXISTS brain_studio_test.jarvis_memory (LIKE public.jarvis_memory INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)');
+    await brainTestPool.query(`
+      CREATE TABLE IF NOT EXISTS os_projects (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        description TEXT NOT NULL DEFAULT '',
+        instructions TEXT NOT NULL DEFAULT '',
+        default_agent TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+    await brainTestPool.query(`
+      CREATE TABLE IF NOT EXISTS os_runs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        project_id UUID REFERENCES os_projects(id) ON DELETE SET NULL,
+        intent TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        plan JSONB,
+        events JSONB NOT NULL DEFAULT '[]'::jsonb,
+        result JSONB,
+        error TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+    await brainTestPool.query(`CREATE INDEX IF NOT EXISTS idx_os_runs_project ON os_runs(project_id, created_at DESC)`);
+    await brainTestPool.query(`CREATE INDEX IF NOT EXISTS idx_os_runs_status ON os_runs(status)`);
+  
+  }
 
   // ==============================
 // DEALER OS — IVAN AUTO IMPORTS
@@ -3247,7 +3289,6 @@ await pool.query(`ALTER TABLE dealer_inventory ADD COLUMN IF NOT EXISTS estado_v
 console.log("✅ Dealer OS tables ready");
 
   // ===== TABLA DEALERS (faltaba) — registra a Iván =====
-  await pool.query(`DROP TABLE IF EXISTS dealers CASCADE;`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS dealers (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
