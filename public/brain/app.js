@@ -437,7 +437,70 @@
     'Dime en tres puntos dónde me quedé, cuál fue la última decisión confirmada y cuál es el siguiente paso sugerido. ' +
     'Si falta contexto o no hubo una decisión confirmada, dilo claramente.'
   );
+  let playback = null;
+  function stopPlayback() {
+    if (playback) playback.controller.abort();
+  }
+
+  async function playBrainVoice(text, button) {
+    const sameButton = playback?.button === button;
+    stopPlayback();
+    if (sameButton || !text.trim()) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const request = { controller, button };
+    playback = request;
+    button.textContent = 'Detener voz';
+    $('chatInfo').textContent = '';
+    try {
+      // URUS Chat's voice endpoint accepts at most 4096 UTF-16 units.
+      const parts = [];
+      let remaining = text.trim();
+      while (remaining.length > 4000) {
+        const space = remaining.lastIndexOf(' ', 4000);
+        const end = space > 0 ? space : 4000;
+        parts.push(remaining.slice(0, end));
+        remaining = remaining.slice(end).trimStart();
+      }
+      if (remaining) parts.push(remaining);
+      for (const part of parts) {
+        const response = await fetch('/v1/urus/voice', {
+          method: 'POST', signal,
+          headers: { 'Content-Type': 'application/json', 'x-studio-password': pw },
+          body: JSON.stringify({ text: part, voice: 'nova' })
+        });
+        if (!response.ok) throw new Error('La voz Nova no está disponible.');
+        const blob = await response.blob();
+        if (signal.aborted) break;
+        const url = URL.createObjectURL(blob);
+        try {
+          const audio = new Audio(url);
+          let onAbort;
+          await new Promise((resolve, reject) => {
+            onAbort = () => { audio.pause(); resolve(); };
+            signal.addEventListener('abort', onAbort, { once: true });
+            audio.onended = resolve;
+            audio.onerror = () => reject(new Error('No se pudo reproducir la voz.'));
+            audio.play().catch(reject);
+          }).finally(() => {
+            signal.removeEventListener('abort', onAbort);
+            audio.onended = null;
+            audio.onerror = null;
+          });
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+    } catch {
+      if (!signal.aborted) $('chatInfo').textContent = 'No se pudo reproducir la voz Nova. Intenta de nuevo.';
+    } finally {
+      if (playback === request) playback = null;
+      if (playback?.button !== button) button.textContent = 'Escuchar respuesta';
+    }
+  }
+
   function stopVoice() {
+    stopPlayback();
     if (speech) { const old=speech; speech=null; old.abort(); }
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
@@ -456,19 +519,12 @@
       bubble.className=speaker==='Tú'?'chat-bubble operator':'chat-bubble';
       h.textContent=speaker==='Brain'?'URUS Brain':speaker; p.textContent=text; bubble.append(h,p); article.append(bubble);
     }
-    if (window.speechSynthesis) {
-      const b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.textContent='Escuchar respuesta';
-      b.onclick=()=>{
-        speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(turn.answer);
-        utterance.lang = 'es-ES';
-        utterance.rate = 1.02;
-        const voice = speechSynthesis.getVoices().find(voice => voice.lang.startsWith('es'));
-        if (voice) utterance.voice = voice;
-        speechSynthesis.speak(utterance);
-      };
-      article.append(b);
-    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn ghost';
+    button.textContent = 'Escuchar respuesta';
+    button.onclick = () => playBrainVoice(turn.answer, button);
+    article.append(button);
     return article;
   }
   async function loadChat(older=false) {
