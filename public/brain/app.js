@@ -1,12 +1,6 @@
 (function () {
   'use strict';
   var API = '/v1/os-brain';
-  var DEFAULTS = [
-    { slug: 'youtube', name: 'YouTube' },
-    { slug: 'el-arbol', name: 'El Árbol' },
-    { slug: 'scraping', name: 'Scraping' },
-    { slug: 'narrativa', name: 'Narrativa' }
-  ];
   var $ = function (id) { return document.getElementById(id); };
   var pw = sessionStorage.getItem('brain_pw') || '';
   var tab = 'chat', current = null, polling = null, lastText = '';
@@ -98,14 +92,10 @@
     };
   });
   function loadProjects(done) {
-    var list = DEFAULTS.slice();
     api('/projects').then(function (d) {
-      var arr = d && (d.projects || d.items);
-      if (Array.isArray(arr) && arr.length) {
-        list = arr.filter(function (p) { return p && p.slug; }).map(function (p) { return { slug: p.slug, name: p.name || p.slug, description: p.description || '', instructions: p.instructions || '' }; });
-      }
-    }).catch(function () {}).then(function () {
-      var nav = $('projects'); nav.textContent = '';
+      if (!d.ok || !Array.isArray(d.projects)) throw new Error(d.error || 'No se pudieron cargar los proyectos.');
+      const list = d.projects;
+      var nav = $('projects'); nav.textContent = list.length ? '' : 'Aún no hay proyectos.';
       ideaProject = list.find(p => p.slug === "ideas");
       list.filter(p => p !== ideaProject).forEach(function (p) {
         var b = document.createElement('button');
@@ -115,6 +105,9 @@
       });
       if (current) { const updated = list.find(p => p.slug === current.slug); if (updated) select(updated, list); }
       if (done) done();
+    }).catch(function (error) {
+      if (error.auth) return showLogin('La sesión venció. Entra de nuevo.');
+      $('projects').textContent = 'No se pudieron cargar los proyectos. Recarga para reintentar.';
     });
   }
   function select(p, list) {

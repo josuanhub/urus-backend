@@ -35,6 +35,19 @@ const SEED_PROJECTS = [
 const slugify = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'proyecto';
 
+async function seedProjects(pool) {
+  const created = [];
+  for (const p of SEED_PROJECTS) {
+    const r = await pool.query(
+      `INSERT INTO os_projects (name, slug, description, instructions, default_agent)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (slug) DO NOTHING RETURNING slug`,
+      [p.name, p.slug, p.description, p.instructions, p.default_agent]
+    );
+    if (r.rowCount) created.push(p.slug);
+  }
+  return created;
+}
+
 module.exports = function osRouter({ pool, openai }) {
   Memory.init({ pool, openai });
   Tools.init({ pool, openai });
@@ -169,15 +182,7 @@ module.exports = function osRouter({ pool, openai }) {
   router.get('/registry', (req, res) => res.json({ ok: true, registry: Registry.fullSnapshot() }));
 
   router.post('/seed', wrap(async (req, res) => {
-    const created = [];
-    for (const p of SEED_PROJECTS) {
-      const r = await pool.query(
-        `INSERT INTO os_projects (name, slug, description, instructions, default_agent)
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (slug) DO NOTHING RETURNING slug`,
-        [p.name, p.slug, p.description, p.instructions, p.default_agent]
-      );
-      if (r.rowCount) created.push(p.slug);
-    }
+    const created = await seedProjects(pool);
     res.json({ ok: true, created, already_existed: SEED_PROJECTS.length - created.length });
   }));
 
@@ -458,3 +463,5 @@ module.exports = function osRouter({ pool, openai }) {
 
   return router;
 };
+
+module.exports.seedProjects = seedProjects;

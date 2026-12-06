@@ -3227,6 +3227,21 @@ await pool.query(`
     `);
     await brainTestPool.query(`CREATE INDEX IF NOT EXISTS idx_os_runs_project ON os_runs(project_id, created_at DESC)`);
     await brainTestPool.query(`CREATE INDEX IF NOT EXISTS idx_os_runs_status ON os_runs(status)`);
+    await brainTestPool.query('CREATE TABLE IF NOT EXISTS brain_studio_test.setup (name text PRIMARY KEY)');
+    const seedClient = await brainTestPool.connect();
+    try {
+      await seedClient.query('BEGIN');
+      const seeded = await seedClient.query(
+        "INSERT INTO brain_studio_test.setup (name) VALUES ('initial-projects') ON CONFLICT DO NOTHING RETURNING name"
+      );
+      if (seeded.rowCount) await require('./urus-core/routes').seedProjects(seedClient);
+      await seedClient.query('COMMIT');
+    } catch (error) {
+      await seedClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      seedClient.release();
+    }
   
   }
 
