@@ -469,7 +469,16 @@
           headers: { 'Content-Type': 'application/json', 'x-studio-password': pw },
           body: JSON.stringify({ text: part, voice: 'nova' })
         });
-        if (!response.ok) throw new Error('La voz Nova no está disponible.');
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const detail = String(data.error || '');
+          let message = 'El servicio de voz Nova no respondió. Intenta de nuevo.';
+          if (response.status === 401) message = 'La sesión no tiene acceso a la voz Nova. Vuelve a iniciar sesión en Brain.';
+          else if (/insufficient_quota|billing|quota|cr[eé]dito/i.test(detail)) message = 'OpenAI rechazó la voz Nova por saldo o límite de la cuenta.';
+          else if (/OPENAI_API_KEY|incorrect api key|invalid_api_key/i.test(detail)) message = 'Falta configurar una clave válida para la voz Nova en el servidor de pruebas.';
+          else if (response.status === 429 || /rate.limit/i.test(detail)) message = 'El servicio de voz alcanzó su límite temporal. Intenta en un momento.';
+          throw new Error(message);
+        }
         const blob = await response.blob();
         if (signal.aborted) break;
         const url = URL.createObjectURL(blob);
@@ -480,9 +489,19 @@
             onAbort = () => { audio.pause(); resolve(); };
             signal.addEventListener('abort', onAbort, { once: true });
             audio.onended = resolve;
-            audio.onerror = () => reject(new Error('No se pudo reproducir la voz.'));
-            audio.play().catch(reject);
+            audio.onerror = () => reject(new Error('El navegador no pudo reproducir el audio de Nova.'));
+            audio.play().catch(error => {
+              if (signal.aborted) return;
+              if (error.name !== 'NotAllowedError') {
+                reject(new Error('El navegador no pudo reproducir el audio de Nova.'));
+                return;
+              }
+              audio.controls = true;
+              button.after(audio);
+              $('chatInfo').textContent = 'El navegador bloqueó el inicio automático. Pulsa reproducir en el control de audio.';
+            });
           }).finally(() => {
+            audio.remove();
             signal.removeEventListener('abort', onAbort);
             audio.onended = null;
             audio.onerror = null;
@@ -491,8 +510,10 @@
           URL.revokeObjectURL(url);
         }
       }
-    } catch {
-      if (!signal.aborted) $('chatInfo').textContent = 'No se pudo reproducir la voz Nova. Intenta de nuevo.';
+    } catch (error) {
+      if (!signal.aborted) $('chatInfo').textContent = error instanceof TypeError
+        ? 'No se pudo conectar con el servicio de voz. Intenta de nuevo.'
+        : error.message;
     } finally {
       if (playback === request) playback = null;
       if (playback?.button !== button) button.textContent = 'Escuchar respuesta';
