@@ -40,6 +40,7 @@ function mountStudioFactoryPreview(app, { auth, pool, planScreens, buildPreview 
       stage = 'building';
       await pool.query("UPDATE studio_factory_builds SET status = 'building', updated_at = now() WHERE id = $1", [id]);
       const html = await buildPreview({ id, name, screens, instruction, plan });
+      if (typeof html !== 'string' || !html.trim()) throw new Error('Factory devolvió una vista previa vacía.');
       await pool.query(
         "UPDATE studio_factory_builds SET status = 'ready', html = $2, updated_at = now() WHERE id = $1", [id, html]
       );
@@ -72,7 +73,7 @@ function mountStudioFactoryPreview(app, { auth, pool, planScreens, buildPreview 
     await ensureStorage();
     const result = await pool.query(
       `SELECT CASE WHEN status IN ('planning', 'building') AND updated_at < now() - interval '30 minutes'
-        THEN 'timed_out' ELSE status END AS status FROM studio_factory_builds WHERE id = $1`, [id]
+        THEN 'timed_out' ELSE status END AS status, updated_at FROM studio_factory_builds WHERE id = $1`, [id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'No se encontró la construcción.' });
     res.json(result.rows[0]);
