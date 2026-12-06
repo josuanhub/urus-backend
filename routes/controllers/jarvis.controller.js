@@ -1,6 +1,6 @@
 const Groq = require("groq-sdk");
 const OpenAI = require("openai").default;
-const Models = require("../../urus-core/models");
+const { callModel } = require("../../urus-gateway");
 const { classifyEvent } = require("../../events/eventClassifier");
 const { routeEvent } = require("../../events/eventRouter");
 
@@ -264,11 +264,16 @@ async function chat(req, res) {
       { role: "user", content: userWithContext }
     ];
 
-    const { text: reply } = await Models.call({
-      chain: [{ provider: "deepseek", model: process.env.JARVIS_DEEPSEEK_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash" }],
+    const response = await callModel({
+      provider: "deepseek",
+      model: process.env.JARVIS_DEEPSEEK_MODEL || process.env.FACTORY_DEEPSEEK_MODEL || "deepseek-flash",
       messages,
-      temperature: 0.4
+      temperature: 0.4,
+      max_tokens: 2000,
+      thinking: { type: "disabled" }
     });
+    const reply = typeof response === "string" ? response.trim() : "";
+    if (!reply) throw new Error("DeepSeek no devolvió texto para Jarvis.");
 
     await pool.query(`INSERT INTO jarvis_chat_history (role, content) VALUES ($1, $2)`, ["user", userMessage]);
     await pool.query(`INSERT INTO jarvis_chat_history (role, content) VALUES ($1, $2)`, ["assistant", reply]);
