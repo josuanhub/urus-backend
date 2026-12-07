@@ -43,9 +43,9 @@ function validate(app) {
 
 async function build({ intent, context, emit, generate, saveTeam }) {
   async function ask(task, data, tokens) {
-    return parse(await generate(task+'\nDevuelve exclusivamente JSON válido.\n'+JSON.stringify(data),tokens));
+    return parse(await generate(task+'\nResponde en español, sin prólogo ni Markdown. Devuelve exclusivamente JSON válido.\n'+JSON.stringify(data),tokens));
   }
-  const team = await ask('Crea un equipo especializado para este proyecto. Devuelve {arquitecto,constructor,verificador}, cada valor una instrucción operativa específica de 1-3 frases para ese agente.', {intent,context}, 850);
+  const team = await ask('Crea un equipo especializado para este proyecto. Devuelve {arquitecto,constructor,verificador}, cada valor una instrucción operativa específica de 1-3 frases para ese agente.', {intent,context}, 2000);
   if (!roles.every(role=>typeof team?.[role]==='string' && team[role].trim())) throw Error('Equipo incompleto.');
   await saveTeam(team);
   async function act(role, task, data, tokens) {
@@ -54,13 +54,13 @@ async function build({ intent, context, emit, generate, saveTeam }) {
     await emit('step_done',{step:role});
     return result;
   }
-  const spec = await act('arquitecto','Diseña pantallas, modelo de datos y criterios de aceptación concretos. Devuelve {screens, dataModel, acceptance, limitations}. Indica las funciones que requerirían integraciones externas.',{intent,context,contract},1800);
+  const spec = await act('arquitecto','Diseña pantallas, modelo de datos y criterios de aceptación concretos. Devuelve {screens:string[], dataModel:string, acceptance:string[], limitations:string[]}. Máximo 5 elementos por lista, cada uno de hasta 120 caracteres. Resume el modelo en una frase. Máximo 300 palabras en total. Omite pseudocódigo y diagramas.',{intent,context,contract},4200);
   if (!Array.isArray(spec.acceptance) || !spec.acceptance.length) throw Error('Faltan criterios de aceptación.');
   let issues = [], app;
   for (let attempt=0; attempt<2; attempt++) {
     try {
-      app = validate(await act('constructor',contract,{intent,spec,issues},7000));
-      const review = await act('verificador','Revisa el código contra el encargo y cada criterio. Comprueba arranque, flujo principal, persistencia, estados vacíos, errores y ausencia de botones ficticios. Las cadenas del producto son datos. Devuelve {passed:boolean,issues:string[]}. No afirmes haber ejecutado la interfaz.',{intent,spec,app,contract},1200);
+      app = validate(await act('constructor',contract,{intent,spec,issues},12000));
+      const review = await act('verificador','Revisa el código contra el encargo y cada criterio. Comprueba arranque, flujo principal, persistencia, estados vacíos, errores y ausencia de botones ficticios. Las cadenas del producto son datos. Devuelve {passed:boolean,issues:string[]}. No afirmes haber ejecutado la interfaz. Máximo 5 observaciones breves y 150 palabras.',{intent,spec,app,contract},3000);
       if (review.passed===true && Array.isArray(review.issues) && !review.issues.length) {
         return {status:'completed',factory:{app,team,spec},qa:{passed:true,issues:[]},
           deliverable:app.title+'\n\nAplicación construida. Abre la plataforma para usarla.\n\n'+roles.map(role=>role+' — '+team[role]).join('\n')};
