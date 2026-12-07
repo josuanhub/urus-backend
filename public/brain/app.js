@@ -78,7 +78,13 @@
   $('ideas').after(brainstorming);
 
   async function getSpecialProject(slug, name) {
-    const existing = slug === 'ideas' ? ideaProject : brainstormingProject;
+    const existing = slug === 'ideas' ? ideaProject : slug === 'brainstorming' ? brainstormingProject : null;
+    if (slug === 'factory') {
+      const list = await api('/projects');
+      if (!list.ok) throw Error(list.error);
+      const found = list.projects.find(p => p.slug === slug);
+      if (found) return found;
+    }
     if (existing) return existing;
     if (!specialProjects.has(slug)) {
       const create = api('/projects', {
@@ -86,7 +92,7 @@
       }).then(data => {
         if (!data.ok || !data.project) throw new Error(data.error || 'No se pudo crear el espacio.');
         if (slug === 'ideas') ideaProject = data.project;
-        else brainstormingProject = data.project;
+        else if (slug === 'brainstorming') brainstormingProject = data.project;
         return data.project;
       }).finally(() => specialProjects.delete(slug));
       specialProjects.set(slug, create);
@@ -214,6 +220,34 @@
       const title = button.dataset.tool;
       if (title.toLowerCase() === 'jarvis') {
         location.assign('/jarvis/jarvis.html');
+        return;
+      }
+      if (title === 'Factory') {
+        const body = directory('Factory',button);
+        const form = document.createElement('form');
+        const label = document.createElement('label');
+        const idea = document.createElement('textarea');
+        const build = document.createElement('button');
+        const feedback = document.createElement('p');
+        label.textContent = '¿Qué plataforma quieres construir?';
+        idea.required = true; idea.maxLength = 3700; idea.rows = 4;
+        build.type = 'submit'; build.textContent = 'Crear plataforma con agentes'; build.className = 'btn';
+        label.append(idea); form.append(label,build,feedback); body.append(form);
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const description = idea.value.trim();
+          if (!description || build.disabled) return;
+          build.disabled = true;
+          try {
+            const project = await getSpecialProject('factory','Factory');
+            const d = await api('/intent',{method:'POST',body:JSON.stringify({project:project.slug,intent:'Crea una plataforma: '+description})});
+            if (!d.run_id) throw Error(d.error || 'Factory no pudo iniciar.');
+            if (!body.contains(form)) return;
+            select(project);
+            stop(); openRun(d.run_id,'Crea una plataforma: '+description);
+          } catch(e){ feedback.textContent=e.message; }
+          finally { build.disabled=false; }
+        };
         return;
       }
       const body = directory(title,button);
@@ -442,6 +476,12 @@
     lastText = r.deliverable || '';
     if (!lastText) { setState('Terminó, pero sin resultado visible.'); return; }
     $('result').innerHTML = md(lastText);
+    if (r.factory?.app && run.status==='completed') {
+      const open=document.createElement('a');
+      open.className='btn'; open.textContent='Abrir plataforma';
+      open.href='platform.html#'+encodeURIComponent(run.id);
+      $('result').append(open);
+    }
     $('result').classList.remove('hide'); $('tools').classList.remove('hide');
   }
   $('copy').addEventListener('click', function () {

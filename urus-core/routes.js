@@ -12,6 +12,8 @@ const Memory = require('./memory');
 const Tools = require('./tools');
 const Master = require('./master');
 const Loop = require('./loop');
+const Factory = require('../services/brain-factory');
+const { generateFactoryText } = require('../services/factory-model');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ACTIVE_RUNS = 3;
@@ -95,6 +97,8 @@ module.exports = function osRouter({ pool, openai }) {
     res.status(500).json({ ok: false, error: String(e.message || e).slice(0, 300) });
   });
 
+  require('./platform-data')(router,pool,wrap);
+
   const makeEmitter = (runId) => async (type, data = {}) => {
     try {
       await pool.query(
@@ -116,10 +120,10 @@ module.exports = function osRouter({ pool, openai }) {
 
   async function executeRun(runId, intent, project, approved) {
     const emit = makeEmitter(runId);
-    let timer;
+    let timer, expired = false;
     try {
       const work = (async () => {
-        const understood = approved || await Master.understand({ intent, project });
+        const understood = approved || (Factory.requested(intent) ? Factory.plan() : await Master.understand({ intent, project }));
         await pool.query(`UPDATE os_runs SET plan = $2::jsonb, updated_at = now() WHERE id = $1`,
           [runId, JSON.stringify({ ...understood.plan, warnings: understood.warnings, planner: understood.planner })]);
         await emit('plan_ready', {
@@ -132,15 +136,20 @@ module.exports = function osRouter({ pool, openai }) {
           return;
         }
         await setStatus(runId, 'running');
-        const result = await Loop.runPlan({
+        const result = understood.factory ? await Factory.build({
+          intent, context:{project:project?.name,instructions:project?.instructions,notes:understood.context.project_memory},
+          generate:generateFactoryText, emit,
+          saveTeam:team=>pool.query("UPDATE os_runs SET plan=jsonb_set(plan,'{team}',$2::jsonb) WHERE id=$1",[runId,JSON.stringify(team)])
+        }) : await Loop.runPlan({
           runId, intent, plan: understood.plan, context: understood.context,
           projectId: project ? project.id : null, emit,
         });
+        if (expired) return;
         await finish(runId, result.status, result);
         await emit('done', { status: result.status, elapsed_s: result.elapsed_s });
       })();
       const deadline = new Promise((_, rej) => {
-        timer = setTimeout(() => rej(new Error('el run superó el límite de 8 minutos')), RUN_DEADLINE_MS);
+        timer = setTimeout(() => { expired = true; rej(new Error('el run superó el límite de 8 minutos')); }, RUN_DEADLINE_MS);
       });
       await Promise.race([work, deadline]);
     } catch (e) {
@@ -237,7 +246,7 @@ module.exports = function osRouter({ pool, openai }) {
     if (!intent || intent.length > 4000) return res.status(400).json({ ok: false, error: 'intent requerido (máx 4000 caracteres)' });
     const { project, stop } = await resolveProject(req.body.project || req.body.project_id, res);
     if (stop) return;
-    const u = await Master.understand({ intent, project });
+    const u = Factory.requested(intent) ? Factory.plan() : await Master.understand({ intent, project });
 
     let previewId = null;
     if (req.body.review === true && !u.plan.needs_clarification) {
@@ -467,7 +476,8 @@ module.exports = function osRouter({ pool, openai }) {
       const needsSearch = /(?:^|[.!?;]\s*|\by\s+|\b(?:puedes|podr[ií]as)\s+)(?:busca(?:me|r)?|investiga(?:me|r)?|verifica(?:me|r)?|encuentra(?:me)?)\b/iu.test(question);
       const notes = await Memory.recent({ projectId: project.id, limit: 5 });
       let answer;
-      if (needsSearch) {
+      const buildPlatform = Factory.requested(question);
+      if (needsSearch || buildPlatform) {
         if (active >= MAX_ACTIVE_RUNS) {
           await client.query('ROLLBACK');
           return res.status(429).json({ok:false,error:'Hay tres encargos activos. Intenta más tarde.'});
@@ -481,7 +491,7 @@ module.exports = function osRouter({ pool, openai }) {
             ...older.rows.map(turn => ({type:'historial',content:turn.question+'\n'+turn.answer})),
             ...history.rows.slice(-3).map(turn => ({type:'chat reciente',content:turn.question+'\n'+turn.answer})),
           ] };
-          const approved = {
+          const approved = buildPlatform ? {...Factory.plan(),context} : {
             plan: { confidence: 1, steps: [{
               id:'s1', agent:'research', skill:'web_research', title:'Investigar y contrastar fuentes',
               goal:'Busca fuentes reales y abre las páginas pertinentes que puedas consultar. Contrasta con el contexto del proyecto. Distingue extractos de páginas abiertas. No afirmes haber visto videos ni inventes citas o marcas de tiempo.',
@@ -489,7 +499,7 @@ module.exports = function osRouter({ pool, openai }) {
             }] }, context, warnings:[], planner:{ fallback:true },
           };
           await client.query("INSERT INTO os_runs (id, project_id, intent, status) VALUES ($1,$2,$3,'planning')",[runId,project.id,question]);
-          answer = 'Inicié un encargo con el agente Investigador. Puedes seguir los pasos, fuentes y resultado en Historial de este proyecto. Encargo: '+runId;
+          answer = buildPlatform ? 'Factory está creando el equipo y la plataforma. Abre el encargo en Historial para seguirlo y usar la aplicación. Encargo: '+runId : 'Inicié un encargo con el agente Investigador. Puedes seguir los pasos, fuentes y resultado en Historial de este proyecto. Encargo: '+runId;
           await client.query('INSERT INTO os_project_chat(project_id,request_id,question,answer) VALUES($1,$2,$3,$4)',[project.id,request,question,answer]);
           await client.query('COMMIT');
           started = true;
