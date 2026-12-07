@@ -4,7 +4,7 @@ module.exports = function platformData(router, pool, wrap) {
   const route = '/platforms/:id/data';
   async function ready(req,res,next) {
     if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(req.params.id)) return res.sendStatus(404);
-    const found = await pool.query("SELECT 1 FROM os_runs WHERE id=$1 AND status='completed' AND result->'factory'->'app' IS NOT NULL",[req.params.id]);
+    const found = await pool.query("SELECT 1 FROM os_runs WHERE id=$1 AND status IN ('completed','completed_with_issues') AND result->'factory'->'app' IS NOT NULL",[req.params.id]);
     if (!found.rowCount) return res.sendStatus(404);
     storage ??= pool.query('CREATE TABLE IF NOT EXISTS os_platform_data (run_id uuid PRIMARY KEY REFERENCES os_runs(id) ON DELETE CASCADE, data jsonb NOT NULL, version integer NOT NULL)').catch(e=>{storage=null; throw e;});
     await storage;

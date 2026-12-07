@@ -476,9 +476,9 @@
     lastText = r.deliverable || '';
     if (!lastText) { setState('Terminó, pero sin resultado visible.'); return; }
     $('result').innerHTML = md(lastText);
-    if (r.factory?.app && run.status==='completed') {
+    if (r.factory?.app && ['completed','completed_with_issues'].includes(run.status)) {
       const open=document.createElement('a');
-      open.className='btn'; open.textContent='Abrir plataforma';
+      open.className='btn'; open.textContent=run.status==='completed'?'Abrir plataforma':'Probar versión con observaciones';
       open.href='platform.html#'+encodeURIComponent(run.id);
       $('result').append(open);
     }

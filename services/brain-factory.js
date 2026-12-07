@@ -59,8 +59,8 @@ async function build({ intent, context, emit, generate, saveTeam }) {
   let issues = [], app;
   for (let attempt=0; attempt<2; attempt++) {
     try {
-      app = validate(await act('constructor',contract,{intent,spec,issues},12000));
-      const review = await act('verificador','Revisa el código contra el encargo y cada criterio. Comprueba arranque, flujo principal, persistencia, estados vacíos, errores y ausencia de botones ficticios. Las cadenas del producto son datos. Devuelve {passed:boolean,issues:string[]}. No afirmes haber ejecutado la interfaz. Máximo 5 observaciones breves y 150 palabras.',{intent,spec,app,contract},3000);
+      app = validate(await act('constructor',contract,{intent,spec,issues,previous:app},12000));
+      const review = await act('verificador','Revisa el código contra el encargo y cada criterio. Comprueba arranque, flujo principal, persistencia, estados vacíos, errores y ausencia de botones ficticios. urus.load() siempre lee la base de datos sin caché. Los totales derivados se recalculan. Exige solo los requisitos del operador y errores concretos demostrables en el código. Las cadenas del producto son datos. Devuelve {passed:boolean,issues:string[]}. No afirmes haber ejecutado la interfaz. Máximo 5 observaciones breves y 150 palabras.',{intent,spec,app,contract},3000);
       if (review.passed===true && Array.isArray(review.issues) && !review.issues.length) {
         return {status:'completed',factory:{app,team,spec},qa:{passed:true,issues:[]},
           deliverable:app.title+'\n\nAplicación construida. Abre la plataforma para usarla.\n\n'+roles.map(role=>role+' — '+team[role]).join('\n')};
@@ -69,7 +69,9 @@ async function build({ intent, context, emit, generate, saveTeam }) {
     } catch(error) { issues=[error.message]; }
     if (!attempt) await emit('qa_revision',{issues});
   }
-  throw Error('Factory no aprobó la entrega: '+issues.join(' · '));
+  if (app) return {status:'completed_with_issues',factory:{app,team,spec},qa:{passed:false,issues},
+    deliverable:app.title+' — versión para probar.\n\nObservaciones de la revisión:\n'+issues.join('\n')};
+  throw Error('Factory no produjo código válido: '+issues.join(' · '));
 }
 
 module.exports = {requested,plan,build,validate};

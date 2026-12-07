@@ -34,7 +34,7 @@
     if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error('Encargo inválido.');
     const {run}=await request('/run/'+id);
     const app=run?.result?.factory?.app;
-    if (!app || run.status!=='completed') throw Error('La aplicación todavía no está lista.');
+    if (!app || !['completed','completed_with_issues'].includes(run.status)) throw Error('La aplicación todavía no está lista.');
     const nonce=crypto.randomUUID();
     window.addEventListener('message',function bind(event){
       if(event.source!==frame.contentWindow || event.origin!=='null' || event.data!=='urus-platform-ready' || !event.ports[0]) return;
