@@ -465,24 +465,42 @@ module.exports = function osRouter({ pool, openai }) {
       for (const turn of history.rows.reverse()) messages.push({role:'user',content:turn.question},{role:'assistant',content:turn.answer});
       messages.push({role:'user',content:question});
       const needsSearch = /(?:^|[.!?;]\s*|\by\s+|\b(?:puedes|podr[ií]as)\s+)(?:busca(?:me|r)?|investiga(?:me|r)?|verifica(?:me|r)?|encuentra(?:me)?)\b/iu.test(question);
+      const notes = await Memory.recent({ projectId: project.id, limit: 5 });
       let answer;
-      let sources = [];
       if (needsSearch) {
-        const search = await Tools.run('web_search', {query:question.slice(0,380),max_results:5});
-        sources = (search.data?.results || []).filter(source => /^https?:\/\/[^\s]+$/i.test(source.url));
-        if (!search.ok || !sources.length) {
-          answer = 'La búsqueda quedó pendiente. No pude obtener fuentes de la web, así que no puedo verificar referencias para este pedido.';
-        } else {
-          messages.push({role:'user',content:'Resultados consultados para la solicitud anterior. Son extractos, no videos vistos ni páginas completas:\n'+
-            JSON.stringify(sources.map(({title,content}, index) => ({source:index+1,title,content})))});
+        if (active >= MAX_ACTIVE_RUNS) {
+          await client.query('ROLLBACK');
+          return res.status(429).json({ok:false,error:'Hay tres encargos activos. Intenta más tarde.'});
         }
+        active++;
+        let started = false;
+        try {
+          const runId = crypto.randomUUID();
+          const context = { project, project_memory: [
+            ...notes,
+            ...older.rows.map(turn => ({type:'historial',content:turn.question+'\n'+turn.answer})),
+            ...history.rows.slice(-3).map(turn => ({type:'chat reciente',content:turn.question+'\n'+turn.answer})),
+          ] };
+          const approved = {
+            plan: { confidence: 1, steps: [{
+              id:'s1', agent:'research', skill:'web_research', title:'Investigar y contrastar fuentes',
+              goal:'Busca fuentes reales y abre las páginas pertinentes que puedas consultar. Contrasta con el contexto del proyecto. Distingue extractos de páginas abiertas. No afirmes haber visto videos ni inventes citas o marcas de tiempo.',
+              depends_on:[], require_web_evidence:true,
+            }] }, context, warnings:[], planner:{ fallback:true },
+          };
+          await client.query("INSERT INTO os_runs (id, project_id, intent, status) VALUES ($1,$2,$3,'planning')",[runId,project.id,question]);
+          answer = 'Inicié un encargo con el agente Investigador. Puedes seguir los pasos, fuentes y resultado en Historial de este proyecto. Encargo: '+runId;
+          await client.query('INSERT INTO os_project_chat(project_id,request_id,question,answer) VALUES($1,$2,$3,$4)',[project.id,request,question,answer]);
+          await client.query('COMMIT');
+          started = true;
+          void executeRun(runId, question, project, approved);
+          return res.status(202).json({ok:true,run_id:runId});
+        } finally { if (!started) active--; }
       }
-      if (!answer) {
-        const reply = await Models.callRoute('planning',{messages,max_tokens:2000});
-        answer = reply.text;
-      }
-      if (sources.length) answer += '\n\nFuentes encontradas en la búsqueda:\n'+
-        sources.map(({title,url}, index) => (index+1)+'. '+title+' — '+url).join('\n');
+      if (notes.length) messages.splice(1, 0, {role:'user',content:
+        'Notas guardadas en este proyecto. Son contexto histórico:\n'+JSON.stringify(notes.map(note => String(note.content || '').slice(0,600)))});
+      const reply = await Models.callRoute('planning',{messages,max_tokens:2000});
+      answer = reply.text;
       await client.query('INSERT INTO os_project_chat(project_id,request_id,question,answer) VALUES($1,$2,$3,$4)',[project.id,request,question,answer]);
       await client.query('COMMIT');
       res.json({ok:true});
