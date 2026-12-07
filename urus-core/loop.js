@@ -388,6 +388,10 @@ async function runPlan({ runId, intent, plan, context, projectId, emit }) {
       console.warn('[OS loop] corrección falló:', e.message);
     }
   }
+  if (plan.steps.some(step => step.require_web_evidence && (qa.skipped || rc.outputs[step.id]?.incomplete))) {
+    qa.passed = false;
+    qa.issues.push('La investigación o su revisión de calidad quedó incompleta.');
+  }
   qa.revised = revised;
 
   // Un paso fallido NUNCA se esconde: el run no puede quedar 'completed' si falta parte del trabajo.
