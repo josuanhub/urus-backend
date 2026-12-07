@@ -104,7 +104,8 @@ function priorBlock(step, rc) {
 async function runAgentStep(step, rc) {
   const agent = Registry.getAgent(step.agent);
   const skill = Registry.getSkill(step.skill);
-  const tools = (agent.tools || []).filter((t) => Registry.toolStatus(t).ok);
+  const tools = (agent.tools || []).filter((t) => Registry.toolStatus(t).ok &&
+    (!step.require_web_evidence || ['web_search', 'web_scrape'].includes(t)));
 
   const system = [
     agent.system_prompt,
@@ -124,6 +125,14 @@ async function runAgentStep(step, rc) {
 
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
   const toolsUsed = [];
+  const sources = new Map();
+  function finishResearch(result) {
+    if (!step.require_web_evidence) return result;
+    if (!sources.size) throw new Error('La investigación quedó pendiente: el agente no obtuvo fuentes web.');
+    const evidence = [...sources.values()];
+    return { ...result, sources: evidence, output: result.output + '\n\nFuentes registradas por las herramientas:\n' +
+      evidence.map(source => '- ' + source.label + ' — ' + source.url).join('\n') };
+  }
   const models = new Set();
   let nudges = 0;
 
@@ -146,13 +155,13 @@ async function runAgentStep(step, rc) {
           round--; // insistir no gasta el presupuesto de herramientas (está acotado por MAX_NUDGES)
           continue;
         }
-        return { output: r.text, incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
+        return finishResearch({ output: r.text, incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') });
       }
-      return { output: r.text, tools_used: toolsUsed, model: [...models].join(', ') };
+      return finishResearch({ output: r.text, tools_used: toolsUsed, model: [...models].join(', ') });
     }
 
     if (round === MAX_TOOL_ROUNDS) {
-      return { output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
+      return finishResearch({ output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') });
     }
 
     messages.push({ role: 'assistant', content: r.text });
@@ -165,6 +174,15 @@ async function runAgentStep(step, rc) {
     await rc.emit('tool_call', { step: step.id, tool: call.tool, input: clip(call.input, 200) });
     const t0 = Date.now();
     const res = await Tools.run(call.tool, call.input, { projectId: rc.projectId, runId: rc.runId, agent: step.agent });
+    if (step.require_web_evidence && res.ok) {
+      const hits = call.tool === 'web_search' ? (res.data?.results || []) :
+        call.tool === 'web_scrape' && res.data?.url ? [{url:res.data.url, title:'Página abierta'}] : [];
+      for (const hit of hits) {
+        if (!/^https?:\/\/[^\s]+$/i.test(hit.url)) continue;
+        if (call.tool === 'web_search' && sources.has(hit.url)) continue;
+        sources.set(hit.url, { url: hit.url, label: call.tool === 'web_search' ? 'Extracto: ' + hit.title : 'Página abierta' });
+      }
+    }
     toolsUsed.push(res.ok ? { tool: call.tool, ok: true, ms: Date.now() - t0 } : { tool: call.tool, ok: false, ms: Date.now() - t0, error: res.error });
     await rc.emit('tool_result', { step: step.id, tool: call.tool, ok: res.ok, ...(res.ok ? {} : { error: res.error }) });
 
