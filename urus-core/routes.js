@@ -98,6 +98,7 @@ module.exports = function osRouter({ pool, openai }) {
   });
 
   require('./platform-data')(router,pool,wrap);
+  require('./blueprint')(router,pool);
 
   const makeEmitter = (runId) => async (type, data = {}) => {
     try {
