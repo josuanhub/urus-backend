@@ -11,9 +11,10 @@ const pending = { id: 'dpl_test', readyState: 'BUILDING' };
 const ready = { id: 'dpl_test', readyState: 'READY', url: 'cliente-build.vercel.app' };
 
 function run(...responses) {
+  const source = responses[0]?.files ? responses.shift() : { repo };
   const calls = [];
   const execute = () => deployFactoryProject({
-    name, repo, token: 'test-token', teamId: 'team_test', maxPolls: 1,
+    name, ...source, token: 'test-token', teamId: 'team_test', maxPolls: 1,
     wait: async () => {},
     fetchImpl: async (url, options) => {
       const parsed = new URL(url);
@@ -75,4 +76,17 @@ test('refuses to deploy into an existing project linked to another repository', 
     ...project, link: { ...project.link, type: 'github', org: 'example', repo: 'other' },
   });
   await assert.rejects(execute, /vinculado a otro repositorio/);
+});
+
+test('uploads a static demo and verifies it without linking a repository or domain', async () => {
+  const files = [{ file: 'index.html', encoding: 'base64', data: 'dGVzdA==' }];
+  const { calls, execute } = run({ files }, pending, ready,
+    new Response('<html></html>', { headers: { 'content-type': 'text/html' } }));
+  const result = await execute();
+  assert.equal(result.deployment_url, 'https://cliente-build.vercel.app');
+  assert.equal(result.custom_domain, null);
+  assert.deepEqual(calls.map(({ parsed }) => parsed.pathname), [
+    '/v13/deployments', '/v13/deployments/dpl_test', '/',
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].options.body).files, files);
 });

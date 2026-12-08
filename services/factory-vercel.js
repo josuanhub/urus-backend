@@ -7,6 +7,7 @@ const API = 'https://api.vercel.com';
 async function deployFactoryProject({
   name,
   repo,
+  files,
   token,
   teamId,
   fetchImpl = fetch,
@@ -14,6 +15,7 @@ async function deployFactoryProject({
   maxPolls = 60,
 }) {
   if (!token) throw new Error('Falta configurar VERCEL_TOKEN.');
+  if (Boolean(repo) === Boolean(files)) throw new Error('Usa un repositorio o archivos estáticos.');
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   async function request(method, path, body, description) {
@@ -35,28 +37,34 @@ async function deployFactoryProject({
   }
 
   let project;
-  try {
-    project = await request('POST', '/v10/projects', {
-      name,
-      gitRepository: { type: 'github', repo },
-      framework: 'vite',
-    }, 'Vercel no pudo conectar el repositorio');
-  } catch (error) {
-    if (error.status !== 409) throw error;
-    project = await request('GET', `/v9/projects/${encodeURIComponent(name)}`, undefined,
-      'Vercel no pudo recuperar el proyecto existente');
-    const link = project.link;
-    if (link?.type !== 'github' || `${link.org}/${link.repo}`.toLowerCase() !== repo.toLowerCase()) {
-      throw new Error('El proyecto existente de Vercel está vinculado a otro repositorio.');
+  let gitSource;
+  if (repo) {
+    try {
+      project = await request('POST', '/v10/projects', {
+        name,
+        gitRepository: { type: 'github', repo },
+        framework: 'vite',
+      }, 'Vercel no pudo conectar el repositorio');
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      project = await request('GET', `/v9/projects/${encodeURIComponent(name)}`, undefined,
+        'Vercel no pudo recuperar el proyecto existente');
+      const link = project.link;
+      if (link?.type !== 'github' || `${link.org}/${link.repo}`.toLowerCase() !== repo.toLowerCase()) {
+        throw new Error('El proyecto existente de Vercel está vinculado a otro repositorio.');
+      }
     }
+    const repoId = project.link?.repoId;
+    if (!project.id || !repoId) throw new Error('Vercel no confirmó el proyecto y su repositorio.');
+    gitSource = { type: 'github', repoId, ref: project.link.productionBranch || 'main' };
   }
-  const repoId = project.link?.repoId;
-  if (!project.id || !repoId) throw new Error('Vercel no confirmó el proyecto y su repositorio.');
 
   let deployment = await request('POST', '/v13/deployments', {
     name,
-    project: project.id,
-    gitSource: { type: 'github', repoId, ref: project.link.productionBranch || 'main' },
+    ...(project ? { project: project.id, gitSource } : {
+      files,
+      projectSettings: { framework: null },
+    }),
     target: 'production',
   }, 'Vercel no pudo iniciar el despliegue');
   const deploymentId = deployment.id;
@@ -103,17 +111,19 @@ async function deployFactoryProject({
     throw new Error(`Despliegue ${deploymentId}: la aplicación no abrió como visitante (HTTP ${visitorStatus}).`);
   }
 
-  const customDomain = `${name}.urusverify.com`;
+  const customDomain = project ? `${name}.urusverify.com` : null;
   let customDomainError = null;
-  try {
-    await request('POST', `/v10/projects/${encodeURIComponent(project.id)}/domains`,
-      { name: customDomain }, 'Vercel no pudo asignar el dominio personalizado');
-  } catch (error) {
-    customDomainError = error.message;
+  if (customDomain) {
+    try {
+      await request('POST', `/v10/projects/${encodeURIComponent(project.id)}/domains`,
+        { name: customDomain }, 'Vercel no pudo asignar el dominio personalizado');
+    } catch (error) {
+      customDomainError = error.message;
+    }
   }
 
   return {
-    vercel_project_id: project.id,
+    vercel_project_id: project?.id || deployment.projectId || null,
     vercel_deployment_id: deploymentId,
     deployment_url: url,
     custom_domain: customDomain,
