@@ -32,11 +32,17 @@ async function main() {
   if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'studio-pruebas') {
     throw new Error('Esta prueba solo se ejecuta en el entorno studio-pruebas.');
   }
+  const resumeDeploymentId = process.argv[2];
+  if (resumeDeploymentId && !/^dpl_[a-zA-Z0-9]+$/.test(resumeDeploymentId)) {
+    throw new Error('Identificador de despliegue inválido.');
+  }
   const result = await deployFactoryProject({
     name: `urus-factory-demo-${randomBytes(4).toString('hex')}`,
     token: process.env.VERCEL_TOKEN,
     teamId: process.env.VERCEL_TEAM_ID,
-    files: [{ file: 'index.html', encoding: 'base64', data: Buffer.from(html).toString('base64') }],
+    ...(resumeDeploymentId ? { resumeDeploymentId } : {
+      files: [{ file: 'index.html', encoding: 'base64', data: Buffer.from(html).toString('base64') }],
+    }),
     maxPolls: 24,
   });
   console.log('[Factory smoke] READY', result.vercel_deployment_id, result.deployment_url);

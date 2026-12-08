@@ -8,6 +8,7 @@ async function deployFactoryProject({
   name,
   repo,
   files,
+  resumeDeploymentId,
   token,
   teamId,
   fetchImpl = fetch,
@@ -15,7 +16,9 @@ async function deployFactoryProject({
   maxPolls = 60,
 }) {
   if (!token) throw new Error('Falta configurar VERCEL_TOKEN.');
-  if (Boolean(repo) === Boolean(files)) throw new Error('Usa un repositorio o archivos estáticos.');
+  if ([repo, files, resumeDeploymentId].filter(Boolean).length !== 1) {
+    throw new Error('Indica un repositorio, archivos estáticos o un despliegue existente.');
+  }
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   async function request(method, path, body, description) {
@@ -59,7 +62,9 @@ async function deployFactoryProject({
     gitSource = { type: 'github', repoId, ref: project.link.productionBranch || 'main' };
   }
 
-  let deployment = await request('POST', '/v13/deployments', {
+  const getDeployment = (id) => request('GET', `/v13/deployments/${encodeURIComponent(id)}`, undefined,
+    `No se pudo consultar el despliegue ${id}`);
+  let deployment = resumeDeploymentId ? await getDeployment(resumeDeploymentId) : await request('POST', '/v13/deployments', {
     name,
     ...(project ? { project: project.id, gitSource } : {
       files,
@@ -78,37 +83,40 @@ async function deployFactoryProject({
     }
     if (attempt === maxPolls) throw new Error(`Despliegue ${deploymentId}: sigue en ${state || 'estado desconocido'}.`);
     await wait(5_000);
-    deployment = await request('GET', `/v13/deployments/${encodeURIComponent(deploymentId)}`, undefined,
-      `No se pudo consultar el despliegue ${deploymentId}`);
+    deployment = await getDeployment(deploymentId);
   }
 
   // Check only Vercel-assigned hosts, with no API credentials and no redirects.
-  const assignedAliases = Array.isArray(deployment.alias) && deployment.aliasAssigned === true
-    ? deployment.alias : [];
-  const candidates = [...new Set([...assignedAliases, deployment.url])]
-    .filter((host) => typeof host === 'string' && /^[a-z0-9-]+\.vercel\.app$/i.test(host));
-  if (!candidates.length) {
-    throw new Error(`Despliegue ${deploymentId}: Vercel no devolvió una URL de aplicación válida.`);
-  }
   let url;
-  let visitorStatus;
-  for (const host of candidates) {
-    const candidate = `https://${host}`;
-    const page = await fetchImpl(candidate, {
-      method: 'GET',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(15_000),
-    });
-    visitorStatus = page.status;
-    const html = page.headers.get('content-type')?.includes('text/html');
-    if (page.body) await page.body.cancel();
-    if (page.ok && html) {
-      url = candidate;
-      break;
+  const visitorStatuses = new Map();
+  for (let attempt = 0; attempt < 4 && !url; attempt += 1) {
+    if (attempt) {
+      await wait(3_000);
+      deployment = await getDeployment(deploymentId);
+    }
+    const assignedAliases = Array.isArray(deployment.alias) && deployment.aliasAssigned === true
+      ? deployment.alias : [];
+    const candidates = [...new Set([...assignedAliases, deployment.url])]
+      .filter((host) => typeof host === 'string' && /^[a-z0-9-]+\.vercel\.app$/i.test(host));
+    for (const host of candidates) {
+      const candidate = `https://${host}`;
+      const page = await fetchImpl(candidate, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+      });
+      visitorStatuses.set(host, page.status);
+      const html = page.headers.get('content-type')?.includes('text/html');
+      if (page.body) await page.body.cancel();
+      if (page.ok && html) {
+        url = candidate;
+        break;
+      }
     }
   }
   if (!url) {
-    throw new Error(`Despliegue ${deploymentId}: la aplicación no abrió como visitante (HTTP ${visitorStatus}).`);
+    const details = [...visitorStatuses].map(([host, status]) => `${host}: HTTP ${status}`).join(', ');
+    throw new Error(`Despliegue ${deploymentId}: la aplicación no abrió como visitante (${details || 'sin URL válida'}).`);
   }
 
   const customDomain = project ? `${name}.urusverify.com` : null;

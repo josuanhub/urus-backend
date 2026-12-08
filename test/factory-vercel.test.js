@@ -9,9 +9,10 @@ const repo = 'example/cliente';
 const project = { id: 'prj_test', link: { repoId: '123', productionBranch: 'main' } };
 const pending = { id: 'dpl_test', readyState: 'BUILDING' };
 const ready = { id: 'dpl_test', readyState: 'READY', url: 'cliente-build.vercel.app' };
+const html = () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
 
 function run(...responses) {
-  const source = responses[0]?.files ? responses.shift() : { repo };
+  const source = responses[0]?.files || responses[0]?.resumeDeploymentId ? responses.shift() : { repo };
   const calls = [];
   const execute = () => deployFactoryProject({
     name, ...source, token: 'test-token', teamId: 'team_test', maxPolls: 1,
@@ -61,8 +62,17 @@ test('times out a build still running', async () => {
 });
 
 test('refuses to deliver a protected URL', async () => {
-  const { execute } = run(project, ready, new Response('<html></html>', { status: 401 }));
-  await assert.rejects(execute, /no abrió como visitante \(HTTP 401\)/);
+  const protectedPage = () => new Response('<html></html>', { status: 401 });
+  const { execute } = run(project, ready, protectedPage(), ready, protectedPage(), ready, protectedPage(), ready, protectedPage());
+  await assert.rejects(execute, /no abrió como visitante \(cliente-build.vercel.app: HTTP 401\)/);
+});
+
+test('reuses an existing deployment and waits for the public alias', async () => {
+  const { calls, execute } = run({ resumeDeploymentId: 'dpl_test' }, ready,
+    Response.redirect('https://vercel.com/login'),
+    { ...ready, aliasAssigned: true, alias: ['cliente.vercel.app'] }, html());
+  assert.equal((await execute()).deployment_url, 'https://cliente.vercel.app');
+  assert.ok(calls.every(({ options }) => options.method === 'GET'));
 });
 
 test('uses an assigned production alias if it opens as a visitor', async () => {
