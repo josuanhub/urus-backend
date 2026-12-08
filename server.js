@@ -8624,8 +8624,6 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
 
     
       // AGENTE 3 — Deploy Agent (Vercel)
-      // NOTA: repoFullName todavía no existe en tu pipeline — viene del paso de GitHub Sync
-      // que es lo que vamos a construir justo después de esto.
     const repoFullName = buildResult.repoFullName;
       await updateProjectStatus(project_id, 'building', 'deploy_agent');
       const deployResult = await deployAgent(project_id, masterSpec, repoFullName);
@@ -8633,7 +8631,7 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
 
       await pool.query(
         `UPDATE factory_projects SET deployed_url = $1 WHERE id = $2`,
-        [deployResult.custom_domain, project_id]
+        [deployResult.deployment_url, project_id]
       );
 
     
@@ -8642,7 +8640,7 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
     await logAgentMemory(project_id, 'builder_adapter', masterSpec, buildResult, 'done');
 
     // Notificar a Josuan por WhatsApp
-    await notifyOperator(project_id, project, masterSpec, buildResult);
+    await notifyOperator(project_id, project, masterSpec, deployResult.deployment_url);
 
     await updateProjectStatus(project_id, 'delivered', null);
     console.log(`[Orchestrator] Proyecto completado: ${project_id}`);
@@ -8657,97 +8655,15 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
 }
 
 async function deployAgent(project_id, masterSpec, repoFullName) {
-  console.log(`[DeployAgent] Iniciando deploy a Vercel para ${project_id}`);
-
-  const VERCEL_TOKEN = process.env.VERCEL_TOKEN;
-  const subdomain = (`${masterSpec.system_name || 'cliente'}-${project_id.slice(0, 8)}`)
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-
-  try {
-    // 1. Crear el proyecto en Vercel apuntando al repo de GitHub
-    const createRes = await fetch('https://api.vercel.com/v10/projects', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${VERCEL_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        name: subdomain,
-        gitRepository: {
-          type: 'github',
-          repo: repoFullName, // ej: "josuanhub/cliente-ivan-frontend"
-        },
-        framework: 'vite',
-      }),
-    });
-
-    const project = await createRes.json();
-    if (!createRes.ok) {
-      throw new Error(`Vercel project create falló: ${JSON.stringify(project)}`);
-    }
-console.log('[DeployAgent] Respuesta completa de Vercel al crear proyecto:', JSON.stringify(project));
-const repoId = project.link?.repoId;
-    if (!repoId) throw new Error(`No se pudo obtener repoId de Vercel: ${JSON.stringify(project.link)}`);
-    
-    
-    // 2. Disparar el primer deploy desde la rama main
-    const deployRes = await fetch('https://api.vercel.com/v13/deployments', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${VERCEL_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        name: subdomain,
-        project: project.id,
-        gitSource: {
-          type: 'github',
-          repoId: repoId,
-          ref: 'main',
-        },
-        target: 'production',
-      }),
-    });
-
-    const deployment = await deployRes.json();
-    if (!deployRes.ok) {
-      throw new Error(`Vercel deploy falló: ${JSON.stringify(deployment)}`);
-    }
-
-    // 3. Asignar el dominio custom del cliente
-    const customDomain = `${subdomain}.urusverify.com`;
-    const domainRes = await fetch(`https://api.vercel.com/v10/projects/${project.id}/domains`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${VERCEL_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ name: customDomain }),
-    });
-
-    const domainResult = await domainRes.json();
-    if (!domainRes.ok) {
-      console.error(`[DeployAgent] Dominio no se pudo asignar automáticamente:`, domainResult);
-    }
-
-    console.log(`[DeployAgent] Deploy completo: ${customDomain}`);
-
-    return {
-      vercel_project_id: project.id,
-      deployment_url: deployment.url ? `https://${deployment.url}` : null,
-      custom_domain: customDomain,
-      domain_verified: domainRes.ok,
-      status: 'done',
-    };
-
-  } catch (err) {
-    console.error(`[DeployAgent] Error:`, err.message);
-    throw new Error(`Deploy Agent falló: ${err.message}`);
-  }
+  const { deployFactoryProject } = require('./services/factory-vercel');
+  const projectSlug = slugifyCompany(masterSpec.system_name) || 'cliente';
+  const name = `${projectSlug}-${project_id.slice(0, 8)}`;
+  return deployFactoryProject({
+    name,
+    repo: repoFullName,
+    token: process.env.VERCEL_TOKEN,
+    teamId: process.env.VERCEL_TEAM_ID,
+  });
 }
 
 
@@ -9132,14 +9048,13 @@ async function initProjectBrain(project_id, project, masterSpec) {
   );
 }
 
-async function notifyOperator(project_id, project, masterSpec, buildResult) {
+async function notifyOperator(project_id, project, masterSpec, deploymentUrl) {
   try {
     const msg = `🏭 *URUS Factory — Proyecto Listo*\n\n` +
       `Cliente: ${project.client_name}\n` +
       `Empresa: ${project.company}\n` +
       `Sistema: ${masterSpec.system_name}\n\n` +
-      `📋 *Próximo paso:*\n` +
-      `Pega el lovable_prompt en Lovable para construir el frontend.\n\n` +
+      `Aplicación: ${deploymentUrl}\n\n` +
       `🆔 Project ID: ${project_id}`;
 
     await sendWhatsAppTextTwilio({
@@ -9617,10 +9532,10 @@ const masterSpec = projectRes.rows[0].spec;
 
     await pool.query(
       `UPDATE factory_projects SET status = $1, deployed_url = $2, current_agent = NULL WHERE id = $3`,
-      ['delivered', deployResult.custom_domain, project_id]
+      ['delivered', deployResult.deployment_url, project_id]
     );
 
-    res.json({ ok: true, deployed_url: deployResult.custom_domain });
+    res.json({ ok: true, deployed_url: deployResult.deployment_url });
   } catch (err) {
     console.error('[ConfirmGithub] Error:', err.message);
     await pool.query(
