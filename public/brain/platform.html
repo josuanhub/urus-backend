@@ -1,4 +1,69 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plataforma · URUS Brain</title>
-<style>body{margin:0;font:16px system-ui;background:#101622;color:#edf2fa}header{display:flex;gap:1.5rem;align-items:center;padding:.8rem 1rem}a{color:#aaceff}iframe{width:100%;height:calc(100dvh - 4rem);border:0;background:white}#message{margin:1rem}</style>
-</head><body><header><a href="./?view=factory">Volver a Factory</a><strong id="title">Plataforma</strong></header><p id="message" role="status">Abriendo aplicación…</p><iframe title="Aplicación del proyecto" sandbox="allow-scripts allow-forms" hidden></iframe><script src="platform.js"></script></body></html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plataforma · URUS Brain</title>
+<style>
+:root{color-scheme:dark;--background:#101010;--panel:#171717;--line:#37342c;--gold:#cba649;--cream:#f3eee2;--muted:#bbb3a3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--cream);font:15px/1.45 system-ui,sans-serif}
+a{color:#e4bd65}button,textarea{font:inherit}button{cursor:pointer;color:var(--cream);border:1px solid var(--line);border-radius:7px;background:#201d18;padding:.6rem .85rem}
+button:disabled{opacity:.5;cursor:default}
+button.gold,button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#15110a;font-weight:650}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header,nav,.titlebar,.pane-header,.composer,.preview-actions{display:flex;align-items:center;gap:.7rem}
+header,.titlebar{justify-content:space-between;padding:.7rem 1rem;border-bottom:1px solid var(--line)}
+nav{flex-wrap:wrap}nav strong{color:#e0b859}
+h1,h2,p{margin:0}h1{font-size:clamp(1.3rem,3vw,1.9rem)}h2{font-size:1.1rem}
+details{position:relative}summary{cursor:pointer}
+details p{position:absolute;z-index:1;right:0;width:240px;background:#231e14;padding:.8rem;border:1px solid var(--line);border-radius:8px}
+main{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,1.75fr);gap:12px;padding:12px;min-height:calc(100dvh - 117px)}
+section{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.pane-header{justify-content:space-between;flex-wrap:wrap;padding:.65rem .85rem;border-bottom:1px solid var(--line)}
+#messages{flex:1;overflow:auto;min-height:160px;max-height:calc(100dvh - 330px);padding:.85rem}
+.bubble{margin:.4rem 0 .9rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.operator{background:#2b2416;margin-left:12%}
+.composer{align-items:flex-end;padding:.7rem;border-top:1px solid var(--line)}
+textarea{flex:1;min-width:0;resize:vertical;padding:.55rem;background:#101010;border:1px solid var(--line);border-radius:7px;color:var(--cream)}
+#feedback,#previewNote,#message{padding:.6rem .85rem;color:var(--muted)}
+#feedback:empty{display:none}
+iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:white}
+[hidden]{display:none!important}
+@media(max-width:740px){main{grid-template-columns:1fr}#messages{max-height:260px}iframe{min-height:65vh}}
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="Ruta"><strong>URUS BRAIN</strong><span> / Factory / </span><a href="./?view=factory">Mis aplicaciones</a></nav>
+  <details><summary>Detalles</summary><p>La propuesta permite probar cambios de datos temporales. Aplicar guarda el código en la misma aplicación.</p></details>
+</header>
+<p id="message" role="status">Abriendo aplicación…</p>
+<div id="workspace" hidden>
+  <div class="titlebar"><h1 id="title"></h1><button id="apply" class="gold" disabled>Aplicar cambio</button></div>
+  <main>
+    <section aria-labelledby="chatTitle">
+      <div class="pane-header"><h2 id="chatTitle">Chat de la aplicación</h2></div>
+      <div id="messages" role="log" aria-label="Conversación"></div>
+      <p id="feedback" role="status"></p>
+      <form id="changeForm" class="composer">
+        <textarea id="instruction" aria-label="Cambio para la aplicación" placeholder="Pide un cambio para esta aplicación…" maxlength="2000" rows="2" required></textarea>
+        <button type="submit" id="send" class="gold">Enviar</button>
+      </form>
+    </section>
+    <section id="preview" aria-labelledby="previewTitle">
+      <div class="pane-header">
+        <h2 id="previewTitle">Vista previa</h2>
+        <div class="preview-actions">
+          <button id="current" aria-pressed="true">Actual</button>
+          <button id="proposal" aria-pressed="false" disabled>Propuesta</button>
+          <button id="discard" hidden>Descartar</button>
+        </div>
+      </div>
+      <p id="previewNote" hidden>Los cambios de datos que hagas en la propuesta son temporales.</p>
+    </section>
+  </main>
+</div>
+<script src="platform.js?v=2"></script>
+</body>
+</html>

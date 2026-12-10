@@ -583,7 +583,7 @@
         summary.append(title, details);
         const open = document.createElement('a');
         open.className = 'btn ghost';
-        open.textContent = 'Abrir aplicación';
+        open.textContent = 'Abrir editor';
         open.setAttribute('aria-label', 'Abrir ' + app.title);
         open.href = 'platform.html#' + encodeURIComponent(app.id);
         row.append(summary, open);

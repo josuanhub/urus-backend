@@ -1,59 +1,228 @@
 'use strict';
-(async()=>{
-  const id=location.hash.slice(1);
-  const frame=document.querySelector('iframe');
-  const status=document.getElementById('message');
-  const password=sessionStorage.getItem('brain_pw');
-  async function request(path,options={}) {
-    const response=await fetch('/v1/os-brain'+path,{...options,headers:{'x-studio-password':password,'Content-Type':'application/json'},cache:'no-store'});
-    const body=await response.json();
-    if (!response.ok) throw Error(body.error || 'No se pudo completar la operación.');
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const id = location.hash.slice(1);
+  const password = sessionStorage.getItem('brain_pw');
+  const editorURL = '/platforms/' + id + '/editor';
+  const dataURL = '/platforms/' + id + '/data';
+  let app, draft, frame, port, poll;
+  let turns = [], mode = 'current', busy = false;
+
+  async function request(path, method = 'GET', payload) {
+    const response = await fetch('/v1/os-brain' + path, {
+      method,
+      headers: {'x-studio-password': password, 'Content-Type': 'application/json'},
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      cache: 'no-store'
+    });
+    if (response.status === 401) throw Error('La sesión venció. Vuelve a entrar en Brain.');
+    const body = await response.json();
+    if (!response.ok) {
+      const error = Error(body.error || 'No se pudo completar la operación.');
+      error.status = response.status;
+      throw error;
+    }
     return body;
   }
-  // Esta función se instala dentro del iframe. Solo recibe el canal para sus propios datos.
-  function connect(){
-    const channel=new MessageChannel(), pending=new Map();
-    let next=0;
-    channel.port1.onmessage=({data})=>{
-      const pair=pending.get(data.id);
+
+  // Installed inside the sandbox. The app gets a data channel, never the password.
+  function connect() {
+    const channel = new MessageChannel(), pending = new Map();
+    let next = 0;
+    channel.port1.onmessage = ({data}) => {
+      const pair = pending.get(data.id);
       if (!pair) return;
       pending.delete(data.id);
-      if (data.error) pair.reject(Error(data.error)); else pair.resolve(data.value);
+      if (data.error) pair.reject(Error(data.error));
+      else pair.resolve(data.value);
     };
-    function call(op,data,version){
-      return new Promise((resolve,reject)=>{
-        const id=++next; pending.set(id,{resolve,reject});
-        channel.port1.postMessage({id,op,data,version});
+    function call(op, data, version) {
+      return new Promise((resolve, reject) => {
+        const id = ++next;
+        pending.set(id, {resolve, reject});
+        channel.port1.postMessage({id, op, data, version});
       });
     }
-    window.urus=Object.freeze({load:()=>call('load'),save:(data,version)=>call('save',data,version)});
-    parent.postMessage('urus-platform-ready','*',[channel.port2]);
+    window.urus = Object.freeze({load: () => call('load'), save: (data, version) => call('save', data, version)});
+    parent.postMessage('urus-platform-ready', '*', [channel.port2]);
   }
-  try {
-    if (!password) throw Error('Entra a Brain y abre la plataforma desde el Historial.');
-    if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error('Encargo inválido.');
-    const {run}=await request('/run/'+id);
-    const app=run?.result?.factory?.app;
-    if (!app || !['completed','completed_with_issues'].includes(run.status)) throw Error('La aplicación todavía no está lista.');
-    const nonce=crypto.randomUUID();
-    window.addEventListener('message',function bind(event){
-      if(event.source!==frame.contentWindow || event.origin!=='null' || event.data!=='urus-platform-ready' || !event.ports[0]) return;
-      window.removeEventListener('message',bind);
-      const port=event.ports[0];
-      port.onmessage=async({data:msg})=>{
-        try {
-          if(!['load','save'].includes(msg.op)) throw Error('Operación inválida.');
-          const options=msg.op==='save'?{method:'PUT',body:JSON.stringify({data:msg.data,version:msg.version})}:{};
-          port.postMessage({id:msg.id,value:await request('/platforms/'+id+'/data',options)});
-        } catch(error){port.postMessage({id:msg.id,error:error.message});}
-      };
-    });
-    document.getElementById('title').textContent=app.title;
-    document.title=app.title+' · URUS';
-    frame.srcdoc='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+
+  function renderPreview() {
+    const inProposal = mode === 'proposal';
+    const source = inProposal ? draft.app : app;
+    if (port) {
+      port.close();
+      port = null;
+    }
+    if (frame) frame.remove();
+    const nextFrame = document.createElement('iframe');
+    nextFrame.title = inProposal ? 'Propuesta de aplicación' : 'Aplicación actual';
+    nextFrame.setAttribute('sandbox', 'allow-scripts allow-forms');
+    frame = nextFrame;
+    const nonce = crypto.randomUUID();
+    nextFrame.srcdoc = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">'+
-      '<style>'+app.css+'</style></head><body>'+app.html+'<script nonce="'+nonce+'">('+connect.toString()+')();<\/script>'+
-      '<script nonce="'+nonce+'">'+app.js+'<\/script></body></html>';
-    frame.hidden=false;status.hidden=true;
-  } catch(error){status.textContent=error.message;}
+      '<style>'+source.css+'</style></head><body>'+source.html+'<script nonce="'+nonce+'">('+connect.toString()+')();<\/script>'+
+      '<script nonce="'+nonce+'">'+source.js+'<\/script></body></html>';
+    $('preview').append(nextFrame);
+  }
+
+  window.addEventListener('message', event => {
+    if (!frame || event.source !== frame.contentWindow || event.origin !== 'null' ||
+        event.data !== 'urus-platform-ready' || !event.ports[0] || port) return;
+    const bound = event.ports[0];
+    const inProposal = mode === 'proposal';
+    port = bound;
+    let snapshot;
+    bound.onmessage = async ({data: msg}) => {
+      if (bound !== port || !msg || !['load','save'].includes(msg.op)) return;
+      try {
+        let value;
+        if (inProposal) {
+          if (!snapshot) {
+            snapshot = request(dataURL).catch(error => {
+              snapshot = null;
+              throw error;
+            });
+          }
+          value = await snapshot;
+          if (msg.op === 'save') {
+            if (msg.version !== value.version) throw Error('Los datos cambiaron. Recarga antes de guardar.');
+            if (!msg.data || typeof msg.data !== 'object' ||
+                new TextEncoder().encode(JSON.stringify(msg.data)).length > 64000) {
+              throw Error('Documento inválido (máximo 64 KB).');
+            }
+            value = {data: msg.data, version: value.version + 1};
+            snapshot = Promise.resolve(value);
+          }
+        } else {
+          value = msg.op === 'load' ? await request(dataURL) :
+            await request(dataURL, 'PUT', {data: msg.data, version: msg.version});
+        }
+        bound.postMessage({id: msg.id, value});
+      } catch (error) {
+        bound.postMessage({id: msg.id, error: error.message});
+      }
+    };
+  });
+
+  function bubble(text, operator) {
+    const el = document.createElement('p');
+    el.className = operator ? 'bubble operator' : 'bubble';
+    el.textContent = text;
+    $('messages').append(el);
+  }
+  function renderChat() {
+    $('messages').replaceChildren();
+    if (!turns.length && !draft) bubble('Pide un cambio concreto, por ejemplo «Añade un filtro por mes».');
+    for (const turn of turns) {
+      bubble(turn.instruction, true);
+      bubble(turn.summary);
+    }
+    if (draft) {
+      bubble(draft.instruction, true);
+      bubble(draft.state === 'ready' ? draft.summary : 'Preparando la propuesta…');
+    }
+    $('messages').scrollTop = $('messages').scrollHeight;
+  }
+  function controls() {
+    const ready = draft?.state === 'ready';
+    for (const name of ['proposal','apply','discard']) $(name).disabled = busy || !ready;
+    $('discard').hidden = !ready;
+    $('send').disabled = $('instruction').disabled = busy || !!draft;
+    $('current').setAttribute('aria-pressed', String(mode === 'current'));
+    $('proposal').setAttribute('aria-pressed', String(mode === 'proposal'));
+    $('previewNote').hidden = mode !== 'proposal';
+  }
+  function switchTo(next) {
+    if (next === mode || (next === 'proposal' && draft?.state !== 'ready')) return;
+    mode = next;
+    controls();
+    renderPreview();
+  }
+
+  async function loadWorkspace() {
+    clearTimeout(poll);
+    const data = await request(editorURL);
+    const first = !app;
+    const previousMode = mode;
+    const previousApp = app;
+    const previousDraft = draft?.id;
+    ({app, draft, turns} = data);
+    mode = draft?.state === 'ready' ? 'proposal' : 'current';
+    $('title').textContent = app.title;
+    document.title = app.title + ' · URUS Brain';
+    $('message').hidden = true;
+    $('workspace').hidden = false;
+    renderChat();
+    controls();
+    if (first || previousMode !== mode || (mode === 'proposal' && previousDraft !== draft?.id) ||
+        (mode === 'current' && ['html','css','js'].some(key => previousApp[key] !== app[key]))) renderPreview();
+    if (draft?.state === 'generating') {
+      poll = setTimeout(() => loadWorkspace().catch(error => {
+        $('feedback').textContent = error.message + ' Recarga para volver a comprobar.';
+      }), 3500);
+    }
+  }
+
+  $('current').onclick = () => switchTo('current');
+  $('proposal').onclick = () => switchTo('proposal');
+  $('changeForm').onsubmit = async event => {
+    event.preventDefault();
+    const instruction = $('instruction').value.trim();
+    if (!instruction || busy || draft) return;
+    busy = true;
+    controls();
+    $('feedback').textContent = 'Preparando la propuesta…';
+    try {
+      ({draft} = await request(editorURL + '/proposals', 'POST', {instruction}));
+      $('instruction').value = '';
+      $('feedback').textContent = 'Cambio listo para revisar.';
+      renderChat();
+      switchTo('proposal');
+    } catch (error) {
+      if (error.status === 409) await loadWorkspace().catch(() => {});
+      $('feedback').textContent = error.message;
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
+
+  async function finish(apply) {
+    if (busy || draft?.state !== 'ready') return;
+    const proposalId = draft.id;
+    busy = true;
+    controls();
+    $('feedback').textContent = apply ? 'Aplicando cambio…' : 'Descartando propuesta…';
+    try {
+      if (apply) {
+        ({app, turns} = await request(editorURL + '/apply', 'POST', {proposalId}));
+      } else {
+        await request(editorURL + '/proposals/' + proposalId, 'DELETE');
+      }
+      draft = null;
+      mode = 'current';
+      renderChat();
+      renderPreview();
+      $('feedback').textContent = apply ? 'Cambio aplicado.' : 'Propuesta descartada.';
+    } catch (error) {
+      if (error.status === 409) await loadWorkspace().catch(() => {});
+      $('feedback').textContent = error.message;
+    } finally {
+      busy = false;
+      controls();
+    }
+  }
+  $('apply').onclick = () => finish(true);
+  $('discard').onclick = () => finish(false);
+
+  if (!password) {
+    $('message').textContent = 'Entra a Brain y abre la app desde Mis aplicaciones.';
+  } else if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+    $('message').textContent = 'Identificador de aplicación inválido.';
+  } else {
+    loadWorkspace().catch(error => { $('message').textContent = error.message; });
+  }
 })();
