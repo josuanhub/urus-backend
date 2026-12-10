@@ -70,14 +70,9 @@ module.exports = function osRouter({ pool, openai }) {
     }
   }
 
-  router.use((req, res, next) => {
-    const secret = process.env.STUDIO_PASSWORD;
-    if (!secret) return res.status(503).json({ ok: false, error: 'STUDIO_PASSWORD no está definida en el servidor' });
-    const given = crypto.createHash('sha256').update(String(req.headers['x-studio-password'] || req.headers['x-os-brain-key'] || '')).digest();
-    const want = crypto.createHash('sha256').update(secret).digest();
-    if (crypto.timingSafeEqual(given, want)) return next();
-    return res.status(401).json({ ok: false, error: 'unauthorized' });
-  });
+  // Reveal protects its own admin routes and exposes the pixel and opt-out endpoints.
+  router.use('/reveal', require('./reveal.routes')({ pool }));
+  router.use(require('./studio-auth'));
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.
   router.use(async (req, res, next) => {
