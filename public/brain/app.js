@@ -688,6 +688,7 @@
     $('chatTurns').replaceChildren(); $('chatOlder').hidden=true; recapButton.hidden=true;
     $('chatInput').value=current ? (chatDrafts.get(current.slug)?.text || '') : '';
     $('chatSend').disabled=!current || pendingChat.has(current.slug);
+    $('chatFile').value=''; refreshAttachment();
     $('chatInfo').textContent='';
   }
   function turnNode(turn) {
@@ -740,25 +741,59 @@
       $('chatInfo').textContent=pendingChat.has(slug)?'Brain está respondiendo…':(firstTurn?'':'Empieza la conversación de este proyecto.');
     } catch(e) {if(version===chatVersion) $('chatInfo').textContent=e.auth?'Vuelve a iniciar sesión.':'No se pudo cargar la conversación.';}
   }
-  $('chatInput').oninput=()=>{if(current) chatDrafts.set(current.slug,{text:$('chatInput').value});};
+  function refreshAttachment() {
+    const file = current && chatDrafts.get(current.slug)?.file;
+    $('chatAttachment').hidden = !file;
+    $('chatAttachmentName').textContent = file ? file.name : '';
+  }
+  $('chatInput').oninput=()=>{if(current) chatDrafts.set(current.slug,{file:chatDrafts.get(current.slug)?.file,text:$('chatInput').value});};
+  $('chatAttach').onclick=()=>$('chatFile').click();
+  $('chatFile').onchange=()=>{
+    const input=$('chatFile'), file=input.files[0];
+    input.value='';
+    if(!current || !file) return;
+    const textFile=/\.(txt|md|csv|json)$/i.test(file.name);
+    if(!/\.(pdf|png|jpe?g|webp|gif|txt|md|csv|json)$/i.test(file.name) ||
+       !file.size || file.size>(textFile ? 40000 : 5*1024*1024)) {
+      $('chatInfo').textContent='Adjunta un PDF o una imagen de hasta 5 MB, o texto de hasta 40 KB.';
+      return;
+    }
+    chatDrafts.set(current.slug,{text:$('chatInput').value,file});
+    $('chatInfo').textContent='';
+    refreshAttachment();
+  };
+  $('chatDetach').onclick=()=>{
+    if(current) chatDrafts.set(current.slug,{text:$('chatInput').value});
+    refreshAttachment();
+  };
+  function attachmentPayload(file) {
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve({name:file.name,data:String(reader.result).split(',')[1]});
+      reader.onerror=()=>reject(new Error('No se pudo leer el archivo.'));
+      reader.readAsDataURL(file);
+    });
+  }
   $('chatOlder').onclick=()=>loadChat(true);
   $('chatSend').onclick=()=>sendChat();
   async function sendChat(recap) {
     if(!current) return;
     const slug=current.slug, question=recap || $('chatInput').value.trim();
-    if(!question || pendingChat.has(slug)) return;
-    const draft=chatDrafts.get(slug)||{};
+    const draft=chatDrafts.get(slug)||{}, file=recap ? null : draft.file;
+    if((!question && !file) || pendingChat.has(slug)) return;
     const request_id=draft.text===question && draft.request_id || crypto.randomUUID();
-    if(!recap) chatDrafts.set(slug,{text:question,request_id});
+    if(!recap) chatDrafts.set(slug,{text:question,request_id,file});
     pendingChat.add(slug);
     recapButton.disabled=true;
     $('chatSend').disabled=true; $('chatInfo').textContent='Brain está respondiendo…';
     try {
-      const d=await api('/projects/'+encodeURIComponent(slug)+'/chat',{method:'POST',body:JSON.stringify({question,request_id})});
+      const body={question,request_id};
+      if(file) body.attachment=await attachmentPayload(file);
+      const d=await api('/projects/'+encodeURIComponent(slug)+'/chat',{method:'POST',body:JSON.stringify(body)});
       if(!d.ok) throw new Error(d.error);
       if(chatDrafts.get(slug)?.request_id===request_id) chatDrafts.delete(slug);
       if(current?.slug===slug && tab==='chat' && pw) {
-        $('chatInput').value=chatDrafts.get(slug)?.text || ''; pendingChat.delete(slug); await loadChat();
+        $('chatInput').value=chatDrafts.get(slug)?.text || ''; refreshAttachment(); pendingChat.delete(slug); await loadChat();
       }
     } catch(e) {if(current?.slug===slug) $('chatInfo').textContent='No se completó el envío. '+(e.message||'Reintenta.');}
     finally {

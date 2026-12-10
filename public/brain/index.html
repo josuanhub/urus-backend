@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>URUS Brain</title>
 <style>
-:root{--bg:#0d0c0a;--panel:#16140f;--line:#2c2718;--gold:#c9a24a;--gold2:#e6c878;--text:#ece6d6;--mute:#8d8672;--bad:#d9705f;--ok:#7fae7a}
+:root{--bg:#0f0f0f;--panel:#161616;--line:#333;--gold:#c9a84c;--gold2:#e0c068;--text:#e8e8e8;--mute:#aaa;--bad:#d9705f;--ok:#7fae7a}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -66,9 +66,8 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 @media(max-width:720px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:12px;display:flex;gap:6px;overflow-x:auto;align-items:center}aside h1{padding:0 8px 0 0;font-size:1.2rem}.proj{width:auto;white-space:nowrap;border-left:0;border-bottom:2px solid transparent;border-radius:0}.proj.on{border-bottom-color:var(--gold)}.out{margin:0 0 0 auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-:root{--bg:#000413;--panel:#060c19;--line:#273040;--gold:#d5b472;--gold2:#efd49d;--text:#f2ecdf;--mute:#a7afba}
 #app{grid-template-columns:clamp(230px,21vw,350px) minmax(0,1fr)}
-aside{background:#030813;display:flex;flex-direction:column;gap:2px;padding:20px 15px;font-family:Georgia,serif}
+aside{background:var(--panel);display:flex;flex-direction:column;gap:2px;padding:20px 15px;font-family:Georgia,serif}
 aside h1{font-size:clamp(23px,2vw,34px)}
 aside a.proj{text-decoration:none}
 aside .proj{color:var(--text);padding:7px 12px;display:block}
@@ -86,7 +85,7 @@ aside .out{align-self:flex-start}
 @media(max-width:720px){#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{display:block;padding:8px 12px;max-height:42vh}aside h1{display:inline}aside #navItems{display:none}aside.open #navItems{display:block}#menuToggle{float:right}aside .proj{width:100%;text-align:left}}
 @media(min-width:721px){#menuToggle{display:none}}
 </style>
-<link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="workspace.css?v=2">
 </head>
 <body>
 <section id="login">
@@ -130,6 +129,9 @@ aside .out{align-self:flex-start}
       <button class="btn ghost" id="chatOlder" hidden>Mensajes anteriores</button>
       <div id="chatTurns"></div>
       <div class="composer">
+        <input id="chatFile" type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.json">
+        <button class="btn ghost" id="chatAttach" type="button">Adjuntar</button>
+        <span id="chatAttachment" hidden><span id="chatAttachmentName"></span> <button class="btn ghost" id="chatDetach" type="button" aria-label="Quitar adjunto">×</button></span>
         <textarea id="chatInput" aria-label="Mensaje a este proyecto" placeholder="Escribe o dicta en este proyecto…" maxlength="6000" rows="2"></textarea>
         <button class="btn ghost" id="chatMic" type="button">Dictar</button><button class="btn" id="chatSend" type="button">Enviar</button>
       </div>
@@ -191,6 +193,6 @@ aside .out{align-self:flex-start}
    </div>
   </main>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

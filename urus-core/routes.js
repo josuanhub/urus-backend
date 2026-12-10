@@ -13,6 +13,7 @@ const Tools = require('./tools');
 const Master = require('./master');
 const Loop = require('./loop');
 const Factory = require('../services/brain-factory');
+const { parseAttachment, answerWithAttachment } = require('./chat-attachment');
 const { generateFactoryText } = require('../services/factory-model');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -438,9 +439,15 @@ module.exports = function osRouter({ pool, openai }) {
   router.post('/projects/:ref/chat', wrap(async (req, res) => {
     const { project, stop } = await resolveProject(req.params.ref, res);
     if (stop) return;
-    const question = String(req.body?.question || '').trim();
+    const prompt = String(req.body?.question || '').trim();
+    let attachment;
+    if (req.body?.attachment !== undefined) {
+      try { attachment = parseAttachment(req.body.attachment); }
+      catch (error) { return res.status(400).json({ok:false,error:error.message}); }
+    }
+    const question = attachment ? (prompt || 'Analiza el archivo adjunto.') + '\n\nAdjunto: ' + attachment.name : prompt;
     const request = req.body?.request_id;
-    if (!question || question.length > 6000 || !UUID_RE.test(request || ''))
+    if (!question || prompt.length > 6000 || !UUID_RE.test(request || ''))
       return res.status(400).json({ok:false,error:'Mensaje inválido (máximo 6000 caracteres).'});
     await ensureChat();
     const client = await pool.connect();
@@ -478,7 +485,7 @@ module.exports = function osRouter({ pool, openai }) {
       const notes = await Memory.recent({ projectId: project.id, limit: 5 });
       let answer;
       const buildPlatform = Factory.requested(question);
-      if (needsSearch || buildPlatform) {
+      if (!attachment && (needsSearch || buildPlatform)) {
         if (active >= MAX_ACTIVE_RUNS) {
           await client.query('ROLLBACK');
           return res.status(429).json({ok:false,error:'Hay tres encargos activos. Intenta más tarde.'});
@@ -510,8 +517,17 @@ module.exports = function osRouter({ pool, openai }) {
       }
       if (notes.length) messages.splice(1, 0, {role:'user',content:
         'Notas guardadas en este proyecto. Son contexto histórico:\n'+JSON.stringify(notes.map(note => String(note.content || '').slice(0,600)))});
-      const reply = await Models.callRoute('planning',{messages,max_tokens:2000});
-      answer = reply.text;
+      if (attachment) {
+        try {
+          answer = await answerWithAttachment(messages, attachment, options => Models.callRoute('planning', options));
+        } catch (error) {
+          await client.query('ROLLBACK');
+          console.error('[Brain adjunto]', error.status || error.name);
+          return res.status(error.status === 424 ? 424 : 502).json({ok:false, error:error.status === 424 ? error.message : 'El analizador no pudo leer el archivo. Reintenta o prueba otro formato.'});
+        }
+      } else {
+        answer = (await Models.callRoute('planning', {messages,max_tokens:2000})).text;
+      }
       await client.query('INSERT INTO os_project_chat(project_id,request_id,question,answer) VALUES($1,$2,$3,$4)',[project.id,request,question,answer]);
       await client.query('COMMIT');
       res.json({ok:true});
