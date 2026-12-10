@@ -333,6 +333,21 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, run });
   }));
 
+  router.get('/projects/:ref/apps', wrap(async (req, res) => {
+    const { project, stop } = await resolveProject(req.params.ref, res);
+    if (stop) return;
+    const { rows: apps } = await pool.query(
+      `SELECT id, status, COALESCE(NULLIF(result #>> '{factory,app,title}', ''), 'Aplicación sin título') AS title
+       FROM os_runs
+       WHERE project_id = $1
+         AND status IN ('completed', 'completed_with_issues')
+         AND jsonb_typeof(result #> '{factory,app}') = 'object'
+       ORDER BY created_at DESC, id DESC`,
+      [project.id]
+    );
+    res.json({ ok: true, apps });
+  }));
+
   router.get('/runs', wrap(async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
     let projectId = null;

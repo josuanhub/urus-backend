@@ -19,6 +19,15 @@ button,textarea,input{font:inherit;color:inherit}
 #login p{color:var(--mute);margin:0 0 20px}
 input[type=password],input[type=text]{width:100%;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:12px}
 .btn{background:var(--gold);color:#17130a;border:0;border-radius:6px;padding:11px 18px;font-weight:600;cursor:pointer}
+.factory-heading,.factory-app{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.factory-heading{margin:22px 0 14px}
+.factory-heading h3{margin:0;font:1.45rem Georgia,serif}
+.factory-app{padding:16px;margin-bottom:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.factory-app strong{overflow-wrap:anywhere}
+.factory-app small{display:block;color:var(--mute)}
+.factory-app a{text-decoration:none}
+#factoryForm{margin-bottom:16px}
+#factoryForm label{display:block;margin-bottom:8px}
 .btn:disabled{opacity:.5;cursor:wait}
 .btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--line)}
 #err{color:var(--bad);min-height:1.4em;margin:10px 0 0;font-size:.9rem}
@@ -117,6 +126,7 @@ aside .out{align-self:flex-start}
    <div class="wrap hide" id="projectView">
     <p class="breadcrumb">Proyectos <span aria-hidden="true">/</span> <span id="projectCrumb"></span></p><h2 id="title">Proyecto</h2>
     <div class="tabs" role="tablist">
+      <button class="tab hide" id="factoryTab" data-tab="apps" type="button">Mis aplicaciones</button>
       <button class="tab on" data-tab="chat" type="button">Chat</button>
       <button class="tab" data-tab="files" type="button">Archivos</button>
       <button class="tab" data-tab="run" type="button">Tareas</button>
@@ -125,6 +135,19 @@ aside .out{align-self:flex-start}
       <button class="tab" data-tab="set" type="button">Ajustes</button>
     </div>
 
+    <section id="sec-apps" class="hide">
+      <div class="factory-heading">
+        <h3>Mis aplicaciones</h3>
+        <button class="btn" id="createFactoryApp" type="button" aria-controls="factoryForm" aria-expanded="false">+ Crear aplicación</button>
+      </div>
+      <form id="factoryForm" class="hide">
+        <label for="factoryIdea">¿Qué plataforma quieres construir?</label>
+        <textarea id="factoryIdea" required maxlength="3700" rows="4"></textarea>
+        <button class="btn" id="factoryBuild" type="submit">Crear plataforma con agentes</button>
+        <p id="factoryFeedback" role="status"></p>
+      </form>
+      <div id="factoryApps"></div>
+    </section>
     <section id="sec-chat">
       <button class="btn ghost" id="chatOlder" hidden>Mensajes anteriores</button>
       <div id="chatTurns"></div>
@@ -193,6 +216,6 @@ aside .out{align-self:flex-start}
    </div>
   </main>
 </div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

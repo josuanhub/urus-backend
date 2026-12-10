@@ -18,7 +18,12 @@
     $('login').classList.add('hide');
     $('app').classList.remove('hide');
     showView("home", $("start"));
-    loadProjects();
+    loadProjects(() => {
+      if (new URLSearchParams(location.search).get('view') === 'factory') {
+        history.replaceState(null, '', location.pathname + location.hash);
+        document.querySelector('[data-tool="Factory"]').click();
+      }
+    });
   }
   function showLogin(msg) {
     current = null; rememberProject(null);
@@ -224,30 +229,18 @@
       }
       if (title === 'Factory') {
         const body = directory('Factory',button);
-        const form = document.createElement('form');
-        const label = document.createElement('label');
-        const idea = document.createElement('textarea');
-        const build = document.createElement('button');
-        const feedback = document.createElement('p');
-        label.textContent = '¿Qué plataforma quieres construir?';
-        idea.required = true; idea.maxLength = 3700; idea.rows = 4;
-        build.type = 'submit'; build.textContent = 'Crear plataforma con agentes'; build.className = 'btn';
-        label.append(idea); form.append(label,build,feedback); body.append(form);
-        form.onsubmit = async event => {
-          event.preventDefault();
-          const description = idea.value.trim();
-          if (!description || build.disabled) return;
-          build.disabled = true;
-          try {
-            const project = await getSpecialProject('factory','Factory');
-            const d = await api('/intent',{method:'POST',body:JSON.stringify({project:project.slug,intent:'Crea una plataforma: '+description})});
-            if (!d.run_id) throw Error(d.error || 'Factory no pudo iniciar.');
-            if (!body.contains(form)) return;
-            select(project);
-            stop(); openRun(d.run_id,'Crea una plataforma: '+description);
-          } catch(e){ feedback.textContent=e.message; }
-          finally { build.disabled=false; }
-        };
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Abriendo Factory…';
+        body.append(status);
+        getSpecialProject('factory', 'Factory').then(project => {
+          if (!status.isConnected || $('directory').classList.contains('hide') ||
+              !button.classList.contains('on')) return;
+          select(project);
+          if (!$('projects').querySelector('[data-slug="factory"]')) loadProjects();
+        }).catch(error => {
+          if (status.isConnected) status.textContent = error.message;
+        });
         return;
       }
       const body = directory(title,button);
@@ -280,26 +273,71 @@
       list.filter(p => p !== ideaProject && p !== brainstormingProject).forEach(function (p) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'proj'; b.textContent = p.name; b.dataset.slug = p.slug;
-        b.addEventListener('click', function () { select(p, list); });
+        b.addEventListener('click', function () { select(p); });
         nav.appendChild(b);
       });
-      if (current) { const updated = list.find(p => p.slug === current.slug); if (updated) select(updated, list); }
+      if (current) { const updated = list.find(p => p.slug === current.slug); if (updated) {
+        current = updated;
+        nav.querySelectorAll('[data-slug]').forEach(button => {
+          button.classList.toggle('on', !$('projectView').classList.contains('hide') && button.dataset.slug === current.slug);
+        });
+      } }
       if (done) done();
     }).catch(function (error) {
       if (error.auth) return showLogin('La sesión venció. Entra de nuevo.');
       $('projects').textContent = 'No se pudieron cargar los proyectos. Recarga para reintentar.';
     });
   }
-  function select(p, list) {
+  function select(p) {
+    const previousSlug = current?.slug;
     localStorage.setItem(resumeKey, p.slug);
     rememberProject(p);
     showView('projectView', p === ideaProject ? $('ideas') : p === brainstormingProject ? brainstorming : null);
-    current = p; $('chatInput').placeholder = 'Escribe o dicta en ' + p.name + '…'; resetChat(); if(tab==='chat') loadChat();
-    $('title').textContent = p.name; $('projectCrumb').textContent = p.name; if (tab === 'files') loadFiles();
+    current = p;
+    $('chatInput').placeholder = 'Escribe o dicta en ' + p.name + '…';
+    $('title').textContent = p.name;
+    $('projectCrumb').textContent = p.name;
+    $('factoryTab').classList.toggle('hide', p.slug !== 'factory');
+    if (p.slug !== 'factory' || previousSlug !== 'factory') {
+      $('factoryForm').classList.add('hide');
+      $('createFactoryApp').setAttribute('aria-expanded', 'false');
+    }
     Array.prototype.forEach.call($('projects').children, function (b) { b.classList.toggle('on', b.dataset.slug === p.slug); });
     stop(); $('log').classList.add('hide'); $('result').classList.add('hide'); $('tools').classList.add('hide'); setState('');
-    if (tab === 'hist') loadHist(); if (tab === 'mem') loadMem(); if (tab === 'set') fillSet();
+    showTab(p.slug === 'factory' ? 'apps' : tab === 'apps' ? 'chat' : tab);
   }
+
+  $('createFactoryApp').onclick = () => {
+    const open = !$('factoryForm').classList.toggle('hide');
+    $('createFactoryApp').setAttribute('aria-expanded', String(open));
+    if (open) $('factoryIdea').focus();
+  };
+  $('factoryForm').onsubmit = async event => {
+    event.preventDefault();
+    const idea = $('factoryIdea');
+    const description = idea.value.trim();
+    const submit = $('factoryBuild');
+    if (!description || submit.disabled || current?.slug !== 'factory') return;
+    submit.disabled = true;
+    $('factoryFeedback').textContent = 'Enviando a Factory…';
+    const intent = 'Crea una plataforma: ' + description;
+    try {
+      const result = await api('/intent', {
+        method: 'POST', body: JSON.stringify({ project: 'factory', intent })
+      });
+      if (!result.run_id) throw new Error(result.error || 'Factory no pudo iniciar.');
+      idea.value = '';
+      $('factoryFeedback').textContent = 'Encargo iniciado. Puedes seguirlo en Historial.';
+      if (current?.slug === 'factory' && tab === 'apps' && !$('projectView').classList.contains('hide')) {
+        stop();
+        openRun(result.run_id, intent);
+      }
+    } catch (error) {
+      $('factoryFeedback').textContent = error.auth ? 'La sesión venció. Entra de nuevo.' : error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
 
   function stop() { if (polling) { clearInterval(polling); polling = null; } }
   function setState(t, ms) { $('state').textContent = t || ''; if (ms) setTimeout(function () { if ($('state').textContent === t) $('state').textContent = ''; }, ms); }
@@ -435,7 +473,12 @@
   $('setDel').addEventListener('click', function () {
     if (!window.confirm('¿Eliminar “' + current.name + '”? Sus encargos quedan guardados, pero el proyecto desaparece de la lista.')) return;
     api('/projects/' + encodeURIComponent(current.slug), { method: 'DELETE' }).then(function (d) {
-      if (d && d.ok) { current = null; tab = 'run'; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); }); ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); }); loadProjects(); }
+      if (d && d.ok) {
+        current = null;
+        $('factoryTab').classList.add('hide');
+        activateTab('run');
+        loadProjects();
+      }
       else $('setState').textContent = 'No se pudo: ' + ((d && d.error) || '');
     }).catch(fail);
   });
@@ -490,14 +533,73 @@
 
 
   /* ---- pestañas ---- */
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
-    b.addEventListener('click', function () {
-      tab = b.dataset.tab; resetChat(); if(tab==='chat') loadChat(); if(tab==='files') loadFiles();
-      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x === b); });
-      ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== tab); });
-      if (tab === 'hist') loadHist(); if (tab === 'mem') loadMem(); if (tab === 'set') fillSet();
+  const projectTabs = Array.from(document.querySelectorAll('.tab'));
+  function activateTab(name) {
+    tab = name;
+    projectTabs.forEach(button => button.classList.toggle('on', button.dataset.tab === name));
+    projectTabs.forEach(button => {
+      const section = $('sec-' + button.dataset.tab);
+      section.classList.toggle('hide', button.dataset.tab !== name);
     });
+  }
+  function showTab(name) {
+    activateTab(name);
+    resetChat();
+    if (name === 'apps') loadFactoryApps();
+    if (name === 'chat') loadChat();
+    if (name === 'files') loadFiles();
+    if (name === 'hist') loadHist();
+    if (name === 'mem') loadMem();
+    if (name === 'set') fillSet();
+  }
+  projectTabs.forEach(button => {
+    button.addEventListener('click', () => showTab(button.dataset.tab));
   });
+
+  async function loadFactoryApps() {
+    const box = $('factoryApps');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Cargando aplicaciones…';
+    box.replaceChildren(status);
+    try {
+      const data = await api('/projects/factory/apps');
+      if (!status.isConnected || current?.slug !== 'factory' || tab !== 'apps') return;
+      if (!data.ok || !Array.isArray(data.apps)) throw new Error(data.error || 'No se pudo cargar la lista.');
+      if (!data.apps.length) {
+        status.textContent = 'Todavía no hay aplicaciones. Usa Crear aplicación para empezar.';
+        return;
+      }
+      box.replaceChildren(...data.apps.map(app => {
+        const row = document.createElement('div');
+        row.className = 'factory-app';
+        const summary = document.createElement('div');
+        const title = document.createElement('strong');
+        const details = document.createElement('small');
+        title.textContent = app.title;
+        details.textContent = app.status === 'completed_with_issues'
+          ? 'Aplicación privada · Con observaciones'
+          : 'Aplicación privada';
+        summary.append(title, details);
+        const open = document.createElement('a');
+        open.className = 'btn ghost';
+        open.textContent = 'Abrir aplicación';
+        open.setAttribute('aria-label', 'Abrir ' + app.title);
+        open.href = 'platform.html#' + encodeURIComponent(app.id);
+        row.append(summary, open);
+        return row;
+      }));
+    } catch (error) {
+      if (!status.isConnected) return;
+      status.textContent = error.auth ? 'La sesión venció. Entra de nuevo.' : error.message;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn ghost';
+      retry.textContent = 'Reintentar';
+      retry.onclick = loadFactoryApps;
+      box.append(retry);
+    }
+  }
   function item(tag, main, small, cls) {
     var el = document.createElement(tag); el.className = 'item';
     var d = document.createElement('div'); d.textContent = main; el.appendChild(d);
@@ -523,9 +625,7 @@
     }).catch(fail);
   }
   function openRun(id, intent) {
-    tab = 'run';
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.toggle('on', x.dataset.tab === 'run'); });
-    ['chat', 'files', 'run', 'hist', 'mem', 'set'].forEach(function (t) { $('sec-' + t).classList.toggle('hide', t !== 'run'); });
+    activateTab('run');
     $('intent').value = intent || ''; $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide'); $('run').disabled = true; setState('Cargando…');
     poll(id);
