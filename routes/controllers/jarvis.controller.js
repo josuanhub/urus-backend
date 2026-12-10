@@ -13,6 +13,20 @@ function getPool() {
   return pool;
 }
 
+let chatHistorySetup;
+function ensureChatHistory(pool) {
+  chatHistorySetup ??= pool.query(`CREATE TABLE IF NOT EXISTS jarvis_chat_history (
+    id BIGSERIAL PRIMARY KEY,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`).catch(error => {
+    chatHistorySetup = undefined;
+    throw error;
+  });
+  return chatHistorySetup;
+}
+
 async function saveEvent(pool, eventData) {
   try {
     await pool.query(
@@ -243,6 +257,9 @@ async function chat(req, res) {
 
     // Memoria semántica
     const memoryText = await searchRelevantMemory(pool, userMessage, 5);
+
+    // La base de pruebas puede empezar sin el historial de Jarvis.
+    await ensureChatHistory(pool);
 
     // Historial reciente
     const histResult = await pool.query(
