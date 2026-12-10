@@ -1560,6 +1560,8 @@ let allAlerts = [];
 let alertsOpen = false;
 let ttsOn = true;
 let ttsVoice = null;
+let speechSequence = 0;
+let currentSpeech = null;
 const synth = window.speechSynthesis;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -1571,7 +1573,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupDragDrop();
   checkStatus();
   loadVoices();
-  if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = loadVoices;
+  synth?.addEventListener('voiceschanged', loadVoices);
   setInterval(() => { if (alertsOpen) loadAlerts(); }, 5 * 60 * 1000);
 });
 
@@ -1609,62 +1611,85 @@ function switchPanel(name, btn) {
 // TTS
 // ═══════════════════════════════════════
 function loadVoices() {
-  const vv = synth.getVoices();
-  // Prioridad: voces masculinas en español, luego cualquier español
-  ttsVoice =
-    vv.find(v => v.lang === 'es-US' && /male|jorge|pablo|miguel/i.test(v.name)) ||
-    vv.find(v => v.lang === 'es-ES' && /male|jorge|pablo/i.test(v.name)) ||
-    vv.find(v => v.lang === 'es-US') ||
-    vv.find(v => v.lang === 'es-ES') ||
-    vv.find(v => v.lang.startsWith('es')) ||
-    null;
-  console.log('🔊 Voz seleccionada:', ttsVoice?.name || 'default');
+  const voices = (synth?.getVoices() || []).filter(voice =>
+    voice.localService && /^es(?:[-_]|$)/i.test(voice.lang)
+  );
+  const score = voice => {
+    const locale = voice.lang.replace('_', '-').toLowerCase();
+    const accent = ({ 'es-pr': 60, 'es-us': 50, 'es-mx': 45, 'es-419': 40, 'es-es': 20 })[locale] || 30;
+    const quality = /premium|enhanced|mejorada|natural/i.test(voice.name) ? 8 : 0;
+    const preferred = /paulina|marisol|monica|mónica|samantha/i.test(voice.name) ? 3 : 0;
+    return accent + quality + preferred;
+  };
+  ttsVoice = voices.sort((a, b) => score(b) - score(a))[0] || null;
 }
 
 function cleanForSpeech(raw) {
-  return raw
-    .replace(/#{1,3} /g, '')
-    .replace(/\*\*/g, '')
-    .replace(/\*/g, '')
-    .replace(/\[.*?\]/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/---/g, '')
+  return String(raw || '')
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/^[#>\s]+|^[•*-]\s+/gm, '')
+    .replace(/[*_`]/g, '')
     .replace(/\n{2,}/g, '. ')
-    .replace(/\n/g, ' ')
-    .replace(/[•\-] /g, '')
-    .trim()
-    .slice(0, 2000);
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stopSpeech() {
+  speechSequence++;
+  currentSpeech = null;
+  synth?.cancel();
 }
 
 function speak(raw) {
-  if (window.currentAudio) { window.currentAudio.pause(); window.currentAudio.currentTime = 0; }
+  stopSpeech();
   const clean = cleanForSpeech(raw);
   if (!clean) return;
-  fetch('/v1/studio/tts', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-studio-password': 'urus2026'
-    },
-    body: JSON.stringify({ text: clean, voice: 'nova' })
-  })
-  .then(res => res.blob())
-  .then(blob => {
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    window.currentAudio = audio;
-    audio.play();
-  })
-  .catch(err => console.error('TTS error:', err));
+  if (!synth || !window.SpeechSynthesisUtterance) {
+    showToast('Este navegador no tiene lectura en voz alta.', true);
+    return;
+  }
+  loadVoices();
+  if (!ttsVoice) {
+    showToast('No hay una voz local en español disponible. Actívala en los ajustes de tu dispositivo.', true);
+    return;
+  }
+
+  const voice = ttsVoice;
+  const sequence = speechSequence;
+  const chunks = clean.match(/.{1,200}(?:[.!?;:](?=\s|$)|(?=\s|$))|.{1,200}/gu) || [];
+  let index = 0;
+  function next() {
+    if (sequence !== speechSequence || index >= chunks.length) return;
+    const utterance = new SpeechSynthesisUtterance(chunks[index++].trim());
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = 0.95;
+    utterance.onend = () => {
+      if (sequence !== speechSequence) return;
+      currentSpeech = null;
+      next();
+    };
+    utterance.onerror = event => {
+      if (sequence !== speechSequence) return;
+      currentSpeech = null;
+      if (event.error !== 'canceled' && event.error !== 'interrupted') {
+        showToast(event.error === 'not-allowed' ? 'Pulsa Escuchar para activar la voz.' : 'El navegador no pudo reproducir la voz local.', true);
+      }
+    };
+    currentSpeech = utterance;
+    synth.speak(utterance);
+  }
+  next();
 }
+
 function speakText(text) {
-  synth.cancel();
   speak(text);
 }
 
 function toggleTTS() {
   ttsOn = !ttsOn;
-  synth.cancel();
+  stopSpeech();
   const btn = document.getElementById('ttsBtn');
   btn.textContent = ttsOn ? '🔊 VOZ ON' : '🔇 VOZ OFF';
   btn.classList.toggle('active', !ttsOn);
@@ -1761,7 +1786,7 @@ function addJarvisMsg(reply) {
       <div class="msg-meta">
         JARVIS · ahora
         <button onclick="speakText(document.getElementById('${msgId}').innerText)" style="margin-left:12px;background:none;border:1px solid var(--border2);color:var(--muted2);font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:0.1em;padding:2px 8px;cursor:pointer;text-transform:uppercase;transition:all 0.15s;" onmouseover="this.style.color='var(--accent)';this.style.borderColor='var(--accent)'" onmouseout="this.style.color='var(--muted2)';this.style.borderColor='var(--border2)'">🔊 ESCUCHAR</button>
-        <button onclick="synth.cancel()" style="margin-left:4px;background:none;border:1px solid var(--border2);color:var(--muted2);font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:0.1em;padding:2px 8px;cursor:pointer;text-transform:uppercase;transition:all 0.15s;" onmouseover="this.style.color='var(--danger)';this.style.borderColor='var(--danger)'" onmouseout="this.style.color='var(--muted2)';this.style.borderColor='var(--border2)'">⏹ STOP</button>
+        <button onclick="stopSpeech()" style="margin-left:4px;background:none;border:1px solid var(--border2);color:var(--muted2);font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:0.1em;padding:2px 8px;cursor:pointer;text-transform:uppercase;transition:all 0.15s;" onmouseover="this.style.color='var(--danger)';this.style.borderColor='var(--danger)'" onmouseout="this.style.color='var(--muted2)';this.style.borderColor='var(--border2)'">⏹ STOP</button>
       </div>
       <div class="msg-text" id="${msgId}">${blocks}</div>
     </div>`;
@@ -2305,6 +2330,7 @@ function hideEmpty() {
 }
 
 function clearChat() {
+  stopSpeech();
   const chat = document.getElementById('chat');
   const empty = document.getElementById('emptyState');
   chat.querySelectorAll('.msg-row, .thinking-row').forEach(el => el.remove());
