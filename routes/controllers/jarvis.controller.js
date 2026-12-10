@@ -1,3 +1,4 @@
+const { callModel } = require("../../urus-gateway");
 const Groq = require("groq-sdk");
 const OpenAI = require("openai").default;
 const { classifyEvent } = require("../../events/eventClassifier");
@@ -10,6 +11,20 @@ function getPool() {
   const pool = global.__URUS_DB__;
   if (!pool) throw new Error("URUS_DB pool no disponible");
   return pool;
+}
+
+let chatHistorySetup;
+function ensureChatHistory(pool) {
+  chatHistorySetup ??= pool.query(`CREATE TABLE IF NOT EXISTS jarvis_chat_history (
+    id BIGSERIAL PRIMARY KEY,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`).catch(error => {
+    chatHistorySetup = undefined;
+    throw error;
+  });
+  return chatHistorySetup;
 }
 
 async function saveEvent(pool, eventData) {
@@ -243,6 +258,9 @@ async function chat(req, res) {
     // Memoria semántica
     const memoryText = await searchRelevantMemory(pool, userMessage, 5);
 
+    // La base de pruebas puede empezar sin el historial de Jarvis.
+    await ensureChatHistory(pool);
+
     // Historial reciente
     const histResult = await pool.query(
       `SELECT role, content FROM jarvis_chat_history ORDER BY created_at DESC LIMIT 6`
@@ -274,12 +292,15 @@ async function chat(req, res) {
         ? `🔎 Datos en tiempo real:\n\n` + execResult.result.slice(0, 5).map(a => `• ${a.title} (${a.source})\n${a.url}`).join("\n\n")
         : "No pude obtener datos en tiempo real.";
     } else {
-      const completionChat = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: messages,
-        temperature: 0.4
+      reply = await callModel({
+        provider: "deepseek",
+        model: process.env.JARVIS_DEEPSEEK_MODEL || process.env.FACTORY_DEEPSEEK_MODEL || "deepseek-flash",
+        messages,
+        temperature: 0.4,
+        max_tokens: 2000,
+        thinking: { type: "disabled" }
       });
-      reply = completionChat.choices[0].message.content;
+      if (!reply) throw new Error("DeepSeek no devolvió texto para Jarvis.");
     }
 
     await pool.query(`INSERT INTO jarvis_chat_history (role, content) VALUES ($1, $2)`, ["user", userMessage]);
