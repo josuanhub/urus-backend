@@ -1979,20 +1979,24 @@ async function runPanel(name) {
       body: JSON.stringify(cfg.body())
     });
     const d = await r.json();
-    const out = d.output || d.scan || d.reply || 'Sin respuesta.';
+    const out = d.output || d.scan || d.reply;
+    if (!r.ok || typeof out !== 'string' || !out.trim()) {
+      res.textContent = d.error || 'Jarvis no pudo completar este protocolo.';
+      res.classList.add('visible');
+      return;
+    }
     res.textContent = out;
     res.classList.add('visible');
     if (ttsOn) speak(out);
-    autoSaveToMemory(name, out);
     pushAlert({ type: 'ok', tag: name.toUpperCase(), cat: 'loop',
       title: out.substring(0, 70).replace(/\n/g, ' '), body: out, time: nowTime() });
   } catch(e) {
     res.textContent = 'Error de conexión.';
     res.classList.add('visible');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = cfg.orig;
   }
-
-  btn.disabled = false;
-  btn.innerHTML = cfg.orig;
 }
 
 // ═══════════════════════════════════════
