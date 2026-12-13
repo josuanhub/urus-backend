@@ -81,6 +81,8 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 <div id="app" class="hide">
   <aside>
     <h1>Brain</h1>
+    <button class="proj" id="daily" type="button">Mi día</button>
+    <button class="proj" id="skillsBtn" type="button">Mis habilidades</button>
     <nav id="projects" aria-label="Proyectos"></nav>
     <button class="proj add" id="newProj" type="button">+ Nuevo proyecto</button>
     <button class="btn ghost out" id="logout" type="button">Salir</button>
@@ -143,6 +145,23 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
    </div>
   </main>
 </div>
-<script src="app.js"></script>
+<style>
+#desk{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;margin:auto;padding:clamp(16px,4vw,32px);width:min(640px,94vw);max-height:90dvh}
+#desk::backdrop{background:#000b}
+#desk header,#desk footer,#desk .task{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#desk label,#desk small{display:block;color:var(--gold2);margin:10px 0 4px;font-size:14px}
+#desk input:not([type=checkbox]),#desk select,#desk textarea{background:var(--bg);color:var(--text);border:1px solid #51462e;border-radius:8px;padding:10px;width:100%;font:inherit}
+#desk input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);flex:none}
+#desk input:checked + input{text-decoration:line-through;color:#aca693}
+#desk footer{margin-top:16px;flex-wrap:wrap}#desk textarea{min-height:145px}#deskMsg{color:var(--gold2)}
+#desk .task{margin:6px 0}#desk h2{color:var(--gold2)}
+</style>
+<dialog id="desk" aria-labelledby="deskTitle">
+<header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
+<div id="fields"></div><p id="deskMsg" role="status"></p>
+<footer><button id="saveDesk" class="btn">Guardar</button><button id="useSkill" class="btn ghost">Pasar al encargo</button></footer>
+</dialog>
+<script src="direction.js"></script>
+<script src="app.js?v=direction1"></script>
 </body>
 </html>

@@ -36,7 +36,7 @@ const crypto = require("crypto");
 const OpenAI = require("openai").default;
 const { callModel, callModelChain, gatewayStatus } = require("./urus-gateway");
 
-const STUDIO_PASSWORD = process.env.STUDIO_PASSWORD || "urus2026";
+const STUDIO_PASSWORD = process.env.STUDIO_PASSWORD;
 const MEMORY_SOURCE = "urus";
 
 // Cerebro por defecto de este chat (se puede cambiar por ENV sin tocar código)
@@ -109,7 +109,19 @@ module.exports = function urusChatRouter(pool) {
     return _openaiClient;
   }
 
+  let pauseUntil = 0;
   async function generateEmbedding(text) {
+    if (process.env.URUS_CHAT_EMBEDDINGS === "off" || Date.now() < pauseUntil)
+      throw new Error("Embeddings de Chat en pausa");
+    try {
+      return await requestVector(text);
+    } catch (err) {
+      pauseUntil = Date.now() + 60000;
+      throw new Error("Embedding no disponible, se usará texto");
+    }
+  }
+
+  async function requestVector(text) {
     const client = getOpenAIClient();
     const resp = await client.embeddings.create({
       model: "text-embedding-3-small",
@@ -120,7 +132,7 @@ module.exports = function urusChatRouter(pool) {
 
   // --- Auth ---
   function auth(req, res, next) {
-    if (req.headers["x-studio-password"] !== STUDIO_PASSWORD) {
+    if (!STUDIO_PASSWORD || req.headers["x-studio-password"] !== STUDIO_PASSWORD) {
       return res.status(401).json({ ok: false, error: "unauthorized" });
     }
     next();
@@ -226,34 +238,68 @@ module.exports = function urusChatRouter(pool) {
     return { nombre, rows, aviso: rows.length ? "" : "No se encontró texto guardado con página para esta consulta." };
   }
 
-  // --- Buscar memoria relevante por similitud semántica (solo conocimiento) ---
-  async function searchMemory(query, limit = 12, vecIn = null) {
+  // Buscar también recuerdos guardados sin vector. El filtro de origen es obligatorio.
+  const { tokens: recallTokens } = require("./urus-recall");
+  async function byWords(query, conversation, limit) {
+    const words = recallTokens(query, 40).filter(w =>
+      !["recuerdas", "recuerda", "hablamos", "dime", "sobre", "puedes", "quedamos"].includes(w)
+    ).slice(0, 12);
+    if (!words.length) return [];
     try {
-      const vec = vecIn || (await generateEmbedding(query));
-      const embeddingStr = "[" + vec.join(",") + "]";
-
-      const r = await pool.query(
-        `SELECT content, type, created_at,
-                1 - (embedding <=> $1::vector) AS similarity
+      const kind = conversation ? "type = 'conversation'" : "type <> 'conversation'";
+      const result = await pool.query(
+        `SELECT content, type, created_at
          FROM jarvis_memory
-         WHERE source = $2 AND embedding IS NOT NULL AND type <> 'conversation'
-         ORDER BY embedding <=> $1::vector
-         LIMIT $3`,
-        [embeddingStr, MEMORY_SOURCE, limit]
+         WHERE source = $1 AND ${kind}
+           AND to_tsvector('spanish', content) @@ to_tsquery('spanish', $2)
+         ORDER BY ts_rank(to_tsvector('spanish', content), to_tsquery('spanish', $2)) DESC,
+                  created_at DESC LIMIT $3`,
+        [MEMORY_SOURCE, words.join(" | "), limit]
       );
-
-      // Filtra ruido: solo lo razonablemente parecido
-      return r.rows.filter((row) => Number(row.similarity) > 0.25);
-    } catch (e) {
-      console.warn("[URUS_CHAT] búsqueda semántica falló, usando fallback:", e.message);
-      const r = await pool.query(
-        `SELECT content, type, created_at FROM jarvis_memory
-         WHERE source = $1 AND type <> 'conversation'
-         ORDER BY created_at DESC LIMIT $2`,
-        [MEMORY_SOURCE, limit]
-      );
-      return r.rows;
+      return result.rows;
+    } catch {
+      console.warn("[URUS_CHAT] búsqueda textual no disponible");
+      return [];
     }
+  }
+
+  function combineHits(words, vectors, limit, skip = new Set()) {
+    const seen = new Set(skip);
+    const hits = [];
+    for (let i = 0; i < Math.max(words.length, vectors.length); i++) {
+      for (const row of [words[i], vectors[i]]) {
+        if (!row || !row.content || seen.has(row.content)) continue;
+        hits.push(row);
+        seen.add(row.content);
+        if (hits.length >= limit) return hits;
+      }
+    }
+    return hits;
+  }
+
+  async function searchMemory(query, limit = 12, vecIn = undefined) {
+    const words = await byWords(query, false, limit);
+    const vec = vecIn === undefined ? await generateEmbedding(query).catch(() => null) : vecIn;
+    if (vec) {
+      try {
+        const r = await pool.query(
+          `SELECT content, type, created_at, 1 - (embedding <=> $1::vector) AS similarity
+           FROM jarvis_memory WHERE source = $2 AND embedding IS NOT NULL AND type <> 'conversation'
+           ORDER BY embedding <=> $1::vector LIMIT $3`,
+          ["[" + vec.join(",") + "]", MEMORY_SOURCE, limit]
+        );
+        return combineHits(words, r.rows.filter(x => Number(x.similarity) > 0.25), limit);
+      } catch {
+        console.warn("[URUS_CHAT] búsqueda vectorial no disponible");
+      }
+    }
+    if (words.length) return words;
+    const r = await pool.query(
+      `SELECT content, type, created_at FROM jarvis_memory
+       WHERE source = $1 AND type <> 'conversation'
+       ORDER BY created_at DESC LIMIT $2`, [MEMORY_SOURCE, limit]
+    );
+    return r.rows;
   }
 
   // --- Continuidad: últimos intercambios por fecha, no por similitud ---
@@ -345,8 +391,9 @@ module.exports = function urusChatRouter(pool) {
   }
 
   // Conversaciones antiguas parecidas al mensaje actual (excluye las que ya van en CONTINUIDAD)
-  async function searchPastConversations(vec, skipContents, limit = 4, minSim = 0.38) {
-    if (!vec) return [];
+  async function searchPastConversations(query, vec, skipContents, limit = 4, minSim = 0.38) {
+    const words = await byWords(query, true, limit + skipContents.size);
+    if (!vec) return combineHits(words, [], limit, skipContents);
     try {
       const r = await pool.query(
         `SELECT content, created_at, 1 - (embedding <=> $1::vector) AS similarity
@@ -356,12 +403,10 @@ module.exports = function urusChatRouter(pool) {
          LIMIT $3`,
         ["[" + vec.join(",") + "]", MEMORY_SOURCE, limit + 8]
       );
-      return r.rows
-        .filter((x) => Number(x.similarity) >= minSim && !skipContents.has(x.content))
-        .slice(0, limit);
-    } catch (e) {
-      console.warn("[URUS_CHAT] búsqueda de conversaciones pasadas falló:", e.message);
-      return [];
+      return combineHits(words, r.rows.filter(x => Number(x.similarity) >= minSim), limit, skipContents);
+    } catch {
+      console.warn("[URUS_CHAT] búsqueda histórica vectorial no disponible");
+      return combineHits(words, [], limit, skipContents);
     }
   }
 
@@ -924,7 +969,7 @@ const client = new OpenAI({
 
       // NÚCLEO: siempre presente. Lo que ya está en el núcleo no se repite en MEMORIA RECUPERADA.
       const nucleoLines = packBlock(nucleoRows, URUS_CORE_CHARS, 500);
-      const enNucleo = new Set(nucleoRows.map((r) => r.content));
+      const enNucleo = new Set(nucleoRows.slice(0, nucleoLines.length).map((r) => r.content));
       const memoriesUnicas = memories.filter((m) => !enNucleo.has(m.content));
 
             // Cuando el Operador pregunta por la última foto, buscarla por fecha.
@@ -957,8 +1002,8 @@ const client = new OpenAI({
       }
 
       // PASADO: conversaciones antiguas que se parecen a este mensaje
-      const pasado = await searchPastConversations(
-        qVec,
+      const pasado = pdf ? [] : await searchPastConversations(
+        message, qVec,
         new Set(recientes.map((c) => c.content)),
         4,
         URUS_PAST_MIN_SIM

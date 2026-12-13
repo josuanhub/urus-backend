@@ -189,6 +189,15 @@ function validatePlan(raw, intent, project) {
  */
 async function understand({ intent, project = null }) {
   const context = await buildContext(intent, project);
+  // Encargo explícito del operador. La instrucción se conserva como mensaje de usuario.
+  const pick = /^\[agente:([a-z0-9_-]+)\]\s+([\s\S]+)/.exec(intent);
+  if (pick && Object.hasOwn(Registry.AGENTS, pick[1]) && Registry.AGENTS[pick[1]].type !== 'panel') {
+    const agent = pick[1];
+    const raw = { final_deliverable: 'Resultado del encargo personal', steps: [
+      {agent, skill: Registry.AGENTS[agent].skills[0], title: 'Aplicar habilidad personal', goal: pick[2]}
+    ] };
+    return { ...validatePlan(raw,intent,project), context, planner:{model:'operador',fallback:false} };
+  }
 
   const parts = [
     'REGISTRY:\n' + JSON.stringify(Registry.plannerSnapshot()),

@@ -24,6 +24,7 @@
     $('login').classList.add('hide');
     $('app').classList.remove('hide');
     loadProjects();
+    if (window.openDirection) window.openDirection(api);
   }
   function showLogin(msg) {
     sessionStorage.removeItem('brain_pw'); pw = '';

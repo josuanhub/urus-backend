@@ -152,6 +152,7 @@ module.exports = function osRouter({ pool, openai }) {
     return { project };
   }
 
+  require('./direction').mount(router, pool, Registry);
   router.get('/status', wrap(async (req, res) => {
     const chains = {};
     for (const route of Object.keys(Registry.CHAINS)) {
