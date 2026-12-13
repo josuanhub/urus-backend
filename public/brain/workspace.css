@@ -1,0 +1,31 @@
+:root{color-scheme:dark}
+#app{grid-template-columns:clamp(235px,19vw,316px) minmax(0,1fr)}
+body,aside{color:#f5ebdb}
+body{background:radial-gradient(ellipse at 60% -10%,#151d2d,#080e1b 70%)}
+aside{background:#0b1120;border-color:#2a3445}
+aside .proj{font:500 1rem system-ui;padding:10px 14px;border-radius:9px}
+aside .group{color:#ecd6ad;text-transform:uppercase}
+aside .proj.on{background:linear-gradient(100deg,#62533a,#342c24);color:#fff0cd}
+#projectView.wrap{max-width:1320px}
+.breadcrumb{color:#dccfbc;margin:0 0 20px}
+.breadcrumb span{margin-left:8px}
+#title{font-size:clamp(34px,4vw,58px);line-height:1.12;color:#fbf0dc;margin:0 0 20px}
+.tabs{border-bottom:1px solid #374155;padding:0;gap:8px}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#e4d8c9;padding:10px 16px}
+.tab.on{border-bottom-color:#eac375;color:#fbe1ad;background:transparent}
+#sec-chat{padding:9px 0 8px}
+#chatTurns{display:grid;gap:24px;padding:10px 0 24px;min-height:34vh}
+.chat-turn{display:grid;gap:20px;background:none!important;border:0!important;margin:0!important;padding:0!important}
+.chat-turn>.btn{justify-self:start}
+.chat-bubble{width:fit-content;max-width:min(92%,850px);background:linear-gradient(150deg,#202a3c,#151d2d);border:1px solid #3a4659;border-radius:19px;padding:15px 22px}
+.chat-bubble.operator{justify-self:end;background:#202d43}
+.chat-bubble strong{color:#f7e4bd;font:600 20px Georgia,serif}
+.chat-bubble p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
+.composer{position:sticky;bottom:8px;display:flex;align-items:center;gap:9px;background:#171f2e;border:1px solid #586070;border-radius:18px;padding:10px;box-shadow:0 8px 30px #0005}
+.composer textarea{border:0;margin:0;background:transparent;flex:1;min-width:0;min-height:48px}
+.composer .btn{white-space:nowrap}
+#fileForm{padding:20px;background:#151e2d;border:1px solid #374155;border-radius:15px;margin-bottom:20px}
+dialog{width:min(90vw,800px);color:#f5ebdb;background:#111a2a;border:1px solid #43516a;border-radius:14px;padding:24px}
+dialog::backdrop{background:#000a}
+dialog pre{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:720px){#app{grid-template-columns:1fr}.chat-bubble{max-width:100%;padding:13px}.tab{padding:8px}.composer{gap:4px}.composer .btn{padding:8px}}
