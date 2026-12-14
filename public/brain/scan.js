@@ -295,6 +295,7 @@ window.installScan=function(api,enter,factory){
      if(pending.length)small(a,'Siguiente pregunta · '+pending[0][2]);
      if(!report)btn(a,'Revisar respuestas',()=>{idx=questions().findIndex(x=>x[0]===i);page=1;render()});
    }
+   if(!report)blueprint(n);
    if(!report)btn(n,'Preparar propuesta',()=>{page=3;render()},'go');
  }
  function chosen(){return d.choice==='A'?0:d.choice==='B'?1:null}
@@ -387,6 +388,7 @@ window.installScan=function(api,enter,factory){
    small(out,'Informe de diagnóstico · '+missing+' respuestas pendientes. '+(dirty?'Borrador sin guardar.':'Versión '+rev+'.'));
    p(out,'Referencias · '+val('refs')+'\nEvidencia y límites · '+val('evidence'));
    diagnosis(out,true);
+   if(chosen()!=null)blueprint(out);
    const b=el(out,'article');el(b,'h3','Propuesta para revisión');budget(b);
    if(chosen()!=null)p(b,recommend(chosen()));
    p(b,'Alcance · '+val('scope')+'\nResponsable y fecha · '+val('due'));
@@ -424,7 +426,7 @@ window.installScan=function(api,enter,factory){
    draw('circle',{cx:225,r:4,fill:'#ffe2a3'},g);
    draw('circle',{cx:0,cy:0,r:6,fill:'#ffe2a3'},g);
    const foot=el(n,'div',null,'bsRoad');
-   for(const [num,title,detail] of [['01','Conversación','Reconstruimos un caso real.'],['02','Impacto','Comparamos tiempo, frecuencia y costo.'],['03','Decisión','Elegimos una mejora y cómo medirla.']]){
+   for(const [num,title,detail] of [['01','Tu operación','Reconstruimos un caso real.'],['02','Tu plataforma','Diseñamos los módulos que necesita tu equipo.'],['03','Tu propuesta','Recibes alcance, inversión y próximos pasos.']]){
      const box=el(foot,'div');el(box,'span',num,'ey');el(box,'h3',title);small(box,detail);
    }
  }
@@ -479,6 +481,46 @@ window.installScan=function(api,enter,factory){
    }
    root.append(modal);modal.onclose=()=>modal.remove();paint();modal.showModal();next.focus();
  }
+ function zero(){
+   if(dirty){status.textContent='Guarda el caso antes de abrir el piloto.';return}
+   stopMic();root.replaceChildren();
+   const top=row(root);
+   btn(top,'← Business Scan',render);
+   el(top,'div','USO INTERNO   /   CLIENTE CERO','ey');
+   status=el(root,'div','');status.setAttribute('role','status');
+   const intro=card(root,true);
+   el(intro,'div','URUS   /   PLAN DE IMPLEMENTACIÓN','ey');
+   el(intro,'h2','Del primer contacto al primer cobro');
+   p(intro,'Josuán, tu próximo paso es acordar una conversación con Santiago. La meta es entender qué trabajo se repite y pedir una decisión sobre un piloto.');
+   small(intro,'Diagnóstico inicial basado en lo que compartiste. No hay ahorros, reunión ni venta confirmados.');
+   const cols=el(root,'div',null,'cols');
+   for(const [title,desc] of [['Dirección diaria','Ver una acción prioritaria, marcar avances y mantener pendientes entre sesiones.'],['Reunión guiada','Recoger el problema, la información que falta para cotizar y el próximo compromiso.'],['Cierre comercial','Registrar el estado, los cobros declarados y los diez últimos cierres diarios.']]){
+     const box=card(cols);el(box,'h3',title);p(box,desc);
+   }
+   const b=card(root);el(b,'h3','Cómo comprobar que funciona');
+   p(b,'Marca una acción, escribe un compromiso de prueba y guarda. Vuelve a entrar en Factory y confirma que ambos siguen ahí.');
+   small(b,'Plantilla interna de Factory sin consumo de IA. Usa la sesión privada de Brain. No envía mensajes, no procesa pagos y no da acceso a clientes.');
+   const actions=row(b);
+   btn(actions,'Aprobar y crear o abrir mi piloto',()=>guard(async valid=>{
+     const x=await call('/client-zero',{approve:'urus-operator-v1'});if(!valid())return;
+     status.textContent=x.created?'Aplicación creada.':'Recuperando tu aplicación.';
+     location.assign('platform.html#'+encodeURIComponent(x.id));
+   }),'go');
+   const main=root.closest('main');if(main)main.scrollTop=0;
+ }
+ function blueprint(n){
+   const i=chosen(),selected=i==null?ranking():i;
+   const b=card(n,true);el(b,'div','URUS FACTORY   /   DISEÑO PROPUESTO','ey');
+   el(b,'h3',selected==null?'Tu plataforma · alcance por definir':'Tu plataforma · '+val('a'+selected));
+   if(selected==null){p(b,'Elige qué proceso atender en Propuesta para ver el diseño.');return}
+   if(i===null)small(b,'Vista preliminar según el tiempo estimado. Falta confirmar la elección.');
+   const name=val('a'+selected);
+   const steps=/protocol|plantilla/i.test(name)?['Biblioteca de plantillas aprobadas','Preparación de borradores','Revisión y versiones']:
+     /contab|factura|recibo/i.test(name)?['Registro de comprobantes','Control de documentos pendientes','Resumen para el contable']:['Registro de solicitudes','Tareas y responsables','Revisión de resultados'];
+   const cols=el(b,'div',null,'cols');
+   steps.forEach((t,j)=>{const x=card(cols);el(x,'small','0'+(j+1));el(x,'p',t)});
+   p(b,d.scope||recommend(selected));small(b,'Diseño preliminar para validar. Las conexiones externas y el acceso de terceros se cotizan y verifican aparte.');
+ }
  function render(){
    stopMic();
    root.replaceChildren();
@@ -487,7 +529,7 @@ window.installScan=function(api,enter,factory){
    el(nav,'div','URUS   /   BUSINESS SCAN','ey');
    if(key)btn(nav,'Presentar al cliente',()=>present(),'go');
    const menu=el(head,'details',null,'bsMenu');el(menu,'summary','Mis expedientes');
-   const bar=row(menu);
+   const bar=row(menu);btn(bar,'URUS · Cliente cero',zero);
    btn(bar,'Caso Santiago',()=>{
      const old=files.find(f=>f.santiago==='yes'||f.name==='Santiago · hogar de adultos mayores');
      if(d.santiago==='yes'){page=0;render()}else if(old)openFile(old.id);else fresh(true);
@@ -498,7 +540,7 @@ window.installScan=function(api,enter,factory){
    picker.onchange=()=>{if(picker.value)openFile(picker.value);picker.value=''};
    status=el(head,'div',dirty?'Cambios sin guardar':rev?'Guardado · versión '+rev:'');status.setAttribute('role','status');
    if(!key){
-     hero(head);
+     hero(head);btn(head,'URUS · Cliente cero  →',zero);
      return;
    }
    const actions=row(menu);btn(nav,'Guardar caso',save,'go');btn(actions,'Descargar notas privadas',()=>download('URUS-notas.json',JSON.stringify(d,null,2)));
