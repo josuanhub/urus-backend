@@ -323,6 +323,40 @@ module.exports = function osRouter({ pool, openai }) {
   }));
 
   // Ejecución directa cuando el Operador no pide revisión previa.
+  // The new case revision and its Factory run are committed together.
+  router.post('/scans/:id/build',wrap(async(req,res)=>{
+    const {rev,brief,approved,retry}=req.body||{};
+    const id=req.params.id;
+    if(!UUID_RE.test(id)||!Number.isSafeInteger(rev)||rev<1||approved!==true||
+      typeof brief!=='string'||!brief.trim()||brief.length>3500)
+      return res.status(400).json({ok:false,error:'Revisa el encargo y confirma la construcción.'});
+    const {project,stop}=await resolveProject('factory',res);
+    if(stop)return;
+    if(active>=MAX_ACTIVE_RUNS)return res.status(429).json({ok:false,error:'Factory está ocupada. Inténtalo después.'});
+    active++;
+    let started=false;
+    try{
+      const runId=crypto.randomUUID();
+      const intent='Crea una plataforma: '+brief.trim();
+      const result=await pool.query(`WITH linked AS (
+        INSERT INTO os_business_scans(id,rev,doc)
+        SELECT s.id,s.rev+1,s.doc || jsonb_build_object('factoryRun',$3::text)
+        FROM os_business_scans s
+        WHERE s.id=$1 AND s.rev=$2 AND s.doc->>'reviewed'='yes'
+        AND NOT EXISTS(SELECT 1 FROM os_business_scans later WHERE later.id=s.id AND later.rev>s.rev)
+        AND (NOT (s.doc ? 'factoryRun') OR ($6::boolean AND EXISTS(
+          SELECT 1 FROM os_runs r WHERE r.id::text=s.doc->>'factoryRun' AND r.status='failed')))
+        ON CONFLICT DO NOTHING RETURNING rev
+      ) INSERT INTO os_runs(id,project_id,intent,status)
+        SELECT $3::text::uuid,$4,$5,'planning' FROM linked RETURNING id`,
+        [id,rev,runId,project.id,intent,retry===true]);
+      if(!result.rowCount)return res.status(409).json({ok:false,error:'Reabre el expediente guardado. Comprueba su aprobación y si ya tiene una aplicación.'});
+      started=true;
+      executeRun(runId,intent,project,Factory.plan(),null);
+      res.status(202).json({ok:true,run_id:runId,rev:rev+1});
+    }finally{if(!started)active--}
+  }));
+
   router.post('/intent', wrap(async (req, res) => {
     const intent = String(req.body && req.body.intent || '').trim();
     if (!intent || intent.length > 4000) return res.status(400).json({ ok: false, error: 'intent requerido (máx 4000 caracteres)' });

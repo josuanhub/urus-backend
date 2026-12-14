@@ -3,6 +3,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const id = location.hash.slice(1);
+  const scanId=new URLSearchParams(location.search).get('scan');
+  if(/^[a-f0-9-]{36}$/i.test(scanId||'')){
+    const back=document.createElement('a');
+    back.href='./?scan='+encodeURIComponent(scanId);
+    back.textContent='Volver al diagnóstico';
+    document.querySelector('nav').append(back);
+  }
   const password = sessionStorage.getItem('brain_pw');
   const editorURL = '/platforms/' + id + '/editor';
   const dataURL = '/platforms/' + id + '/data';

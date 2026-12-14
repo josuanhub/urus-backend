@@ -135,6 +135,7 @@
     $('factoryIdea').value=text;$('factoryIdea').focus();
   });
   $('businessScan').onclick=businessScan.open;
+  $('factoryScan').onclick=businessScan.open;
   function showApp() {
     library.load();
     window.openDirection(api);
@@ -142,7 +143,11 @@
     $('app').classList.remove('hide');
     showView("home", $("start"));
     loadProjects(() => {
-      if (new URLSearchParams(location.search).get('view') === 'factory') {
+      const scanId=new URLSearchParams(location.search).get('scan');
+      if(/^[a-f0-9-]{36}$/i.test(scanId||'')){
+        history.replaceState(null,'',location.pathname);
+        businessScan.openCase(scanId);
+      }else if (new URLSearchParams(location.search).get('view') === 'factory') {
         history.replaceState(null, '', location.pathname + location.hash);
         document.querySelector('[data-tool="Factory"]').click();
       }

@@ -69,7 +69,8 @@ window.installScan=function(api,enter,factory){
  function openFile(id,v){
    if(!change())return;
    guard(async valid=>{const x=await call('/'+id+(v?'?rev='+v:''));if(!valid())return;
-     key=id;d=x.doc;rev=v?rev:x.rev;dirty=!!v;page=0;render();
+     if(v&&d.factoryRun)x.doc.factoryRun=d.factoryRun;
+     key=id;d=x.doc;rev=v?rev:x.rev;dirty=!!v;page=d.factoryRun||d.reviewed==='yes'?2:0;render();
      if(v)status.textContent='Versión '+v+' recuperada. Guarda para crear una revisión nueva.';
    });
  }
@@ -340,6 +341,71 @@ window.installScan=function(api,enter,factory){
    field(b,'evidence','¿Qué confirman las fuentes y qué queda por comprobar?','area');
 
  }
+ function factoryPanel(n){
+   const v=analysis(),run=d.factoryRun;
+   if(!run&&(!v||d.reviewed!=='yes'))return;
+   const panel=card(n,true);
+   el(panel,'div','URUS FACTORY   /   APLICACIÓN PRIVADA','ey');
+   const title=el(panel,'h3',run?'Aplicación del expediente':'Del diagnóstico a tu aplicación');
+   const note=small(panel,'');note.setAttribute('role','status');
+   const controls=row(panel);
+   function build(retry=false){
+     if(!v||d.reviewed!=='yes')return;
+     const scope=d.scope?.trim()||v.scope;
+     const initial=['Empresa: '+val('name'),scope,
+       ...v.processes.map(x=>x.name+' — '+x.action),
+       'Módulos: '+v.modules.join(' · '),
+       'Conecta los módulos con navegación y datos persistentes. Incluye estados vacíos, edición, seguimiento y confirmación humana. Sin envíos, pagos ni conexiones externas.'].join('\n');
+     const brief=el(panel,'textarea');brief.value=initial;brief.rows=7;brief.maxLength=3500;
+     brief.style.width='100%';brief.setAttribute('aria-label','Alcance para Factory');
+     small(panel,'Revisa lo que recibirá Factory. Construir usa saldo de IA. Después podrás pedir cambios por chat y comparar la propuesta con la versión actual.');
+     const actions=row(panel);
+     btn(actions,retry?'Reintentar construcción':'Construir en Factory',()=>{
+       if(dirty||!rev){note.textContent='Guarda el expediente antes de construir.';return}
+       if(!brief.value.trim()||brief.value.length>3500){note.textContent='El encargo debe tener entre 1 y 3500 caracteres.';return}
+       if(d.reviewed!=='yes'){note.textContent='Confirma la síntesis en Entrevista antes de construir.';return}
+       if(!confirm('¿Crear la aplicación con Factory? Se enviará el encargo a DeepSeek y se consumirá saldo.'))return;
+       note.textContent='Iniciando Factory…';
+       guard(async valid=>{
+         try{
+           const result=await call('/'+key+'/build',{rev,brief:brief.value,approved:true,retry});
+           if(!valid())return;
+           d.factoryRun=result.run_id;rev=result.rev;render();
+         }catch(e){note.textContent=e.message;throw e}
+       });
+     },'go');
+   }
+   if(!run){build();return}
+   const path='platform.html?scan='+encodeURIComponent(key)+'#'+encodeURIComponent(run);
+   const progress=el(panel,'div');
+   async function poll(){
+     if(!panel.isConnected||root.classList.contains('hide'))return;
+     try{
+       const data=await api('/run/'+encodeURIComponent(run));
+       if(!panel.isConnected)return;
+       if(!data.run)throw Error('No se pudo recuperar el encargo.');
+       const x=data.run;
+       progress.replaceChildren();
+       for(const e of (x.events||[]).filter(e=>['step_start','step_done','qa_revision'].includes(e.type))){
+         small(progress,e.type==='qa_revision'?'Control de calidad solicitó una revisión':(e.type==='step_start'?'Inicio · ':'Fin · ')+(e.agent||e.step));
+       }
+       if(x.result?.factory?.app&&['completed','completed_with_issues'].includes(x.status)){
+         title.textContent=x.result.factory.app.title;
+         note.textContent=x.status==='completed'?'Lista para revisar en Factory.':'Revisa las observaciones antes de usarla.';
+         const link=el(controls,'a','Abrir chat y vista previa →','btn');link.href=path;
+         return;
+       }
+       if(x.status==='failed'){note.textContent='La construcción falló. Revisa el historial antes de reintentar.';build(true);return}
+       if(!['planning','running'].includes(x.status))throw Error('Consulta el estado en Historial de Factory.');
+       note.textContent=x.status==='planning'?'Preparando equipo…':'Construyendo en Factory…';
+       setTimeout(poll,4000);
+     }catch(e){
+       note.textContent=e.message;
+       btn(controls,'Consultar estado',()=>{controls.replaceChildren();poll()});
+     }
+   }
+   poll();
+ }
  function diagnosis(n,report=false){
    if(report)findings(n,true);
    else{
@@ -351,6 +417,7 @@ window.installScan=function(api,enter,factory){
      const nav=row(intro);
      btn(nav,'Volver a la entrevista',()=>go(1));btn(nav,'Preparar propuesta →',()=>go(3),'go');
    }
+   if(!report)factoryPanel(n);
    el(n,'h3','¿Dónde conviene intervenir?');p(n,priority());
    if(!report){
      const compare=el(n,'div',null,'cols');
@@ -374,7 +441,7 @@ window.installScan=function(api,enter,factory){
      p(a,'Intervención propuesta · '+recommend(i));
      if(!report)optionalData(a,i);
    }
-   if(!report)blueprint(n);
+   if(!report&&!d.factoryRun&&d.reviewed!=='yes')blueprint(n);
 
  }
  function chosen(){return d.choice==='A'?0:d.choice==='B'?1:null}
@@ -442,6 +509,7 @@ window.installScan=function(api,enter,factory){
    btn(r,'Descargar TXT',()=>{try{download('Protocolo-borrador.txt',draft())}catch(e){result.textContent=e.message}});
    a.oninput=()=>{result.textContent=''};
    }
+   if(d.factoryRun||d.reviewed==='yes'&&analysis()){factoryPanel(n);return}
    const b=card(n);el(b,'h3','Encargo para Factory');
    const i=chosen();
    if(i==null){p(b,'Elige A o B en Propuesta para preparar el encargo.');return}
@@ -627,6 +695,7 @@ window.installScan=function(api,enter,factory){
    if(key)btn(nav,'Presentar al cliente',()=>present(),'go');
    const menu=el(head,'details',null,'bsMenu');el(menu,'summary','Mis expedientes');
    const bar=row(menu);btn(bar,'URUS · Cliente cero',zero);
+   if(key&&d.factoryRun&&page!==2)btn(nav,'Mi aplicación en Factory',()=>go(2));
    btn(bar,'Caso Santiago',()=>{
      const old=files.find(f=>f.santiago==='yes'||f.name==='Santiago · hogar de adultos mayores');
      if(d.santiago==='yes'){page=0;render()}else if(old)openFile(old.id);else fresh(true);
@@ -656,8 +725,15 @@ window.installScan=function(api,enter,factory){
  }
  function reset(){stopMic();session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
- return {reset,open(){
-   enter();if(root.children.length&&key)return;
+ return {reset,openCase(id){
+   enter();render();
+   guard(async valid=>{
+     const [list,x]=await Promise.all([call(''),call('/'+id)]);
+     if(!valid())return;
+     files=list.items;key=id;d=x.doc;rev=x.rev;dirty=false;page=2;render();
+   });
+ },open(){
+   enter();if(root.children.length&&key){if(d.factoryRun&&[2,4].includes(page))render();return}
    render();guard(async valid=>{const list=await call('');if(valid()){files=list.items;render()}});
  }};
 };
