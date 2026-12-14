@@ -29,3 +29,15 @@ body:has(#scan:not(.hide)) aside,body:has(#scan:not(.hide)) #menuToggle,#scan>.u
 #scan #bsReport,#scan #bsReport *{background:white!important;color:#111!important;font-size:11pt}
 #scan #bsReport h2{font-size:24pt}#scan #bsReport h3{font-size:16pt}
 }
+#scan .hero{background:radial-gradient(ellipse at top right,#153e3c,transparent 69%),#101819;padding:clamp(20px,3vw,38px)}
+#scan>.ui>.hero h3{font-size:clamp(30px,4vw,54px);max-width:690px;margin-block:24px}
+#scan>.ui>.hero p{max-width:620px;margin-bottom:24px}
+#scan [role=status]:not(:empty){position:sticky;top:0;background:#102322;border-radius:10px;padding:8px 14px;z-index:1}
+#scan .bsPresentation{margin:auto;width:min(1150px,98vw);max-height:96dvh;color:#edece8;border:1px solid #425551;background:#101718;padding:clamp(18px,5vw,64px);border-radius:22px;overflow:auto}
+#scan .bsPresentation::backdrop{background:#070c0f}
+#scan .bsPresentation button{position:sticky;top:0;float:right}
+#scan .bsPresentation article{padding:22px 0;border-top:1px solid #34514b}
+#scan .bsPresentation h3{font-size:28px}
+#scan .bsPresentation .metric{font-size:36px}
+#scan #bsReport{padding:20px;background:#101819;border-radius:16px}
+#scan textarea[data-field=transcript]{min-height:170px}

@@ -22,7 +22,7 @@ window.installScan=function(api,enter,factory){
    if(type==='number'){i.min='0';i.max='100000000';i.step='any'}
    i.maxLength=k==='name'?120:k==='query'?300:4000;
    i.value=d[k]||'';i.dataset.field=k;
-   i.oninput=()=>{if(type==='number'&&(+i.value<0||+i.value>100000000))i.value='';d[k]=i.value;mark()};
+   i.oninput=()=>{if(type==='number'&&(+i.value<0||+i.value>100000000))i.value='';d[k]=i.value;if(!['price','monthly','rate','scope','choice','due','users','modules','integrations','mobile'].includes(k))d.reviewed='';mark()};
    return i;
  }
  function mark(){dirty=true;status.textContent='Cambios sin guardar'}
@@ -41,7 +41,7 @@ window.installScan=function(api,enter,factory){
    catch(e){if(ticket===session)status.textContent=e.auth?'Tu sesión expiró. Descarga tus notas antes de salir.':e.message}
    finally{if(ticket===session){busy=false;root.inert=false}}
  }
- function save(){return guard(async valid=>{
+ function save(){stopMic();return guard(async valid=>{
    const x=await call('',{id:key,rev,doc:d});if(!valid())return;
    rev=x.rev;dirty=false;files=[{id:key,name:d.name,rev,santiago:d.santiago},...files.filter(f=>f.id!==key)];render();
  })}
@@ -101,6 +101,7 @@ window.installScan=function(api,enter,factory){
    return i==null?'Sin ganador cuantificado. Valida fuentes y tiempos de ambos procesos. Ante un empate, compara riesgos y esfuerzo.':'Mayor recuperación de tiempo estimada · '+val('a'+i)+'. Confirma costo, riesgo y viabilidad antes de decidir.';
  }
  function interview(n){
+   findings(n);
    const list=questions();idx=Math.min(idx,list.length-1);
    const [i,k,q,type,opts]=list[idx];
    const box=card(n,true);el(box,'div',val('a'+i)+' · '+(idx+1)+' / '+list.length,'ey');
@@ -117,17 +118,134 @@ window.installScan=function(api,enter,factory){
    small(box,'Puedes saltar cualquier pregunta. Los campos vacíos se conservan como pendientes.');
    const pick=row(n);[0,1].forEach(j=>btn(pick,val('a'+j),()=>{idx=list.findIndex(x=>x[0]===j);render()},i===j?'sel':''));
  }
+ let speech;
+ function stopMic(){
+   const old=speech;speech=null;
+   if(old)try{old.stop()}catch{}
+ }
+ new MutationObserver(()=>{if(root.classList.contains('hide'))stopMic()}).observe(root,{attributes:true,attributeFilter:['class']});
+ function meeting(n){
+   const a=card(n,true);
+   el(a,'div','URUS FACTORY   /   SESIÓN ESTRATÉGICA','ey');
+   el(a,'h3','Cuéntame cómo fue el último caso.');
+   p(a,'¿Qué te pidieron? ¿Qué hiciste después? ¿Dónde se detuvo el trabajo y quién tuvo que intervenir?');
+   const transcript=field(a,'transcript','Conversación editable · hasta 12,000 caracteres','area');
+   transcript.maxLength=12000;transcript.rows=7;
+   small(a,'Pide permiso antes de dictar. Tu navegador puede procesar voz en línea. Evita nombres de residentes, datos médicos y credenciales. También puedes pegar una transcripción anonimizada.');
+   const controls=row(a),note=small(a,'');
+   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+   const mic=btn(controls,Rec?'Iniciar dictado':'Dictado no disponible',()=>{
+     if(speech){stopMic();mic.textContent='Reanudar dictado';note.textContent='Pausado. Revisa el texto.';return}
+     if(!confirm('¿Los participantes aceptan la transcripción mediante el navegador?'))return;
+     try{
+       const r=speech=new Rec();r.lang='es-PR';r.continuous=true;r.interimResults=false;
+       r.onresult=e=>{
+         if(r!==speech)return;
+         for(let i=e.resultIndex;i<e.results.length;i++){
+           if(!e.results[i].isFinal)continue;
+           const text=(transcript.value+' '+e.results[i][0].transcript).trim();
+           d.reviewed='';d.transcript=transcript.value=text.slice(0,12000);mark();
+           if(text.length>=12000){stopMic();mic.textContent='Límite alcanzado';mic.disabled=true;note.textContent='Revisa y guarda el texto antes de seguir.';break}
+         }
+       };
+       r.onend=()=>{if(r===speech){speech=null;mic.textContent='Reanudar dictado';note.textContent='Dictado detenido. Revisa el texto.'}};
+       r.onerror=()=>{if(r===speech)note.textContent='Revisa el permiso del micrófono o pega el texto.'};
+       r.start();mic.textContent='Detener dictado';note.textContent='Escuchando · solo se conserva el texto al guardar.';
+     }catch{speech=null;note.textContent='Pega el texto o prueba otro navegador.'}
+   });
+   mic.disabled=!Rec;
+   btn(controls,'Analizar con Factory',()=>{
+     if(!d.name?.trim()||![d.notes,d.transcript,d.flow0,d.flow1].some(x=>x?.trim())){note.textContent='Completa el nombre y las notas o transcripción.';return}
+     if(!confirm('Se enviarán datos del caso, notas, referencias y respuestas a DeepSeek. Consume saldo y actualiza el borrador anterior. ¿Continuar?'))return;
+     stopMic();mic.textContent='Reanudar dictado';note.textContent='Analizando la conversación…';
+     guard(async valid=>{
+       const data=await call('/factory',{doc:d,approved:true});if(!valid())return;
+       d.analysis=JSON.stringify(data.analysis);d.reviewed='';dirty=true;page=1;idx=0;render();
+     }).finally(()=>{note.textContent='';});
+   },'go');
+   small(a,'Una consulta de IA bajo tu control. Puedes continuar manualmente sin usar saldo.');
+ }
+ function analysis(){try{return JSON.parse(d.analysis||'null')}catch{return null}}
+ function findings(n,client=false){
+   const v=analysis();if(!v||client&&d.reviewed!=='yes')return;
+   const a=client?el(n,'article'):card(n,true);
+   el(a,'div',client?'SÍNTESIS DE LA REUNIÓN':'FACTORY   /   BORRADOR PARA REVISAR','ey');
+   el(a,'h3',v.summary);
+   for(const x of v.processes){
+     el(a,'strong',x.name);
+     p(a,[x.flow,x.pain,x.cite?'«'+x.cite+'»':'Sin cita literal verificada.',x.reason&&'Hipótesis · '+x.reason,x.action&&'Recomendación · '+x.action].filter(Boolean).join('\n'));
+   }
+   if(v.scope)p(a,'Piloto sugerido · '+v.scope);
+   if(v.modules.length)small(a,'Módulos sugeridos · '+v.modules.join(' · '));
+   if(client)return;
+   if(v.questions.length){
+     el(a,'h3','Preguntas para continuar');
+     v.questions.forEach((q,i)=>p(a,(i+1)+'. '+q));
+     field(a,'followup','Respuestas complementarias · vuelve a analizar si cambian la propuesta','area');
+   }
+   const r=row(a);
+   btn(r,'Aplicar a campos vacíos',()=>{
+     v.processes.forEach((x,i)=>{
+       if(!d['a'+i]?.trim()||/^Proceso [AB]$/.test(d['a'+i]))d['a'+i]=x.name;
+       if(d['a'+i].trim().toLowerCase()!==x.name.trim().toLowerCase())return;
+       for(const k of ['flow','pain'])if(!d[k+i]?.trim())d[k+i]=x[k];
+     });
+     if(!d.scope?.trim())d.scope=v.scope;
+     dirty=true;render();
+   });
+   btn(r,d.reviewed==='yes'?'Retirar síntesis del informe':'Confirmar síntesis para el informe',()=>{
+     d.reviewed=d.reviewed==='yes'?'':'yes';dirty=true;render();
+   },'go');
+   small(a,'Comprueba las citas, el alcance y los procesos antes de confirmar. Los tiempos y precios se completan por separado.');
+ }
+ function quote(n){
+   const box=card(n);el(box,'h3','Cotización de referencia');
+   small(box,'Reglas de Factory en USD. Ajusta la cotización final según el alcance y tus costos. El ahorro nunca se fuerza para justificar un precio.');
+   const cols=el(box,'div',null,'cols');
+   field(cols,'modules','Cantidad de módulos','number');
+   field(cols,'integrations','Integraciones activas','number');
+   field(cols,'users','Usuarios','number');
+   field(cols,'mobile','Aplicación móvil','text',['','Sí','No']);
+   const line=p(box,'');
+   function estimate(){
+     const [m,c,u]=['modules','integrations','users'].map(num);
+     if(![m,c,u].every(Number.isInteger)||m<1||u<1||!d.mobile){line.textContent='Completa los cuatro campos para calcular.';return}
+     const price=Math.min(5000,1000+200*m+300*c+(d.mobile==='Sí'?500:0));
+     const monthly=Math.min(800,300+50*Math.ceil(Math.max(0,u-10)/10)+100*c);
+     line.textContent=usd(price)+' al iniciar · '+usd(monthly)+' al mes';
+     return {price,monthly};
+   }
+   box.addEventListener('input',estimate);estimate();
+   btn(box,'Usar esta cotización',()=>{
+     const v=estimate();if(!v)return;
+     if((d.price||d.monthly)&&!confirm('¿Sustituir tu cotización actual?'))return;
+     d.price=String(v.price);d.monthly=String(v.monthly);dirty=true;render();
+   });
+ }
+ function exportPdf(out){
+   return guard(async valid=>{
+     const rows=[...out.querySelectorAll('h2,h3,p,.ey,.metric,strong')].map(e=>({kind:e.tagName,text:e.textContent}));
+     const data=await call('/report',{rows});if(!valid())return;
+     const blob=new Blob([Uint8Array.from(atob(data.file),c=>c.charCodeAt(0))],{type:'application/pdf'});
+     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='URUS-Business-Scan.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+     status.textContent='PDF preparado. Revisa el documento antes de compartirlo.';
+   });
+ }
+
  function intake(n){
    const a=card(n,true);el(a,'div','01   /   CONTEXTO EMPRESARIAL','ey');
    const cols=el(a,'div',null,'cols');
    field(cols,'name','Nombre del caso');field(cols,'sector','Actividad y servicios');field(cols,'a0','Primer proceso');field(cols,'a1','Segundo proceso');
-   field(a,'goal','Objetivo de la intervención');field(a,'notes','Conversación inicial o notas anonimizadas','area');
+   field(cols,'municipality','Municipio o ciudad');field(cols,'website','Sitio web · opcional');field(a,'goal','Objetivo de la intervención');field(a,'notes','Conversación inicial o notas anonimizadas','area');
+   meeting(n);
    const b=card(n);el(b,'h3','Investigación y evidencia');
-   field(b,'query','Nombre público, web o municipio');
-   small(b,'La búsqueda opcional envía únicamente el campo anterior a Tavily y puede consumir crédito. Verifica la identidad antes de usar una fuente.');
+   field(b,'query','Consulta opcional · si está vacía se usa empresa, municipio y web');
+   small(b,'La búsqueda opcional envía la consulta pública a Tavily y puede consumir crédito. Verifica la identidad antes de usar una fuente.');
    const results=el(b,'div');
    btn(b,'Buscar fuentes públicas',()=>guard(async valid=>{
-     const r=await call('/research',{query:d.query});if(!valid())return;
+     const query=d.query?.trim()||[d.name,d.municipality,d.website].filter(Boolean).join(' ');
+     if(!confirm('Enviar a Tavily para una búsqueda pública con crédito de búsqueda?\n'+query)){status.textContent='Búsqueda cancelada.';return}
+     const r=await call('/research',{query});if(!valid())return;
      results.replaceChildren();status.textContent=r.items.length+' resultados sin verificar';
      for(const item of r.items){
        const line=card(results),link=el(line,'a',item.title||item.url);link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
@@ -136,7 +254,7 @@ window.installScan=function(api,enter,factory){
          if(refs.value.includes(item.url))return;
          const x=[refs.value,item.title+' · '+item.url+' · '+new Date().toISOString().slice(0,10)].filter(Boolean).join('\n');
          if(x.length>4000){status.textContent='Acorta las referencias antes de añadir otra.';return}
-         d.refs=refs.value=x;mark();
+         d.reviewed='';d.refs=refs.value=x;mark();
        });
      }
    }));
@@ -145,6 +263,7 @@ window.installScan=function(api,enter,factory){
    btn(n,'Iniciar entrevista',()=>{page=1;render()},'go');
  }
  function diagnosis(n,report=false){
+   findings(n,report);
    el(n,'h3','Mapa y prioridades');p(n,priority());
    for(const i of [0,1]){
      const m=metrics(i),a=el(n,'article',null,report?'':'card');
@@ -173,6 +292,7 @@ window.installScan=function(api,enter,factory){
    small(n,'USD. El valor del tiempo liberado no garantiza ahorro en efectivo. El cálculo resta el servicio mensual y divide la inversión inicial entre el valor neto positivo.');
  }
  function proposal(n){
+   quote(n);
    const a=card(n,true);el(a,'h3','Propuesta de implementación');p(a,priority());
    const choose=field(a,'choice','A · '+val('a0')+'   /   B · '+val('a1'),'text',['','A','B']);
    const action=el(a,'p');
@@ -236,7 +356,14 @@ window.installScan=function(api,enter,factory){
  }
  function report(n){
    const r=row(n);r.classList.add('ui');
-   btn(r,'Imprimir / Guardar PDF',()=>window.print(),'go');
+   btn(r,'Descargar PDF',()=>exportPdf(out),'go');
+   btn(r,'Imprimir / Guardar PDF',()=>window.print());
+   btn(r,'Presentar al cliente',()=>{
+     const modal=document.createElement('dialog');modal.className='bsPresentation';
+     const exit=btn(modal,'Cerrar presentación',()=>modal.close(),'go');
+     modal.append(out.cloneNode(true));modal.lastChild.removeAttribute('id');
+     root.append(modal);modal.onclose=()=>modal.remove();modal.showModal();exit.focus();
+   });
    btn(r,'Descargar informe',()=>download('URUS-Business-Scan.txt',out.innerText));
    if(window.speechSynthesis)btn(r,'Escuchar resumen',()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(val('name')+'. '+priority()+' '+(chosen()==null?'':recommend(chosen())));u.lang='es-PR';speechSynthesis.speak(u)});
    const out=el(n,'section');out.id='bsReport';
@@ -252,6 +379,7 @@ window.installScan=function(api,enter,factory){
    p(b,'Próximo paso · Comparar tres casos similares antes y después, registrar tiempos de revisión y corregir errores antes de ampliar el piloto.');
  }
  function render(){
+   stopMic();
    root.replaceChildren();
    const head=el(root,'div',null,'ui');el(head,'div','URUS   /   BUSINESS BLUEPRINT','ey');
    el(head,'h2','Business Scan');
@@ -266,8 +394,8 @@ window.installScan=function(api,enter,factory){
    picker.onchange=()=>{if(picker.value)openFile(picker.value);picker.value=''};
    status=el(head,'div',dirty?'Cambios sin guardar':rev?'Guardado · versión '+rev:'');status.setAttribute('role','status');
    if(!key){
-     const start=card(head,true);el(start,'h3','¿Qué proceso depende demasiado del dueño?');
-     p(start,'Abre el caso de Santiago para comparar protocolos y contabilidad, calcular el valor del tiempo y preparar una propuesta.');
+     const start=card(head,true);el(start,'div','01   /   ESCUCHAR     ·     02   /   DIAGNOSTICAR     ·     03   /   RESOLVER','ey');el(start,'h3','¿Qué parte de tu empresa todavía depende de ti?');
+     p(start,'Conversemos sobre un día de trabajo. Identificaremos qué se repite, cuánto tiempo consume y qué conviene resolver primero.');btn(start,'Comenzar una reunión',()=>fresh(false),'go');
      small(start,'Trabaja con datos de operación. Excluye datos de residentes, cuentas bancarias, contraseñas e información clínica.');
      return;
    }
@@ -285,7 +413,7 @@ window.installScan=function(api,enter,factory){
    if(page!==5)body.className='ui';
    const main=root.closest('main');if(main)main.scrollTop=0;
  }
- function reset(){session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
+ function reset(){stopMic();session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  return {reset,open(){
    enter();if(root.children.length&&key)return;
