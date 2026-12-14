@@ -14,7 +14,15 @@
     });
   }
 
+  let availableProjects=[];
+  const library=window.installSkills(api,slug=>{
+    const project=availableProjects.find(p=>p.slug===slug);
+    if(!project)return false;
+    select(project);showTab('run');return true;
+  });
   function showApp() {
+    library.load();
+    window.openDirection(api);
     $('login').classList.add('hide');
     $('app').classList.remove('hide');
     showView("home", $("start"));
@@ -213,6 +221,10 @@
   };
   $('agents').onclick = async () => {
     const body = directory('Agentes y habilidades',$('agents'));
+    const manage=document.createElement('button');
+    manage.className='btn'; manage.textContent='Mis habilidades';manage.id='skillsBtn';
+    manage.onclick=()=>library.open(current?.slug || lastProject?.slug);
+    body.append(manage);
     const list = document.createElement('div');
     body.append(list);
     try {
@@ -266,6 +278,8 @@
     api('/projects').then(function (d) {
       if (!d.ok || !Array.isArray(d.projects)) throw new Error(d.error || 'No se pudieron cargar los proyectos.');
       const list = d.projects;
+      availableProjects=list;
+      $('skillTarget').replaceChildren(...list.map(p=>new Option(p.name,p.slug)));
       var nav = $('projects'); nav.textContent = list.length ? '' : 'Aún no hay proyectos.';
       ideaProject = list.find(p => p.slug === "ideas");
       brainstormingProject = list.find(p => p.slug === "brainstorming");
@@ -289,6 +303,8 @@
     });
   }
   function select(p) {
+    library.reset();
+    $('planBox').classList.add('hide');
     const previousSlug = current?.slug;
     localStorage.setItem(resumeKey, p.slug);
     rememberProject(p);
@@ -345,7 +361,7 @@
   function labelFor(ev) {
     switch (ev.type) {
       case 'plan_ready': return 'Plan listo: ' + ev.steps + (ev.steps === 1 ? ' paso' : ' pasos');
-      case 'step_start': return 'Empieza: ' + (ev.title || ev.step) + (ev.agent ? ' · Agente: ' + ev.agent : '');
+      case 'step_start': return 'Empieza: ' + (ev.title || ev.step) + (ev.agent ? ' · Agente: ' + ev.agent : '') + (ev.operatorSkill ? skillLabel(ev) : '');
       case 'tool_call': return 'Usa herramienta: ' + ev.tool;
       case 'step_done': return 'Terminó: ' + ev.step;
       case 'synthesis': return 'Armando el informe final';
@@ -361,13 +377,18 @@
   }
 
   function startRun(intent, previewId) {
+    var payload = { intent: intent, project: current.slug };
+    if (previewId) payload.preview_id = previewId;
+    else {
+      try { payload.library = library.options(); } catch(e) { setState(e.message); return; }
+    }
     $('planBox').classList.add('hide');
     stop();
     $('run').disabled = true;
     $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide');
     setState('Enviando…');
-    api(previewId ? '/approve' : '/intent', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, preview_id: previewId }) })
+    api(previewId ? '/approve' : '/intent', { method: 'POST', body: JSON.stringify(payload) })
       .then(function (d) {
         if (!d || !d.run_id) throw new Error((d && d.error) || 'El servidor no devolvió un número de pedido.');
         setState('Trabajando… suele tardar 1 a 3 minutos.');
@@ -379,29 +400,33 @@
     var intent = $('intent').value.trim();
     if (!intent) { setState('Escribe primero qué quieres hacer.'); return; }
     if (!$('review').checked) { startRun(intent); return; }
-    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Armando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, review: true }) }).then(function (d) {
-      $('run').disabled = false; setState('');
-      if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent, d.preview_id);
-    }).catch(fail);
+    replan(intent);
   });
 
   function replan(intent) {
-    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Ajustando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent, project: current.slug, review: true }) }).then(function (d) {
+    var options;
+    try { options=library.options(); } catch(e) { setState(e.message); return; }
+    var project=current.slug;
+    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Preparando el plan…');
+    api('/plan', { method: 'POST', body: JSON.stringify({ intent:intent, project:project, review:true, library:options }) }).then(function (d) {
       $('run').disabled = false; setState('');
-      if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent, d.preview_id);
+      if (!d || !d.ok) throw new Error((d && d.error) || 'No se pudo preparar el plan');
+      if (!current || current.slug!==project || $('intent').value.trim()!==intent ||
+          JSON.stringify(library.options())!==JSON.stringify(options)) return setState('Cambió el encargo. Revísalo de nuevo.');
+      showPlan(d.plan,intent,d.preview_id);
     }).catch(fail);
   }
 
+  function skillLabel(st) {
+    var s=st.operatorSkill;
+    return s ? ' · '+s.name+' v'+s.version+' · '+s.reason : ' · '+(st.skill||'estándar');
+  }
   function showPlan(plan, intent, previewId) {
     var box = $('planBox'); box.textContent = '';
     function para(label, text) { if (!text) return; var q = document.createElement('p'); var b = document.createElement('strong'); b.textContent = label + ' '; q.appendChild(b); q.appendChild(document.createTextNode(text || '')); box.appendChild(q); }
     para('Entendí:', plan.intent_understood); para('Entregaré:', plan.final_deliverable);
     var ol = document.createElement('ol');
-    (plan.steps || []).forEach(function (st) { var li = document.createElement('li'); li.textContent = st.title + ' (' + st.agent + ')'; ol.appendChild(li); });
+    (plan.steps || []).forEach(function (st) { var li = document.createElement('li'); li.textContent = st.title + ' (' + st.agent + ')' + skillLabel(st); ol.appendChild(li); });
     if (ol.children.length) box.appendChild(ol);
     if (plan.requires_approval) para('Ojo:', 'este plan pide tu aprobación explícita antes de ejecutarse.');
     var tools = document.createElement('div'); tools.className = 'tools';
@@ -519,6 +544,9 @@
     lastText = r.deliverable || '';
     if (!lastText) { setState('Terminó, pero sin resultado visible.'); return; }
     $('result').innerHTML = md(lastText);
+    ((run.plan && run.plan.steps) || []).filter(function(s){return s.operatorSkill;}).forEach(function(s){
+      var note=document.createElement('p'); note.textContent='Plan · '+s.agent+skillLabel(s); $('result').appendChild(note);
+    });
     if (r.factory?.app && ['completed','completed_with_issues'].includes(run.status)) {
       const open=document.createElement('a');
       open.className='btn'; open.textContent=run.status==='completed'?'Abrir plataforma':'Probar versión con observaciones';

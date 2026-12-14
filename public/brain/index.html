@@ -111,6 +111,7 @@ aside .out{align-self:flex-start}
   <aside>
     <button id="menuToggle" class="btn ghost" aria-expanded="false" aria-controls="navItems">Menú</button><h1>⬡ URUS Brain</h1>
     <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
+    <button class="proj" id="daily">◷　Mi día</button>
     <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
     <div class="group">Proyectos<button id="newProj" aria-label="Nuevo proyecto">＋</button></div>
     <nav id="projects" aria-label="Proyectos"></nav>
@@ -170,6 +171,17 @@ aside .out{align-self:flex-start}
     </section>
     <section id="sec-run" class="hide">
       <p class="sub">Escribe qué quieres que haga. El Brain planifica, investiga, escribe y guarda el resultado en este proyecto.</p>
+      <div id="routing">
+        <select id="skillMode" aria-label="Uso de la biblioteca">
+          <option value="off">Solo habilidades de fábrica</option>
+          <option value="manual">Manual · yo elijo</option>
+          <option value="hybrid">Híbrido · revisar y aprobar</option>
+          <option value="auto">Automático · ejecutar sin revisión</option>
+        </select>
+        <select id="skillScope" aria-label="Ámbito del encargo"><option value="business">Empresa</option><option value="personal">Privado</option><option value="govtech">GovTech</option></select>
+        <select id="skillChoice" aria-label="Habilidad manual"></select>
+        <select id="skillAgent" aria-label="Agente"></select>
+      </div>
       <textarea id="intent" placeholder="Ejemplo: escribe el mensaje de venta de mi taller de oratoria"></textarea>
       <div class="row">
         <button class="btn" id="run" type="button">Ejecutar</button>
@@ -216,6 +228,55 @@ aside .out{align-self:flex-start}
    </div>
   </main>
 </div>
-<script src="app.js?v=4"></script>
+<style>
+#desk{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;margin:auto;padding:clamp(16px,4vw,32px);width:min(640px,94vw);max-height:90dvh}
+#desk::backdrop{background:#000b}
+#desk header,#desk footer,#desk .task{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#desk label,#desk small{display:block;color:var(--gold2);margin:10px 0 4px;font-size:14px}
+#desk input:not([type=checkbox]),#desk select,#desk textarea{background:var(--bg);color:var(--text);border:1px solid #51462e;border-radius:8px;padding:10px;width:100%;font:inherit}
+#desk input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);flex:none}
+#desk input:checked + input{text-decoration:line-through;color:#aca693}
+#desk footer{margin-top:16px;flex-wrap:wrap}#desk textarea{min-height:145px}#deskMsg{color:var(--gold2)}
+#desk .task{margin:6px 0}#desk h2{color:var(--gold2)}
+</style>
+<dialog id="desk" aria-labelledby="deskTitle">
+<header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
+<div id="fields"></div><p id="deskMsg" role="status"></p>
+<footer><button id="saveDesk" class="btn">Guardar</button></footer>
+</dialog>
+<style>
+#routing,#skillAgents,.libRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#libraryDesk{margin:auto;width:min(730px,94vw);max-height:92dvh;padding:clamp(14px,3vw,30px);background:var(--panel);border:1px solid #51462e;color:var(--text);border-radius:16px}
+#libraryDesk::backdrop{background:#000b}
+#libraryDesk h2,#skillMsg,#libraryDesk legend{color:var(--gold2)}
+#libraryDesk label,#libraryDesk small{font-size:.88rem}
+#libraryDesk label{display:block;margin:5px 0}
+#libraryDesk fieldset{border:0;padding:0;min-width:0}
+#libraryDesk select,#routing select,#libraryDesk input:not([type=checkbox]),#libraryDesk textarea{background:var(--bg);border:1px solid #51462e;color:var(--text);max-width:100%;border-radius:8px;padding:9px;font:inherit}
+#libraryDesk textarea{min-height:145px;width:100%}
+#libraryDesk input:not([type=checkbox]),#skillList{width:100%}
+#skillAgents input,#skillEnabled{width:auto;accent-color:var(--gold)}
+.libRow>*{flex:1;min-width:120px}
+#libraryDesk button:disabled{opacity:.5}
+</style>
+<dialog id="libraryDesk" aria-labelledby="libTitle">
+<div class="libRow"><h2 id="libTitle">Mis habilidades</h2><small id="libCount"></small><button id="closeLib" class="btn ghost">Cerrar</button></div>
+<form id="skillForm"><label>Proyecto para usar la habilidad<select id="skillTarget"></select></label>
+<input id="skillFind" aria-label="Buscar habilidad" placeholder="Buscar por nombre, categoría o uso">
+<div class="libRow"><select id="skillList" aria-label="Biblioteca"></select><select id="skillHistory" aria-label="Versiones"></select></div>
+<fieldset id="editorFields">
+<div class="libRow"><label>Nombre<input id="skillName" maxlength="90" required></label><label>Categoría<input id="skillCategory" maxlength="60" placeholder="Automática si se deja vacía"></label></div>
+<label>Cuándo usarla<input id="skillWhen" required maxlength="350" placeholder="Ej. Adaptar protocolos a partir de plantillas aprobadas"></label>
+<div class="libRow"><select id="editScope" aria-label="Ámbito de la habilidad"><option value="personal">Privado</option><option value="business">Empresa</option><option value="govtech">GovTech</option></select>
+<label><input type="checkbox" id="skillEnabled"> Activa</label></div>
+<fieldset><legend>Agentes compatibles</legend><div id="skillAgents"></div></fieldset>
+<label>Instrucciones · sin credenciales ni datos sensibles<textarea required id="skillText" maxlength="12000"></textarea></label>
+</fieldset>
+<p id="skillMsg" role="status"></p>
+<div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
+</form></dialog>
+<script src="direction.js?v=6"></script>
+<script src="skills.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

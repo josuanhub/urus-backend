@@ -1,0 +1,133 @@
+'use strict';
+window.installSkills = function(api,chooseProject) {
+  const $=id=>document.getElementById(id);
+  const mode=$('skillMode'),scope=$('skillScope'),manual=$('skillChoice'),agent=$('skillAgent');
+  const dialog=$('libraryDesk'),msg=$('skillMsg'),picker=$('skillList'),form=$('skillForm');
+  const scopes={personal:'Privado',business:'Empresa',govtech:'GovTech'};
+  let items=[],agents=[],legacy=[],current=null,busy=false,dirty=false;
+  function fill(select,entries,value){
+    select.replaceChildren(...entries.map(([k,label])=>new Option(label,k)));
+    if(entries.some(([k])=>String(k)===value))select.value=value;
+  }
+  function invalidate(){ $('planBox').classList.add('hide'); }
+  function syncAgent(){
+    const s=items.find(x=>x.id===manual.value);
+    fill(agent,(s?.agents||[]).map(a=>[a,a]),agent.value);
+    invalidate();
+  }
+  function sync(){
+    const list=items.filter(s=>s.enabled&&s.scope===scope.value);
+    fill(manual,[['','Elige habilidad'],...list.map(s=>[s.id,s.name+' · v'+s.version])],manual.value);
+    scope.hidden=mode.value==='off';
+    manual.hidden=agent.hidden=mode.value!=='manual';
+    $('review').disabled=['hybrid','auto'].includes(mode.value);
+    $('review').checked=mode.value!=='auto';
+    $('run').textContent=$('review').checked?'Revisar plan':'Ejecutar';
+    syncAgent();
+  }
+  $('review').onchange=()=>{invalidate();$('run').textContent=$('review').checked?'Revisar plan':'Ejecutar';};
+  mode.onchange=scope.onchange=sync;
+  manual.onchange=syncAgent;
+  agent.onchange=invalidate;
+  $('intent').addEventListener('input',invalidate);
+  function options(){
+    if(mode.value==='off')return null;
+    const result={mode:mode.value,scope:scope.value};
+    if(result.mode==='manual'){
+      const s=items.find(x=>x.id===manual.value && x.scope===result.scope && x.enabled);
+      if(!s||!s.agents.includes(agent.value))throw Error('Selecciona una habilidad activa y su agente.');
+      Object.assign(result,{id:s.id,version:s.version,agent:agent.value});
+    }
+    return result;
+  }
+  async function request(path,opts){
+    const d=await api(path,opts);
+    if(!d?.ok)throw Error(d?.error||'Biblioteca no disponible.');
+    return d;
+  }
+  async function refresh(){
+    const d=await request('/skills');
+    items=d.items;agents=d.agents;sync();
+  }
+  function filter(){
+    const q=$('skillFind').value.toLowerCase().trim();
+    const filtered=items.filter(s=>[s.name,s.category,s.description,scopes[s.scope]].join(' ').toLowerCase().includes(q));
+    fill(picker,[['','+ Nueva habilidad'],...filtered.map(s=>[s.id,(s.enabled?'':'Pausa · ')+scopes[s.scope]+' · '+s.name+' · v'+s.version]),
+      ...legacy.map((s,i)=>['old'+i,'Copiar anterior · '+s.name])],current?.id||'');
+    $('libCount').textContent=filtered.length+' de '+items.length;
+  }
+  function render(s={},latest=s.version||0){
+    current=s.id?{id:s.id,version:latest}:null;
+    $('skillName').value=s.name||'';
+    $('skillWhen').value=s.description||'';
+    $('skillText').value=s.prompt||'';
+    $('skillCategory').value=s.category||'';
+    $('editScope').value=s.scope||'personal';
+    $('skillEnabled').checked=s.enabled??true;
+    $('skillAgents').replaceChildren();
+    for(const a of agents){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.value=a;
+      input.checked=(s.agents||[s.agent||'strategy']).includes(a);
+      label.append(input,' '+a);$('skillAgents').append(label);
+    }
+    fill($('skillHistory'),Array.from({length:latest},(_,i)=>[latest-i,'Versión '+(latest-i)]),String(s.version));
+    $('skillHistory').hidden=!latest;
+    dirty=!!latest&&latest!==s.version;
+    $('applySkill').disabled=!latest||!s.enabled||dirty;
+    msg.textContent=dirty?'Versión anterior. Guarda para restaurarla como versión nueva.':'';
+  }
+  function discard(){return !dirty||confirm('¿Descartar los cambios sin guardar?');}
+  async function task(fn){
+    if(busy)return;
+    busy=true;form.inert=true;
+    try{await fn();}catch(e){msg.textContent=e.message;}
+    finally{busy=false;form.inert=false;}
+  }
+  const open=slug=>task(async()=>{
+    if(slug)$('skillTarget').value=slug;
+    dialog.showModal();msg.textContent='Cargando biblioteca…';
+    $('skillFind').value='';render();filter();
+    await refresh();
+
+    filter();render();
+  });
+  $('skillFind').oninput=filter;
+  picker.onchange=()=>task(async()=>{
+    const id=picker.value;
+    if(!discard()){filter();return;}
+    if(!id)return render();
+    if(id.startsWith('old'))return render(legacy[Number(id.slice(3))]);
+    render((await request('/skills/'+id)).item);
+  });
+  $('skillHistory').onchange=()=>task(async()=>{
+    if(!current||!discard())return;
+    render((await request('/skills/'+current.id+'?version='+$('skillHistory').value)).item,current.version);
+  });
+  $('editorFields').oninput=()=>{dirty=true;$('applySkill').disabled=true;msg.textContent='Cambios sin guardar';};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    task(async()=>{
+      const payload={...(current||{version:0}),name:$('skillName').value,description:$('skillWhen').value,
+        category:$('skillCategory').value,prompt:$('skillText').value,scope:$('editScope').value,
+        enabled:$('skillEnabled').checked,agents:[...$('skillAgents').querySelectorAll(':checked')].map(x=>x.value)};
+      const d=await request('/skills',{method:'POST',body:JSON.stringify(payload)});
+      current={id:d.id,version:d.version};dirty=false;
+      await refresh();
+      $('skillFind').value='';filter();render((await request('/skills/'+d.id)).item);
+      msg.textContent='Guardada · versión '+d.version;
+    });
+  };
+  $('applySkill').onclick=()=>{
+    if(!current||dirty||busy)return;
+    if(!chooseProject($('skillTarget').value)){msg.textContent='Elige un proyecto primero.';return;}
+    scope.value=$('editScope').value;mode.value='manual';sync();manual.value=current.id;syncAgent();
+    dialog.close();$('intent').focus();
+  };
+  $('closeLib').onclick=()=>{if(!busy&&discard())dialog.close();};
+  dialog.oncancel=e=>{if(busy||!discard())e.preventDefault();};
+  dialog.onclose=()=>{render();legacy=[];};
+  function reset(){mode.value='off';scope.value='business';manual.value='';sync();}
+  reset();
+  return {open,options,reset,load:()=>refresh().catch(()=>{items=[];sync();})};
+};

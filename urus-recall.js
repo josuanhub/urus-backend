@@ -86,24 +86,32 @@ function createRecall({ pool, embed, source = 'urus', coreMaxChars = 6000, log =
 
   // ───────────── 1. NÚCLEO ─────────────
   async function loadCore(message, vec, maxChars) {
+    // Chat fija con "core"; conservar la marca histórica "pinned".
+    // No incluir el tipo vector en SQL si el proveedor no dio un embedding.
+    const pin = "(metadata->>'pinned' = 'true' OR metadata->>'core' = 'true')";
+    async function read(withVector) {
+      const score = withVector ? '1 - (embedding <=> $3::vector)' : 'NULL::float8';
+      const r = await pool.query(
+        `SELECT id, type, content, created_at, ${pin} AS pinned, ${score} AS sim
+         FROM jarvis_memory
+         WHERE source = $1 AND type <> 'conversation'
+           AND (type = ANY($2::text[]) OR ${pin})
+         ORDER BY ${pin} DESC NULLS LAST, created_at DESC
+         LIMIT 300`,
+        withVector ? [source, CORE_TYPES, vecStr(vec)] : [source, CORE_TYPES]
+      );
+      return r.rows;
+    }
     let rows;
     try {
-      const r = await pool.query(
-        `SELECT id, type, content, created_at,
-                (metadata->>'pinned') = 'true' AS pinned,
-                CASE WHEN $2::vector IS NOT NULL AND embedding IS NOT NULL
-                     THEN 1 - (embedding <=> $2::vector) END AS sim
-         FROM jarvis_memory
-         WHERE source = $1
-           AND (type = ANY($3::text[]) OR (metadata->>'pinned') = 'true')
-         ORDER BY created_at DESC
-         LIMIT 300`,
-        [source, vec ? vecStr(vec) : null, CORE_TYPES]
-      );
-      rows = r.rows;
+      rows = await read(!!vec);
     } catch (e) {
-      log.warn('[URUS_RECALL] núcleo falló:', e.message);
-      return [];
+      if (!vec || !['42704','42883','22000'].includes(e.code)) {
+        log.warn('[URUS_RECALL] núcleo falló:', e.message);
+        return [];
+      }
+      try { rows = await read(false); }
+      catch (err) { log.warn('[URUS_RECALL] núcleo sin vector falló:', err.message); return []; }
     }
 
     const toks = tokens(message);
