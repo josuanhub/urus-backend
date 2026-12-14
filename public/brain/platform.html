@@ -51,6 +51,7 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
       <div class="pane-header"><h2 id="chatTitle">Chat de la aplicación</h2></div>
       <div id="messages" role="log" aria-label="Conversación"></div>
       <div id="assist"><button id="consult" type="button">Consultar sin editar</button></div>
+      <small id="draftHint" style="padding:8px 14px;color:#88dac6" hidden></small>
       <p id="feedback" role="status"></p>
       <form id="changeForm" class="composer">
         <textarea id="instruction" aria-label="Cambio para la aplicación" placeholder="Pide un cambio para esta aplicación…" maxlength="2000" rows="2" required></textarea>
@@ -70,6 +71,6 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
     </section>
   </main>
 </div>
-<script src="factory-assist.js?v=1"></script><script src="platform.js?v=4"></script>
+<script src="factory-assist.js?v=1"></script><script src="platform.js?v=5"></script>
 </body>
 </html>

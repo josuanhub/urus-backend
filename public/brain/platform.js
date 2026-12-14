@@ -122,14 +122,15 @@
   },()=>latestAnswer||draft?.summary||turns.at(-1)?.summary||'');
   $('consult').onclick=async()=>{
     const question=$('instruction').value.trim();
-    if(busy||draft)return;
+    if(busy)return;
     if(!question){$('feedback').textContent='Escribe o dicta tu pregunta primero.';return}
     assistant.stop();busy=true;controls();
     $('feedback').textContent='Consultando sin editar…';
     try{
-      const {summary}=await request(editorURL+'/consult','POST',{question});
+      const {summary}=await request(editorURL+'/consult','POST',{question,proposalId:mode==='proposal'?draft?.id:null});
       latestAnswer=summary;consultations.push({question,summary});
-      $('instruction').value='';renderChat();assistant.reply(summary);
+      if($('instruction').value.trim()===question)$('instruction').value='';
+      renderChat();assistant.reply(summary);
       $('feedback').textContent='Consulta de esta sesión. No se modificó la aplicación.';
     }catch(e){$('feedback').textContent=e.message}finally{busy=false;controls()}
   };
@@ -169,19 +170,24 @@
     }
     for(const c of consultations){bubble(c.question,true);bubble(c.summary)}
     if (draft) {
+      for(const t of draft.history||[]){bubble(t.instruction,true);bubble(t.summary)}
       bubble(draft.instruction, true);
       bubble(draft.state === 'ready' ? draft.summary : 'Preparando la propuesta…');
     }
     $('messages').scrollTop = $('messages').scrollHeight;
   }
   function controls() {
-    $('consult').disabled=busy||!!draft;
+    $('consult').disabled=busy;
     $('publish').disabled=busy||!!draft;
     $('unpublish').disabled=busy;
     const ready = draft?.state === 'ready';
     for (const name of ['proposal','apply','discard']) $(name).disabled = busy || !ready;
     $('discard').hidden = !ready;
-    $('send').disabled = $('instruction').disabled = busy || !!draft;
+    $('instruction').disabled=false;
+    $('send').disabled=busy||draft?.state==='generating';
+    $('send').textContent=ready?'Refinar propuesta':'Proponer cambio';
+    $('draftHint').textContent=ready?'Los cambios se suman a la propuesta. La versión actual se conserva hasta que pulses Aplicar cambio.':draft?'Puedes escribir mientras Factory trabaja.':'';
+    $('draftHint').hidden=!draft;
     $('current').setAttribute('aria-pressed', String(mode === 'current'));
     $('proposal').setAttribute('aria-pressed', String(mode === 'proposal'));
     $('previewNote').hidden = mode !== 'proposal';
@@ -222,17 +228,17 @@
   $('changeForm').onsubmit = async event => {
     event.preventDefault();
     const instruction = $('instruction').value.trim();
-    if (!instruction || busy || draft) return;
+    if (!instruction || busy || draft?.state==='generating') return;
     busy = true;
     controls();
     $('feedback').textContent = 'Preparando la propuesta…';
     try {
-      ({draft} = await request(editorURL + '/proposals', 'POST', {instruction}));
-      $('instruction').value = '';
+      ({draft} = await request(editorURL + '/proposals', 'POST', {instruction,proposalId:draft?.id}));
+      if($('instruction').value.trim()===instruction)$('instruction').value='';
       $('feedback').textContent = 'Cambio listo para revisar.';
       latestAnswer=draft.summary;assistant.reply(draft.summary);
       renderChat();
-      switchTo('proposal');
+      if(mode==='proposal')renderPreview();else switchTo('proposal');
     } catch (error) {
       if (error.status === 409) await loadWorkspace().catch(() => {});
       $('feedback').textContent = error.message;
