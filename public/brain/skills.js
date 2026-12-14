@@ -5,6 +5,59 @@ window.installSkills = function(api,chooseProject) {
   const dialog=$('libraryDesk'),msg=$('skillMsg'),picker=$('skillList'),form=$('skillForm');
   const scopes={personal:'Privado',business:'Empresa',govtech:'GovTech'};
   let items=[],agents=[],legacy=[],current=null,busy=false,dirty=false;
+  const bulk=document.createElement('details');
+  bulk.innerHTML=`<summary>Importar prompts · hasta 200</summary>
+    <small>Primera línea de cada bloque = nombre. Debajo pega el prompt. Separa bloques con una línea de tres guiones. Se guardan privados y en pausa. Revisa antes de activar. Omite credenciales y datos sensibles.</small>
+    <textarea id="batch" aria-label="Prompts para importar" placeholder="Investigar una empresa&#10;Busca fuentes y compara…&#10;---&#10;Preparar propuesta&#10;Redacta…"></textarea>
+    <button type="button" class="btn ghost" id="previewBatch">Vista previa</button>
+    <button type="button" class="btn" id="saveBatch" disabled>Importar</button>
+    <div id="batchInfo" role="status" style="white-space:pre-wrap;max-height:160px;overflow:auto"></div>`;
+  form.before(bulk);
+  let queue=[];
+  function resetBatch(){
+    queue=[];$('saveBatch').disabled=true;$('batchInfo').textContent='';
+  }
+  $('batch').oninput=resetBatch;
+  $('previewBatch').onclick=()=>{
+    resetBatch();
+    const blocks=$('batch').value.trim().split(/^---[ \t]*\r?$/m);
+    const info=$('batchInfo');
+    if(blocks.length>200){info.textContent='Máximo 200 por lote.';return}
+    const seen=new Set(items.map(s=>s.name.toLowerCase()));
+    const lines=[];
+    for(const block of blocks){
+      const [title,...body]=block.trim().split(/\r?\n/);
+      const name=title.trim(),prompt=body.join('\n').trim(),key=name.toLowerCase();
+      if(!name||!prompt||name.length>90||prompt.length>12000||seen.has(key)){
+        lines.push('Omitido · '+name.slice(0,90)+' (repetido, incompleto o demasiado largo)');continue;
+      }
+      seen.add(key);
+      const t=(name+' '+prompt).toLowerCase();
+      const matches=Object.entries({research:/investiga|fuentes|evidencia/,coding:/código|software|javascript/,youtube:/youtube/,narrativa:/narrativa|guion/,scraping:/scraping/})
+        .filter(([a,re])=>agents.includes(a)&&re.test(t)).map(([a])=>a);
+      if(!matches.length&&agents.includes('strategy'))matches.push('strategy');
+      if(!matches.length){lines.push('Sin agente disponible · '+name);continue}
+      queue.push({name,prompt,description:prompt.slice(0,340),scope:'personal',enabled:false,version:0,agents:matches});
+      lines.push(name+' · '+matches.join(', '));
+    }
+    info.textContent=queue.length+' listos para importar\n'+lines.join('\n');
+    $('saveBatch').disabled=!queue.length;
+  };
+  $('saveBatch').onclick=()=>task(async()=>{
+    bulk.inert=true;
+    let count=0;
+    try{
+      for(const payload of queue){
+        await request('/skills',{method:'POST',body:JSON.stringify(payload)});
+        $('batchInfo').textContent=++count+' de '+queue.length;
+      }
+      if(count===queue.length&&!$('batchInfo').textContent.includes('Omitido')&&count===$('batch').value.trim().split(/^---[ \t]*\r?$/m).length)$('batch').value='';
+    }finally{
+      bulk.inert=false;resetBatch();
+      $('batchInfo').textContent=count+' guardados en pausa. Revisa cada habilidad para activarla.';
+      await refresh();$('skillFind').value='';filter();
+    }
+  });
   function fill(select,entries,value){
     select.replaceChildren(...entries.map(([k,label])=>new Option(label,k)));
     if(entries.some(([k])=>String(k)===value))select.value=value;
@@ -124,10 +177,11 @@ window.installSkills = function(api,chooseProject) {
     scope.value=$('editScope').value;mode.value='manual';sync();manual.value=current.id;syncAgent();
     dialog.close();$('intent').focus();
   };
-  $('closeLib').onclick=()=>{if(!busy&&discard())dialog.close();};
-  dialog.oncancel=e=>{if(busy||!discard())e.preventDefault();};
-  dialog.onclose=()=>{render();legacy=[];};
+  $('closeLib').onclick=()=>{if(!busy&&discard()&&(!$('batch').value.trim()||confirm('¿Cerrar y descartar el texto de importación?')))dialog.close();};
+  dialog.oncancel=e=>{if(busy||!discard()||$("batch").value.trim())e.preventDefault();};
+  dialog.onclose=()=>{render();legacy=[];$('batch').value='';resetBatch();bulk.open=false;};
   function reset(){mode.value='off';scope.value='business';manual.value='';sync();}
   reset();
   return {open,options,reset,load:()=>refresh().catch(()=>{items=[];sync();})};
 };
+

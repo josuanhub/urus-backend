@@ -230,6 +230,10 @@ aside .out{align-self:flex-start}
 </div>
 <style>
 #desk{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;margin:auto;padding:clamp(16px,4vw,32px);width:min(640px,94vw);max-height:90dvh}
+#desk section{background:linear-gradient(140deg,#222018,#101717);padding:16px;border-radius:14px;margin:14px 0;overflow-wrap:anywhere}
+#desk section button{margin:5px 5px 5px 0;white-space:normal;text-align:left;max-width:100%}
+#desk summary,#libraryDesk summary{cursor:pointer;color:var(--gold2);padding:12px 0}
+#lead{font-size:1.15rem;margin:10px 0}#thread{white-space:pre-wrap;max-height:200px;overflow:auto;margin:12px 0}
 #desk::backdrop{background:#000b}
 #desk header,#desk footer,#desk .task{display:flex;align-items:center;gap:12px;justify-content:space-between}
 #desk label,#desk small{display:block;color:var(--gold2);margin:10px 0 4px;font-size:14px}
@@ -270,13 +274,14 @@ aside .out{align-self:flex-start}
 <div class="libRow"><select id="editScope" aria-label="Ámbito de la habilidad"><option value="personal">Privado</option><option value="business">Empresa</option><option value="govtech">GovTech</option></select>
 <label><input type="checkbox" id="skillEnabled"> Activa</label></div>
 <fieldset><legend>Agentes compatibles</legend><div id="skillAgents"></div></fieldset>
-<label>Instrucciones · sin credenciales ni datos sensibles<textarea required id="skillText" maxlength="12000"></textarea></label>
+<label>Prompt · pega aquí tus instrucciones sin credenciales ni datos sensibles<textarea required id="skillText" maxlength="12000"></textarea></label>
 </fieldset>
 <p id="skillMsg" role="status"></p>
 <div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
 </form></dialog>
-<script src="direction.js?v=6"></script>
-<script src="skills.js?v=6"></script>
+<script src="direction.js?v=7"></script>
+<script src="skills.js?v=7"></script>
 <script src="app.js?v=6"></script>
 </body>
 </html>
+
