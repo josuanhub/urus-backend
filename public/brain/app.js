@@ -348,6 +348,18 @@
     body.append(list);
     try {
       const data = await api('/registry');
+      const pack=data.rolePack;
+      if(pack){
+        list.append(item('div',pack.loaded?'9 perfiles cargados · v'+pack.version:'Perfiles privados sin cargar',
+          'Son instrucciones para los agentes. Cada encargo utiliza solo los perfiles que necesita.'));
+        const group=document.createElement('details');
+        group.open=true;
+        const label=document.createElement('summary');
+        label.textContent='Perfiles de Brain y Factory';
+        group.append(label);
+        for(const p of pack.profiles) group.append(item('div',p.id+'  ·  '+p.name,p.use));
+        list.append(group,item('div','Agentes del registro','Herramientas y habilidades disponibles'));
+      }
       for (const agent of data.registry.agents) list.append(item('div',agent.role,agent.skills.join(' · ')));
     } catch { list.textContent = 'No se pudo cargar el registro de agentes.'; }
   };

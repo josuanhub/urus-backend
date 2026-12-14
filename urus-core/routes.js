@@ -207,7 +207,8 @@ module.exports = function osRouter({ pool, openai }) {
     res.json({ ok: true, version: '2.0', active_runs: active, providers: Models.status(), tools: Registry.toolsStatus(), chains, counts, planned: Registry.PLANNED_TOOLS });
   }));
 
-  router.get('/registry', (req, res) => res.json({ ok: true, registry: Registry.fullSnapshot() }));
+  const rolePack = require('./role-pack');
+  router.get('/registry', (req, res) => res.json({ ok: true, registry: Registry.fullSnapshot(), rolePack: rolePack.status() }));
 
   router.post('/seed', wrap(async (req, res) => {
     const created = await seedProjects(pool);
@@ -584,4 +585,3 @@ module.exports = function osRouter({ pool, openai }) {
 };
 
 module.exports.seedProjects = seedProjects;
-

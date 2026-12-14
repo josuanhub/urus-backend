@@ -127,7 +127,7 @@ window.installScan=function(api,enter,factory){
  function meeting(n){
    const a=card(n,true);
    el(a,'div','URUS FACTORY   /   SESIÓN ESTRATÉGICA','ey');
-   el(a,'h3','Cuéntame cómo fue el último caso.');
+   el(a,'h3',d.name==='URUS'?'Josuán, ¿qué pasó con tu última oportunidad de venta?':'Cuéntame cómo fue el último caso.');
    p(a,'¿Qué te pidieron? ¿Qué hiciste después? ¿Dónde se detuvo el trabajo y quién tuvo que intervenir?');
    const transcript=field(a,'transcript','Conversación editable · hasta 12,000 caracteres','area');
    transcript.maxLength=12000;transcript.rows=7;
@@ -170,6 +170,7 @@ window.installScan=function(api,enter,factory){
    const v=analysis();if(!v||client&&d.reviewed!=='yes')return;
    const a=client?el(n,'article'):card(n,true);
    el(a,'div',client?'SÍNTESIS DE LA REUNIÓN':'FACTORY   /   BORRADOR PARA REVISAR','ey');
+   if(!client && v.profiles?.at)small(a,'Análisis con IA · 05 Inteligencia empresarial + 06 Arquitectura de soluciones · Una consulta · v'+v.profiles.version+' · '+new Date(v.profiles.at).toLocaleString('es-PR'));
    el(a,'h3',v.summary);
    for(const x of v.processes){
      el(a,'strong',x.name);
@@ -489,10 +490,25 @@ window.installScan=function(api,enter,factory){
    el(top,'div','USO INTERNO   /   CLIENTE CERO','ey');
    status=el(root,'div','');status.setAttribute('role','status');
    const intro=card(root,true);
-   el(intro,'div','URUS   /   PLAN DE IMPLEMENTACIÓN','ey');
-   el(intro,'h2','Del primer contacto al primer cobro');
-   p(intro,'Josuán, tu próximo paso es acordar una conversación con Santiago. La meta es entender qué trabajo se repite y pedir una decisión sobre un piloto.');
-   small(intro,'Diagnóstico inicial basado en lo que compartiste. No hay ahorros, reunión ni venta confirmados.');
+   el(intro,'div','01   /   BUSINESS SCAN','ey');
+   el(intro,'h2','Josuán, empieza por URUS');
+   p(intro,'Cuéntame cómo pasas de una conversación a una propuesta y al primer cobro. ¿Dónde se detuvo el último caso?');
+   small(intro,'Abre un expediente nuevo. Puedes dictar o escribir. Solo se consulta a la IA cuando confirmas el análisis.');
+   const start=row(intro);
+   btn(start,'Iniciar mi entrevista',()=>{
+     key=crypto.randomUUID();rev=0;idx=0;page=0;
+     d={name:'URUS',sector:'Tecnología para empresas e instituciones',goal:'Conseguir el primer piloto de pago',a0:'De conversación a propuesta',a1:'De propuesta a primer cobro'};
+     dirty=true;render();
+     const input=root.querySelector('[data-field="transcript"]');
+     input?.focus();input?.scrollIntoView?.({block:'center'});
+   },'go');
+   const previous=files.find(f=>f.name==='URUS');
+   if(previous)btn(start,'Retomar expediente URUS',()=>openFile(previous.id));
+   const template=card(root);
+   el(template,'div','02   /   PLANTILLA OPCIONAL · SIN IA','ey');
+   el(template,'h2','Del primer contacto al primer cobro');
+   p(template,'Ejemplo de seguimiento comercial con Santiago. Esta aplicación predefinida funciona de forma independiente de la entrevista.');
+   small(template,'Ejemplo inicial basado en lo que compartiste. No hay ahorros, reunión ni venta confirmados.');
    const cols=el(root,'div',null,'cols');
    for(const [title,desc] of [['Dirección diaria','Ver una acción prioritaria, marcar avances y mantener pendientes entre sesiones.'],['Reunión guiada','Recoger el problema, la información que falta para cotizar y el próximo compromiso.'],['Cierre comercial','Registrar el estado, los cobros declarados y los diez últimos cierres diarios.']]){
      const box=card(cols);el(box,'h3',title);p(box,desc);

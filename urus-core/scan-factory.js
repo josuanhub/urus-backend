@@ -35,7 +35,12 @@ function mount(router,generate){
    if(!data||req.body?.approved!==true)return res.status(400).json({ok:false,error:'Completa el caso y autoriza el análisis.'});
    if(running)return res.status(429).json({ok:false,error:'Ya hay un análisis en curso.'});
    running=true;
-   try{res.json({ok:true,analysis:await analyze(data,generate)})}
+   try{
+     const pack=require('./role-pack').status();
+     const analysis=await analyze(data,generate);
+     if(pack.loaded) analysis.profiles={version:pack.version,ids:['05','06'],at:new Date().toISOString()};
+     res.json({ok:true,analysis});
+   }
    catch{res.status(502).json({ok:false,error:'Factory no completó el diagnóstico. Conserva tus notas y sigue con la entrevista manual.'})}
    finally{running=false}
  });

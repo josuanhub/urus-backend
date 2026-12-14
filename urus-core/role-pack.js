@@ -34,4 +34,17 @@ function stepRoles(step,intent='') {
   }
   return [];
 }
-module.exports={profile,stepRoles,decode};
+function status() {
+  return {loaded:Boolean(roles),version:roles?'1.2.0':null,profiles:[
+    ['Orquestación','Brain y planificación de Factory'],
+    ['Arquitectura de software','Diseño técnico de Factory'],
+    ['Ingeniería full stack','Construcción de aplicaciones'],
+    ['Diseño UX/UI','Diseño de pantallas junto a Arquitectura'],
+    ['Inteligencia empresarial','Diagnóstico de Business Scan'],
+    ['Arquitectura de soluciones','Propuesta de Business Scan'],
+    ['Investigación y extracción','Investigación y scraping en Brain'],
+    ['Verificación de calidad','Revisión de Brain y Factory'],
+    ['Gobernanza','Encargos de gobernanza en Brain']
+  ].map(([name,use],i)=>({id:String(i+1).padStart(2,'0'),name,use}))};
+}
+module.exports={profile,stepRoles,decode,status};
