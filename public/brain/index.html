@@ -301,6 +301,22 @@ aside .out{align-self:flex-start}
 #desk #eventsDay button{font-size:12px;margin-left:5px}
 #desk #mantraDay{margin-bottom:14px}
 </style>
+<style>
+#desk{width:min(1250px,96vw);max-height:95dvh;scrollbar-color:#746447 #141919}
+#desk header{position:sticky;top:0;z-index:2}
+#desk .routineGrid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;margin:16px 0}
+#desk .routineGrid>div{border:1px solid #ffffff20;border-radius:18px;padding:19px;background:linear-gradient(145deg,#1b2627,#14191d)}
+#desk .routineGrid>div+div{background:linear-gradient(130deg,#29261e,#17191a)}
+#desk .routineGrid p,#desk #thread{font-size:16px;line-height:1.6;margin:9px 0;white-space:pre-line}
+#desk #lessonName{margin:8px 0;font:24px Georgia;color:#ffe6b3}
+#desk #lessonAction,#desk #resourceDay{color:#9ae4d2}
+#desk #principle{font-size:22px}#desk #rateDay{width:auto}
+#desk .routineGrid details{padding:0}
+#desk #thread:not(:empty){background:#0a1013;border-left:3px solid #70bca8;padding:15px}
+#desk #quickDay{margin:8px 0}
+#desk .askrow{position:sticky;bottom:76px;background:#131818;padding:8px;border-radius:12px}
+@media(max-width:760px){#desk .routineGrid{grid-template-columns:1fr}#desk .askrow{position:static}#desk .routineGrid>div{padding:13px}}
+</style>
 <dialog id="desk" aria-labelledby="deskTitle">
 <header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
 <div id="fields"></div><p id="deskMsg" role="status"></p>
@@ -351,7 +367,7 @@ aside .out{align-self:flex-start}
 <p>La consulta es manual. Solo el resumen queda en esta pestaña hasta recargar o salir. <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Administrar permisos</a></p>
 </dialog>
 <script src="world.js?v=2"></script><script src="connections.js?v=1"></script>
-<script src="direction.js?v=12"></script>
+<script src="direction.js?v=14"></script>
 <script src="skills.js?v=12"></script>
 <style>
 #ops{margin:auto;width:min(950px,95vw);height:min(720px,92dvh);color:var(--text);background:var(--panel);border:1px solid #51462e;border-radius:18px;padding:20px}
