@@ -31,6 +31,10 @@ textarea{flex:1;min-width:0;resize:vertical;padding:.55rem;background:#101010;bo
 iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:white}
 [hidden]{display:none!important}
 @media(max-width:740px){main{grid-template-columns:1fr}#messages{max-height:260px}iframe{min-height:65vh}}
+#assist,#publication{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;background:#111817;border-top:1px solid #313a36}
+#assist small{color:#acbcb7}#assist a{overflow-wrap:anywhere}#assist>div{max-height:140px;overflow:auto}
+#assist button{font-size:13px}#assist label{font-size:13px}#publication a{color:#86e4d1}
+.titlebar{flex-wrap:wrap}#messages{max-height:calc(100dvh - 450px)}
 </style>
 </head>
 <body>
@@ -40,15 +44,17 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
 </header>
 <p id="message" role="status">Abriendo aplicación…</p>
 <div id="workspace" hidden>
-  <div class="titlebar"><h1 id="title"></h1><button id="apply" class="gold" disabled>Aplicar cambio</button></div>
+  <div class="titlebar"><h1 id="title"></h1><div class="preview-actions"><button id="publish">Publicar</button><button id="apply" class="gold" disabled>Aplicar cambio</button></div></div>
+  <div id="publication" hidden><a id="publicLink" rel="noopener noreferrer" target="_blank">Abrir enlace público</a> <button id="copyLink">Copiar enlace</button> <button id="unpublish">Retirar publicación</button></div>
   <main>
     <section aria-labelledby="chatTitle">
       <div class="pane-header"><h2 id="chatTitle">Chat de la aplicación</h2></div>
       <div id="messages" role="log" aria-label="Conversación"></div>
+      <div id="assist"><button id="consult" type="button">Consultar sin editar</button></div>
       <p id="feedback" role="status"></p>
       <form id="changeForm" class="composer">
         <textarea id="instruction" aria-label="Cambio para la aplicación" placeholder="Pide un cambio para esta aplicación…" maxlength="2000" rows="2" required></textarea>
-        <button type="submit" id="send" class="gold">Enviar</button>
+        <button type="submit" id="send" class="gold">Proponer cambio</button>
       </form>
     </section>
     <section id="preview" aria-labelledby="previewTitle">
@@ -64,6 +70,6 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
     </section>
   </main>
 </div>
-<script src="platform.js?v=3"></script>
+<script src="factory-assist.js?v=1"></script><script src="platform.js?v=4"></script>
 </body>
 </html>

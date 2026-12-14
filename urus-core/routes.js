@@ -72,6 +72,19 @@ module.exports = function osRouter({ pool, openai }) {
 
   // Reveal protects its own admin routes and exposes the pixel and opt-out endpoints.
   router.use('/reveal', require('./reveal.routes')({ pool }));
+  // Only an explicitly published snapshot is readable without an operator session.
+  router.get('/published/:token',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    if(!UUID_RE.test(req.params.token))return res.sendStatus(404);
+    try{
+      const {rows:[row]}=await pool.query(
+        "SELECT result #> '{factory,publication,app}' AS app FROM os_runs WHERE result #>> '{factory,publication,token}'=$1 LIMIT 1",
+        [req.params.token]);
+      if(!row?.app)return res.sendStatus(404);
+      const {title,html,css,js}=row.app;
+      res.json({title,html,css,js});
+    }catch{res.sendStatus(503)}
+  });
   router.use(require('./studio-auth'));
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.

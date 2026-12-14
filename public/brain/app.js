@@ -465,6 +465,11 @@
     $('createFactoryApp').setAttribute('aria-expanded', String(open));
     if (open) $('factoryIdea').focus();
   };
+  const builderVoice=window.factoryAssist($('factoryIdea'),$('factoryAssist'),async query=>{
+    const result=await api('/scans/research',{method:'POST',body:JSON.stringify({query})});
+    if(!result.ok)throw Error(result.error||'No se pudo buscar.');
+    return result.items;
+  });
   $('factoryForm').onsubmit = async event => {
     event.preventDefault();
     const idea = $('factoryIdea');
@@ -473,13 +478,14 @@
     if (!description || submit.disabled || current?.slug !== 'factory') return;
     submit.disabled = true;
     $('factoryFeedback').textContent = 'Enviando a Factory…';
-    const intent = 'Crea una plataforma: ' + description;
+    const name=$('appBrand').value.trim();
+    const intent='Crea una plataforma: '+(name?'Nombre solicitado: '+name+'. ':'')+description;
     try {
       const result = await api('/intent', {
         method: 'POST', body: JSON.stringify({ project: 'factory', intent })
       });
       if (!result.run_id) throw new Error(result.error || 'Factory no pudo iniciar.');
-      idea.value = '';
+      idea.value = '';$('appBrand').value='';
       $('factoryFeedback').textContent = 'Encargo iniciado. Puedes seguirlo en Historial.';
       if (current?.slug === 'factory' && tab === 'apps' && !$('projectView').classList.contains('hide')) {
         stop();
@@ -688,6 +694,7 @@
       var note=document.createElement('p'); note.textContent='Plan · '+s.agent+skillLabel(s); $('result').appendChild(note);
     });
     if (r.factory?.app && ['completed','completed_with_issues'].includes(run.status)) {
+      builderVoice.reply(r.deliverable);
       const open=document.createElement('a');
       open.className='btn'; open.textContent=run.status==='completed'?'Abrir plataforma':'Probar versión con observaciones';
       open.href='platform.html#'+encodeURIComponent(run.id);

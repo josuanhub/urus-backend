@@ -69,7 +69,7 @@
     frame = nextFrame;
     const nonce = crypto.randomUUID();
     nextFrame.srcdoc = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">'+
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+nonce+'\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; form-action \'none\'; base-uri \'none\'">'+
       '<style>'+source.css+'</style></head><body>'+source.html+'<script nonce="'+nonce+'">('+connect.toString()+')();<\/script>'+
       '<script nonce="'+nonce+'">'+source.js+'<\/script></body></html>';
     $('preview').append(nextFrame);
@@ -114,6 +114,46 @@
     };
   });
 
+  let latestAnswer='';
+  const consultations=[];
+  const assistant=window.factoryAssist($('instruction'),$('assist'),async query=>{
+    const result=await request('/scans/research','POST',{query});
+    return result.items;
+  },()=>latestAnswer||draft?.summary||turns.at(-1)?.summary||'');
+  $('consult').onclick=async()=>{
+    const question=$('instruction').value.trim();
+    if(busy||draft)return;
+    if(!question){$('feedback').textContent='Escribe o dicta tu pregunta primero.';return}
+    assistant.stop();busy=true;controls();
+    $('feedback').textContent='Consultando sin editar…';
+    try{
+      const {summary}=await request(editorURL+'/consult','POST',{question});
+      latestAnswer=summary;consultations.push({question,summary});
+      $('instruction').value='';renderChat();assistant.reply(summary);
+      $('feedback').textContent='Consulta de esta sesión. No se modificó la aplicación.';
+    }catch(e){$('feedback').textContent=e.message}finally{busy=false;controls()}
+  };
+  function publication(token){
+    $('publication').hidden=!token;
+    $('publish').textContent=token?'Actualizar publicación':'Publicar';
+    if(token)$('publicLink').href='published.html#'+encodeURIComponent(token);
+    else $('publicLink').removeAttribute('href');
+  }
+  async function share(remove){
+    if(busy||(!remove&&draft))return;
+    const message=remove?'¿Retirar el enlace? Las copias ya abiertas o descargadas no se pueden recuperar.':
+      'Cualquier persona con el enlace verá la versión actual y su código, incluidos los ejemplos incrustados. No se comparten el chat ni los registros privados. Cada visitante guarda datos en su navegador. Confirma que tienes permiso para publicar todo el contenido y que no hay datos sensibles. ¿Publicar?';
+    if(!confirm(message))return;
+    busy=true;controls();
+    try{
+      const data=await request(editorURL+'/publish',remove?'DELETE':'POST',remove?undefined:{approved:true,version:app});
+      publication(data.published);
+      $('feedback').textContent=remove?'Enlace retirado.':'Versión publicada. Los cambios posteriores requieren actualizar la publicación.';
+    }catch(e){$('feedback').textContent=e.message}finally{busy=false;controls()}
+  }
+  $('publish').onclick=()=>share(false);
+  $('unpublish').onclick=()=>share(true);
+  $('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText($('publicLink').href);$('feedback').textContent='Enlace copiado.'}catch{$('feedback').textContent=$('publicLink').href}};
   function bubble(text, operator) {
     const el = document.createElement('p');
     el.className = operator ? 'bubble operator' : 'bubble';
@@ -127,6 +167,7 @@
       bubble(turn.instruction, true);
       bubble(turn.summary);
     }
+    for(const c of consultations){bubble(c.question,true);bubble(c.summary)}
     if (draft) {
       bubble(draft.instruction, true);
       bubble(draft.state === 'ready' ? draft.summary : 'Preparando la propuesta…');
@@ -134,6 +175,9 @@
     $('messages').scrollTop = $('messages').scrollHeight;
   }
   function controls() {
+    $('consult').disabled=busy||!!draft;
+    $('publish').disabled=busy||!!draft;
+    $('unpublish').disabled=busy;
     const ready = draft?.state === 'ready';
     for (const name of ['proposal','apply','discard']) $(name).disabled = busy || !ready;
     $('discard').hidden = !ready;
@@ -156,7 +200,7 @@
     const previousMode = mode;
     const previousApp = app;
     const previousDraft = draft?.id;
-    ({app, draft, turns} = data);
+    ({app, draft, turns} = data);publication(data.published);
     mode = draft?.state === 'ready' ? 'proposal' : 'current';
     $('title').textContent = app.title;
     document.title = app.title + ' · URUS Brain';
@@ -186,6 +230,7 @@
       ({draft} = await request(editorURL + '/proposals', 'POST', {instruction}));
       $('instruction').value = '';
       $('feedback').textContent = 'Cambio listo para revisar.';
+      latestAnswer=draft.summary;assistant.reply(draft.summary);
       renderChat();
       switchTo('proposal');
     } catch (error) {
@@ -209,6 +254,7 @@
       } else {
         await request(editorURL + '/proposals/' + proposalId, 'DELETE');
       }
+      $('title').textContent=app.title;document.title=app.title+' · URUS Brain';
       draft = null;
       mode = 'current';
       renderChat();

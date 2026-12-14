@@ -155,7 +155,10 @@ aside .out{align-self:flex-start}
       </div>
       <form id="factoryForm" class="hide">
         <label for="factoryIdea">¿Qué plataforma quieres construir?</label>
+        <input id="appBrand" maxlength="70" style="display:block;width:100%;margin:8px 0;padding:12px;border-radius:9px;background:#111;color:#eee;border:1px solid #454039" aria-label="Nombre de la aplicación" placeholder="Nombre de la aplicación · opcional, Factory puede elegirlo">
         <textarea id="factoryIdea" required maxlength="3700" rows="4"></textarea>
+        <div id="factoryAssist" style="display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0"></div>
+        <p style="color:#bdbcb7">Elige referencias si las necesitas. Primero se genera una versión privada. Publicar es opcional.</p>
         <button class="btn" id="factoryBuild" type="submit">Crear plataforma con agentes</button>
         <p id="factoryFeedback" role="status"></p>
       </form>
@@ -387,6 +390,6 @@ aside .out{align-self:flex-start}
 <div id="opsSummary" role="status"></div><div id="opsGrid"><div id="opsList"></div><div id="opsPanel"></div></div>
 </dialog>
 <link rel="stylesheet" href="scan.css?v=4"><script src="scan.js?v=9"></script>
-<script src="app.js?v=16"></script>
+<script src="factory-assist.js?v=1"></script><script src="app.js?v=17"></script>
 </body>
 </html>
