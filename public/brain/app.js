@@ -125,7 +125,7 @@
   }
   setupControl();
   $('openPrompts').onclick=()=>library.open(current?.slug || lastProject?.slug);
-  const businessScan=window.installScan(api,()=>showView('scan',$('businessScan')),async(text,valid)=>{
+  const businessScan=window.installScan(api,()=>showView('scan',null),async(text,valid)=>{
     if(!text.trim()||text.length>3500)throw Error('Revisa el encargo. Máximo 3500 caracteres.');
     if($('factoryIdea').value.trim()&&!confirm('¿Reemplazar el borrador de Factory?'))throw Error('Se conservó el borrador.');
     const project=await getSpecialProject('factory','Factory');
@@ -134,8 +134,7 @@
     $('factoryForm').classList.remove('hide');$('createFactoryApp').setAttribute('aria-expanded','true');
     $('factoryIdea').value=text;$('factoryIdea').focus();
   });
-  $('businessScan').onclick=businessScan.open;
-  $('factoryScan').onclick=businessScan.open;
+
   function showApp() {
     library.load();
     window.openDirection(api);
@@ -147,6 +146,8 @@
       if(/^[a-f0-9-]{36}$/i.test(scanId||'')){
         history.replaceState(null,'',location.pathname);
         businessScan.openCase(scanId);
+      }else if(new URLSearchParams(location.search).get('view')==='expedientes'){
+        businessScan.open();
       }else if (new URLSearchParams(location.search).get('view') === 'factory') {
         history.replaceState(null, '', location.pathname + location.hash);
         document.querySelector('[data-tool="Factory"]').click();
@@ -385,7 +386,7 @@
           if (!status.isConnected || $('directory').classList.contains('hide') ||
               !button.classList.contains('on')) return;
           select(project);
-          if (!$('projects').querySelector('[data-slug="factory"]')) loadProjects();
+          if (!availableProjects.some(p=>p.slug==='factory')) loadProjects();
         }).catch(error => {
           if (status.isConnected) status.textContent = error.message;
         });
@@ -420,7 +421,7 @@
       ideaProject = list.find(p => p.slug === "ideas");
       brainstormingProject = list.find(p => p.slug === "brainstorming");
       rememberProject(list.find(p => p.slug === localStorage.getItem(resumeKey)));
-      list.filter(p => p !== ideaProject && p !== brainstormingProject).forEach(function (p) {
+      list.filter(p => p.slug !== 'factory' && p !== ideaProject && p !== brainstormingProject).forEach(function (p) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'proj'; b.textContent = p.name; b.dataset.slug = p.slug;
         b.addEventListener('click', function () { select(p); });
@@ -444,7 +445,7 @@
     const previousSlug = current?.slug;
     localStorage.setItem(resumeKey, p.slug);
     rememberProject(p);
-    showView('projectView', p === ideaProject ? $('ideas') : p === brainstormingProject ? brainstorming : null);
+    showView('projectView', p.slug==='factory' ? document.querySelector('[data-tool="Factory"]') : p === ideaProject ? $('ideas') : p === brainstormingProject ? brainstorming : null);
     current = p;
     $('chatInput').placeholder = 'Escribe o dicta en ' + p.name + '…';
     $('title').textContent = p.name;
