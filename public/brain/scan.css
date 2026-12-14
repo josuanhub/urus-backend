@@ -1,0 +1,31 @@
+#scan{max-width:1100px;margin:auto;color:#eeeae2;line-height:1.55;overflow-wrap:anywhere}
+#scan *{box-sizing:border-box}
+#scan h2,#scan h3{font-family:Georgia,serif;color:#fff1d1;font-weight:400;line-height:1.18;margin:.5em 0}
+#scan h2{font-size:clamp(27px,4vw,44px)}
+#scan h3{font-size:23px}
+#scan p{margin:8px 0;white-space:pre-line}
+#scan .ey{font-size:11px;color:#dbbe7d;letter-spacing:.18em;font-weight:700}
+#scan .row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+#scan .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+#scan .card{padding:clamp(14px,2vw,23px);background:#171a1b;border:1px solid #333638;border-radius:17px;margin:12px 0}
+#scan .hero{background:linear-gradient(120deg,#112726,#151a1f);border-color:#36504b}
+#scan .muted,#scan small{font-size:14px;color:#bac3c4}
+#scan button,#scan select,#scan input,#scan textarea{background:#101314;color:#eee;border:1px solid #444849;border-radius:9px;padding:11px 13px;font:inherit;max-width:100%}
+#scan button{cursor:pointer;font-size:14px;font-weight:600}
+#scan button:hover,#scan button.sel{border-color:#c8a566;color:#f5d182;background:#30291c}
+#scan button.go{background:#dfbf79;color:#14120c;border-color:#dfbf79}
+#scan button:disabled{opacity:.5}
+#scan label{display:block;margin:13px 0;font-size:14px;color:#d3dcd8}
+#scan label>*{display:block;width:100%;margin-top:6px}
+#scan textarea{min-height:90px;resize:vertical}
+#scan strong,#scan a,#scan [role=status]{color:#86dfcb}
+#scan progress{width:100%;accent-color:#8bdac9;height:7px}
+#scan #bsReport article{break-inside:avoid;padding:14px 0;border-top:1px solid #41484a}
+#scan .metric{font:28px Georgia;color:#93e4d1}
+#scan summary{cursor:pointer;color:#ebca84}
+@media print{
+body:has(#scan:not(.hide)) :is(#app,main,#scan),body:has(#scan:not(.hide)),html:has(#scan:not(.hide)){display:block!important;height:auto!important;overflow:visible!important;padding:0!important;margin:0!important;background:white!important}
+body:has(#scan:not(.hide)) aside,body:has(#scan:not(.hide)) #menuToggle,#scan>.ui,#scan .ui{display:none!important}
+#scan #bsReport,#scan #bsReport *{background:white!important;color:#111!important;font-size:11pt}
+#scan #bsReport h2{font-size:24pt}#scan #bsReport h3{font-size:16pt}
+}

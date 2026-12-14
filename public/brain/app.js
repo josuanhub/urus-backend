@@ -125,6 +125,16 @@
   }
   setupControl();
   $('openPrompts').onclick=()=>library.open(current?.slug || lastProject?.slug);
+  const businessScan=window.installScan(api,()=>showView('scan',$('businessScan')),async(text,valid)=>{
+    if(!text.trim()||text.length>3500)throw Error('Revisa el encargo. Máximo 3500 caracteres.');
+    if($('factoryIdea').value.trim()&&!confirm('¿Reemplazar el borrador de Factory?'))throw Error('Se conservó el borrador.');
+    const project=await getSpecialProject('factory','Factory');
+    if(!valid()||$('scan').classList.contains('hide'))return;
+    select(project);showTab('apps');
+    $('factoryForm').classList.remove('hide');$('createFactoryApp').setAttribute('aria-expanded','true');
+    $('factoryIdea').value=text;$('factoryIdea').focus();
+  });
+  $('businessScan').onclick=businessScan.open;
   function showApp() {
     library.load();
     window.openDirection(api);
@@ -139,6 +149,7 @@
     });
   }
   function showLogin(msg) {
+    businessScan.reset();
     current = null; rememberProject(null);
     resetChat(); chatDrafts.clear(); $('chatInput').value=''; sessionStorage.removeItem('brain_pw'); pw = '';
     $('app').classList.add('hide');
@@ -178,7 +189,7 @@
     resumeProject.textContent = project ? 'Continuar en ' + project.name : '';
   }
   function showView(id, selected) {
-    for (const view of ['home','directory','projectView']) $(view).classList.toggle('hide',view !== id);
+    for (const view of ['home','directory','projectView','scan']) $(view).classList.toggle('hide',view !== id);
     document.querySelectorAll('aside .on').forEach(el => el.classList.remove('on'));
     if (selected) selected.classList.add('on');
     document.querySelector('aside').classList.remove('open');

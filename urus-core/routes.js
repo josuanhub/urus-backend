@@ -96,6 +96,7 @@ module.exports = function osRouter({ pool, openai }) {
   const libraryStore = require('./operator-skills').create(pool, Registry);
   libraryStore.mount(router);
   require('./direction').mount(router, pool, Registry);
+  require('./scan').mount(router,pool,Tools);
   require('./platform-data')(router,pool,wrap);
   require('./platform-editor')(router,pool,wrap,generateFactoryText);
   require('./blueprint')(router,pool);

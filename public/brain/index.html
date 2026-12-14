@@ -112,6 +112,7 @@ aside .out{align-self:flex-start}
     <button id="menuToggle" class="btn ghost" aria-expanded="false" aria-controls="navItems">Menú</button><h1>⬡ URUS Brain</h1>
     <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
     <button class="proj" id="opsOpen">◈　Centro de control</button>
+    <button class="proj" id="businessScan">◇　Business Scan</button>
     <button class="proj" id="daily">◷　Mi día</button>
     <button class="proj" id="openPrompts">▤　Biblioteca de prompts</button>
     <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
@@ -134,6 +135,7 @@ aside .out{align-self:flex-start}
   <button data-google="drive"><i style="--tone:#76dec1">△</i>Drive</button>
   <button id="worldAgents">◈ Agentes</button><button id="worldVoice">◖ Escuchar</button></nav>
   </section>
+   <section class="hide" id="scan" aria-label="Business Scan"></section>
    <section id="directory" class="wrap hide"><h2 id="directoryTitle"></h2><div id="directoryBody"></div></section>
    <div class="wrap hide" id="projectView">
     <p class="breadcrumb">Proyectos <span aria-hidden="true">/</span> <span id="projectCrumb"></span></p><h2 id="title">Proyecto</h2>
@@ -369,6 +371,7 @@ aside .out{align-self:flex-start}
 <button class="btn ghost" id="opsReload">Actualizar</button><button class="btn ghost" id="opsClose">Cerrar</button></header>
 <div id="opsSummary" role="status"></div><div id="opsGrid"><div id="opsList"></div><div id="opsPanel"></div></div>
 </dialog>
-<script src="app.js?v=12"></script>
+<link rel="stylesheet" href="scan.css?v=1"><script src="scan.js?v=1"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
