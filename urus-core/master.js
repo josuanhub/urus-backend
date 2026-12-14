@@ -237,7 +237,7 @@ async function understand({ intent, project = null, library = null }) {
   try {
     const r = await Models.callJSON({
       route: 'planning',
-      messages: [{ role: 'system', content: PLANNER_SYSTEM }, { role: 'user', content: parts.join('\n\n') }],
+      messages: [{ role: 'system', content: [require('./role-pack').profile(1),PLANNER_SYSTEM].filter(Boolean).join('\n') }, { role: 'user', content: parts.join('\n\n') }],
       max_tokens: 1800,
       temperature: 0.2,
     });

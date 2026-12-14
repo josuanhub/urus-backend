@@ -1,10 +1,11 @@
 const { callModel } = require('../urus-gateway');
 
-async function generateFactoryText(prompt, maxTokens) {
+async function generateFactoryText(prompt, maxTokens, ids = []) {
+  const system = require('../urus-core/role-pack').profile(...ids);
   const completion = await callModel({
     provider: 'deepseek',
     model: process.env.FACTORY_DEEPSEEK_MODEL || 'deepseek-flash',
-    messages: [{ role: 'user', content: prompt }],
+    messages: [...(system ? [{role:'system',content:system}] : []), { role: 'user', content: prompt }],
     max_tokens: maxTokens,
     temperature: 0.2,
     thinking: { type: 'disabled' },

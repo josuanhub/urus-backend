@@ -20,7 +20,7 @@ function fixture(){
 function load(file,models){
   const mod={exports:{}};
   const deps={'./registry':R,'./models':models,'./tools':{},'./memory':{embed:async()=>null,personalContext:async()=>[],search:async()=>[],save:async()=>{}}};
-  vm.runInNewContext(fs.readFileSync('urus-core/'+file+'.js','utf8'),{module:mod,process:{env:{}},console,require:k=>deps[k]});
+  vm.runInNewContext(fs.readFileSync('urus-core/'+file+'.js','utf8'),{module:mod,process:{env:{}},console,require:k=>k==='./role-pack'?require('../urus-core/role-pack'):deps[k]});
   return mod.exports;
 }
 test('200 entradas, aislamiento por ámbito, pausa, irrelevantes y máximo seis',async()=>{
@@ -90,7 +90,7 @@ test('Híbrido bloquea el envío directo, exige aprobación y no vuelve a planif
     './operator-skills':{create:()=>({mount(){},prepare:async o=>o,hydrate:async()=>new Map()})}
   };
   const mod={exports:{}};
-  vm.runInNewContext(fs.readFileSync('urus-core/routes.js','utf8'),{require:k=>deps[k],module:mod,console,process:{env:{}},setTimeout,clearTimeout});
+  vm.runInNewContext(fs.readFileSync('urus-core/routes.js','utf8'),{require:k=>k==='./role-pack'?require('../urus-core/role-pack'):deps[k],module:mod,console,process:{env:{}},setTimeout,clearTimeout});
   mod.exports({pool:{query:async sql=>({rows:[],rowCount:sql.includes('INSERT')?1:0})}});
   async function post(path,body){
     const res={code:200,status(n){this.code=n;return this;},json(obj){this.data=obj;this.headersSent=true;}};

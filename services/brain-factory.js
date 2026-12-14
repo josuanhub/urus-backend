@@ -42,15 +42,16 @@ function validate(app) {
 }
 
 async function build({ intent, context, emit, generate, saveTeam }) {
-  async function ask(task, data, tokens) {
-    return parse(await generate(task+'\nResponde en español, sin prólogo ni Markdown. Devuelve exclusivamente JSON válido.\n'+JSON.stringify(data),tokens));
+  async function ask(task, data, tokens, role='master') {
+    const ids = {master:[1],arquitecto:[2,4],constructor:[3],verificador:[8]}[role];
+    return parse(await generate(task+'\nResponde en español, sin prólogo ni Markdown. Devuelve exclusivamente JSON válido.\n'+JSON.stringify(data),tokens,ids));
   }
   const team = await ask('Crea un equipo especializado para este proyecto. Devuelve {arquitecto,constructor,verificador}, cada valor una instrucción operativa específica de 1-3 frases para ese agente.', {intent,context}, 2000);
   if (!roles.every(role=>typeof team?.[role]==='string' && team[role].trim())) throw Error('Equipo incompleto.');
   await saveTeam(team);
   async function act(role, task, data, tokens) {
     await emit('step_start',{agent:role,title:team[role]});
-    const result = await ask(team[role]+'\n'+task,data,tokens);
+    const result = await ask(team[role]+'\n'+task,data,tokens,role);
     await emit('step_done',{step:role});
     return result;
   }

@@ -108,6 +108,7 @@ async function runAgentStep(step, rc) {
     (!step.require_web_evidence || ['web_search', 'web_scrape'].includes(t)));
 
   const system = [
+    require('./role-pack').profile(...require('./role-pack').stepRoles(step,rc.intent)),
     agent.system_prompt,
     skill ? 'SKILL ACTIVA: ' + skill.name + '\n' + skill.instructions : '',
     tools.length ? toolProtocol(tools) : 'En este paso no tienes herramientas: trabaja con la información dada.',
@@ -291,7 +292,7 @@ async function synthesize(rc, plan, issues) {
     'RESULTADOS DE LOS PASOS:\n' + parts,
     issues && issues.length ? 'PROBLEMAS DETECTADOS POR QA — CORRÍGELOS:\n- ' + issues.join('\n- ') : '',
   ].filter(Boolean).join('\n\n');
-  const base = [{ role: 'system', content: SYNTH_SYSTEM }, { role: 'user', content: user }];
+  const base = [{ role: 'system', content: [/moltbook|\borion\b|urus_os/i.test(rc.intent) ? require('./role-pack').profile(1,'legacy') : '', SYNTH_SYSTEM].filter(Boolean).join('\n') }, { role: 'user', content: user }];
   const r = await Models.callRoute('analysis', { messages: base, max_tokens: SYNTH_MAX_TOKENS, temperature: 0.3 });
   let text = String(r.text || '');
   for (let i = 0; i < MAX_CONTINUATIONS && looksCut(text); i++) {
@@ -327,7 +328,7 @@ async function verify(rc, plan, deliverable) {
     const r = await Models.callJSON({
       route: 'verify',
       messages: [
-        { role: 'system', content: QA_SYSTEM },
+        { role: 'system', content: [require('./role-pack').profile(8),QA_SYSTEM].filter(Boolean).join('\n') },
         { role: 'user', content: 'INTENCIÓN: ' + rc.intent + '\n\nRESULTADOS DE LOS PASOS:\n' + clip(steps, 10000) + '\n\nENTREGABLE A VERIFICAR:\n' + clip(deliverable, 14000) },
       ],
       max_tokens: 700,

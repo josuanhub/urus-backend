@@ -15,7 +15,7 @@ async function analyze(data,generate){
  {"resumen_ejecutivo":"dos frases concretas","procesos":[{"nombre":"proceso","flujo":"pasos relatados","friccion":"problema observado","cita":"fragmento literal de la conversación o las notas","hipotesis":"causa posible","intervencion":"acción medible"}],"preguntas_faltantes":["pregunta breve"],"propuesta":"alcance de un piloto, límites y criterio de validación","modulos_sugeridos":["módulo"]}
  Máximo dos procesos, tres preguntas que cambian la decisión y cuatro módulos. No repitas preguntas ya contestadas. Cita literalmente el texto en español. No incluyas datos personales. Datos JSON:
  `+JSON.stringify(data);
- const raw=await generate(prompt,1800);
+ const raw=await generate(prompt,1800,[5,6]);
  const v=JSON.parse(raw.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,''));
  const list=(a,n)=>Array.isArray(a)?a.map(x=>clip(x,240)).filter(Boolean).slice(0,n):[];
  const evidence=[data.transcript,data.notes,data.flow0,data.flow1,data.followup,data.pain0,data.pain1].filter(Boolean);
