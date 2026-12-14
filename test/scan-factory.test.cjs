@@ -31,3 +31,13 @@ test('PDF ejecutivo con cabecera y varias páginas',async t=>{
  assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  assert(bytes.toString('latin1').match(/\/Type \/Page\b/g).length>1);
 });
+test('Scan admite cero o una pregunta y conserva la última aclaración',async()=>{
+ const data=prepare({...input,dialogue:'a'.repeat(1100)+'empresa URUS'});
+ for(const questions of [[],['¿Qué falta?','Otra']]){
+   const result=await analyze(data,async prompt=>{
+     assert(prompt.includes('empresa URUS'));
+     return JSON.stringify({...sample,preguntas_faltantes:questions});
+   });
+   assert.deepEqual(result.questions,questions.slice(0,1));
+ }
+});

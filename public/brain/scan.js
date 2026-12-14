@@ -1,7 +1,7 @@
 'use strict';
 window.installScan=function(api,enter,factory){
  const root=document.getElementById('scan');
- let d={},key='',rev=0,page=0,idx=0,dirty=false,busy=false,session=0,files=[],status;
+ let d={},key='',rev=0,page=0,dirty=false,busy=false,session=0,files=[],status;
  const titles=['Expediente','Entrevista','Diagnóstico','Propuesta','Piloto','Informe'];
  const usd=n=>n==null?'Pendiente':n.toLocaleString('es-PR',{style:'currency',currency:'USD'});
  const fmt=n=>n==null?'Pendiente':Number(n.toFixed(2)).toLocaleString('es-PR');
@@ -48,33 +48,26 @@ window.installScan=function(api,enter,factory){
  function change(){return !dirty||confirm('¿Descartar los cambios sin guardar?')}
  function fresh(santiago){
    if(!change())return;
-   key=crypto.randomUUID();rev=0;idx=0;page=0;
+   key=crypto.randomUUID();rev=0;page=0;
    d=santiago?{santiago:'yes',name:'Santiago · hogar de adultos mayores',sector:'Cuidado de adultos mayores y preparación de protocolos para otros hogares',goal:'Reducir tiempo administrativo sin perder la revisión del responsable.',a0:'Preparación de protocolos',a1:'Contabilidad',notes:'Relato inicial de Josuán, pendiente de validar con Santiago. Busca plantillas y adapta protocolos para otros hogares. También quiere dedicar menos tiempo a la contabilidad. Ya utiliza ChatGPT y Gmail.'}:{name:'Nuevo diagnóstico',a0:'Proceso A',a1:'Proceso B'};
    dirty=true;render();
  }
  function openFile(id,v){
    if(!change())return;
    guard(async valid=>{const x=await call('/'+id+(v?'?rev='+v:''));if(!valid())return;
-     key=id;d=x.doc;rev=v?rev:x.rev;dirty=!!v;page=0;idx=0;render();
+     key=id;d=x.doc;rev=v?rev:x.rev;dirty=!!v;page=0;render();
      if(v)status.textContent='Versión '+v+' recuperada. Guarda para crear una revisión nueva.';
    });
  }
- const qs=[
-   ['flow','Cuéntame el último caso, desde que llegó la solicitud hasta que terminaste.','area'],
-   ['tools','¿Qué herramientas, personas o archivos intervinieron?','area'],
-   ['pain','¿En qué paso perdiste tiempo o repetiste trabajo?','area'],
-   ['example','¿Qué plantilla buscas y qué partes cambian en cada entrega?','area'],
-   ['books','¿Qué consume más tiempo al preparar la contabilidad?','text',['','Ordenar recibos','Transcribir datos','Conciliar movimientos','Preparar informes','Otro']],
-   ['owner','¿Quién comprueba el resultado antes de usarlo o enviarlo?'],
-   ['freq','¿Cuántos casos hiciste el último mes?','number'],
-   ['before','¿Cuántos minutos de trabajo activo tomó cada caso?','number'],
-   ['after','¿Cuántos minutos quedarían por caso, incluyendo revisión? Déjalo vacío si aún no lo sabes.','number'],
-   ['source','¿En qué te basas? Anota la fuente y la fecha, sin datos personales.','area'],
-   ['quality','¿Cómo obtuviste los tiempos?','text',['','Estimación del dueño','Registro del proceso actual','Piloto medido antes y después']],
-   ['risk','¿Qué condición impide automatizar este paso sin revisión?','area']
- ];
- function questions(){
-   return [0,1].flatMap(i=>qs.filter(([k])=>k==='example'?/protocol|plantilla/i.test(d['a'+i]):k==='books'?/contab|factura|recibo/i.test(d['a'+i]):true).map(([k,...rest])=>[i,k+i,...rest]));
+ function optionalData(n,i){
+   const box=el(n,'details');el(box,'summary','Datos opcionales y medición · '+val('a'+i));
+   for(const [key,label,type] of [
+    ['flow','Proceso actual','area'],['pain','Dificultad','area'],['tools','Herramientas'],['owner','Responsable'],
+    ['freq','Casos al mes','number'],['before','Minutos actuales por caso','number'],['after','Minutos previstos por caso','number'],
+    ['source','Fuente y fecha','area'],['risk','Límites y riesgos','area']
+   ])field(box,key+i,label,type);
+   field(box,'quality'+i,'Origen de los tiempos','text',['','Estimación del dueño','Registro del proceso actual','Piloto medido antes y después']);
+   for(const k of ['example','books'])if(d[k+i])field(box,k+i,'Notas anteriores','area');
  }
  function metrics(i){
    const f=num('freq'+i),a=num('before'+i),b=num('after'+i),rate=num('rate');
@@ -103,22 +96,13 @@ window.installScan=function(api,enter,factory){
    return i==null?'Sin ganador cuantificado. Valida fuentes y tiempos de ambos procesos. Ante un empate, compara riesgos y esfuerzo.':'Mayor recuperación de tiempo estimada · '+val('a'+i)+'. Confirma costo, riesgo y viabilidad antes de decidir.';
  }
  function interview(n){
+   if(!analysis()){
+     meeting(n);
+     btn(n,'Continuar sin IA',()=>go(2));
+     return;
+   }
    findings(n);
-   const list=questions();idx=Math.min(idx,list.length-1);
-   const [i,k,q,type,opts]=list[idx];
-   const box=card(n,true);el(box,'div',val('a'+i)+' · '+(idx+1)+' / '+list.length,'ey');
-   const bar=el(box,'progress');bar.max=list.length;
-   const count=el(box,'small');
-   const update=()=>{bar.value=list.filter(a=>d[a[1]]?.trim()).length;count.textContent=bar.value+' respuestas · '+(bar.max-bar.value)+' pendientes'};
-   update();el(box,'h3',q);
-   const input=field(box,k,'Respuesta',type,opts);input.addEventListener('input',update);
-   const r=row(box);
-   btn(r,'Atrás',()=>{idx--;render()}).disabled=!idx;
-   btn(r,idx===list.length-1?'Ver diagnóstico':'Siguiente',()=>{if(idx===list.length-1)page=2;else idx++;render()},'go');
-   btn(r,'Ir a la primera pendiente',()=>{let j=list.findIndex(a=>!d[a[1]]?.trim());if(j<0)page=2;else idx=j;render()});
-   if(window.speechSynthesis)btn(r,'Escuchar pregunta',()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q);u.lang='es-PR';speechSynthesis.speak(u)});
-   small(box,'Puedes saltar cualquier pregunta. Los campos vacíos se conservan como pendientes.');
-   const pick=row(n);[0,1].forEach(j=>btn(pick,val('a'+j),()=>{idx=list.findIndex(x=>x[0]===j);render()},i===j?'sel':''));
+   btn(n,'Ver diagnóstico',()=>go(2));
  }
  let speech;
  function stopMic(){
@@ -161,8 +145,12 @@ window.installScan=function(api,enter,factory){
      if(!confirm('Se enviarán datos del caso, notas, referencias y respuestas a DeepSeek. Consume saldo y actualiza el borrador anterior. ¿Continuar?'))return;
      stopMic();mic.textContent='Reanudar dictado';note.textContent='Analizando la conversación…';
      guard(async valid=>{
-       const data=await call('/factory',{doc:d,approved:true});if(!valid())return;
-       d.analysis=JSON.stringify(data.analysis);d.reviewed='';dirty=true;page=1;idx=0;render();
+       const dialogue=[d.dialogue,d.followup?.trim()&&'Respuesta: '+d.followup.trim()].filter(Boolean).join('\n');
+       if(dialogue.length>12000)throw Error('Las aclaraciones exceden el límite de 12 000 caracteres.');
+       const data=await call('/factory',{doc:{...d,dialogue,followup:''},approved:true});if(!valid())return;
+       if(d.scope && d.scope===analysis()?.scope)d.scope='';
+       d.dialogue=dialogue;d.followup='';
+       d.analysis=JSON.stringify(data.analysis);d.reviewed='';dirty=true;page=1;render();
      }).finally(()=>{note.textContent='';});
    },'go');
    small(a,'Una consulta de IA bajo tu control. Puedes continuar manualmente sin usar saldo.');
@@ -181,13 +169,35 @@ window.installScan=function(api,enter,factory){
    if(v.scope)p(a,'Piloto sugerido · '+v.scope);
    if(v.modules.length)small(a,'Módulos sugeridos · '+v.modules.join(' · '));
    if(client)return;
-   if(v.questions.length){
-     el(a,'h3','Preguntas para continuar');
-     v.questions.forEach((q,i)=>p(a,(i+1)+'. '+q));
-     field(a,'followup','Respuestas complementarias · vuelve a analizar si cambian la propuesta','area');
+   const q=v.questions?.[0];
+   el(a,'h3',q||'Sin preguntas adicionales');
+   if(!q)small(a,'Puedes seguir al diagnóstico o corregir el borrador.');
+   if(d.dialogue){
+     const history=el(a,'details');el(history,'summary','Aclaraciones anteriores');
+     p(history,d.dialogue);
    }
+   const input=field(a,'followup',q?'Tu respuesta o corrección':'Corrección opcional','area');
+   const feedback=small(a,'');feedback.setAttribute('role','status');
+   btn(a,'Reanalizar con mi respuesta',()=>{
+     const reply=input.value.trim();
+     if(!reply){feedback.textContent='Escribe una respuesta o corrección para actualizar el análisis.';input.focus();return}
+     const dialogue=[d.dialogue,q&&'Pregunta: '+q,'Respuesta: '+reply].filter(Boolean).join('\n');
+     if(dialogue.length>12000){feedback.textContent='El historial supera 12 000 caracteres. Resume la respuesta antes de continuar.';return}
+     if(!confirm('Se enviará el expediente actualizado a DeepSeek. Consume saldo. ¿Reanalizar?'))return;
+     feedback.textContent='Actualizando el diagnóstico…';
+     guard(async valid=>{
+       try{
+         const data=await call('/factory',{doc:{...d,dialogue,followup:''},approved:true});
+         if(!valid())return;
+         if(d.scope && d.scope===v.scope)d.scope='';
+         d.dialogue=dialogue;d.followup='';d.reviewed='';
+         d.analysis=JSON.stringify(data.analysis);dirty=true;page=1;render();
+         status.textContent='Análisis actualizado · Guarda el caso para conservarlo.';
+       }catch(e){feedback.textContent='No se actualizó. Conservamos tu respuesta. '+e.message;throw e}
+     });
+   },'go');
    const r=row(a);
-   btn(r,'Aplicar a campos vacíos',()=>{
+   const apply=btn(r,'Aplicar a campos vacíos',()=>{
      v.processes.forEach((x,i)=>{
        if(!d['a'+i]?.trim()||/^Proceso [AB]$/.test(d['a'+i]))d['a'+i]=x.name;
        if(d['a'+i].trim().toLowerCase()!==x.name.trim().toLowerCase())return;
@@ -196,9 +206,16 @@ window.installScan=function(api,enter,factory){
      if(!d.scope?.trim())d.scope=v.scope;
      dirty=true;render();
    });
-   btn(r,d.reviewed==='yes'?'Retirar síntesis del informe':'Confirmar síntesis para el informe',()=>{
+   const include=btn(r,d.reviewed==='yes'?'Retirar del informe':'Confirmar síntesis para el informe',()=>{
      d.reviewed=d.reviewed==='yes'?'':'yes';dirty=true;render();
-   },'go');
+     status.textContent=d.reviewed?'Síntesis incluida · Guarda el caso.':'Síntesis retirada · Guarda el caso.';
+   });
+   const sync=()=>{
+     apply.disabled=include.disabled=!!input.value.trim();
+     if(!d.reviewed)include.textContent='Confirmar síntesis para el informe';
+     feedback.textContent=include.disabled?'Respuesta pendiente de analizar. Pulsa Reanalizar para actualizar el borrador.':'Confirmar solo incluye la síntesis en el informe.';
+   };
+   input.addEventListener('input',sync);sync();
    small(a,'Comprueba las citas, el alcance y los procesos antes de confirmar. Los tiempos y precios se completan por separado.');
  }
  function quote(n){
@@ -245,7 +262,7 @@ window.installScan=function(api,enter,factory){
    field(extra,'a0','Primer proceso');field(extra,'a1','Segundo proceso');
    field(extra,'notes','Notas anonimizadas','area');
    meeting(group);
-   const proceed=row(n);btn(proceed,'Continuar con la entrevista →',()=>go(1),'go');
+   const proceed=row(n);btn(proceed,analysis()?'Revisar análisis →':'Continuar con la entrevista →',()=>go(1),'go');
    small(proceed,'Puedes seguir sin IA y completar las respuestas a mano.');
    const b=el(n,'details',null,'card');el(b,'summary','Investigar la empresa y documentar fuentes');
    field(b,'query','Consulta opcional · si está vacía se usa empresa, municipio y web');
@@ -294,9 +311,7 @@ window.installScan=function(api,enter,factory){
      p(a,'Carga actual · '+fmt(m.hours)+' h/mes. Valor del tiempo recuperado · '+usd(m.money));
      small(a,val('freq'+i)+' casos/mes × ('+val('before'+i)+' − '+val('after'+i)+') minutos ÷ 60. '+(m.measured?'Según piloto declarado.':'Escenario sin validación de piloto.')+(m.delta!==null&&m.delta<=0?' Sin ahorro positivo. Revisar el proceso.':''));
      p(a,'Intervención propuesta · '+recommend(i));
-     const pending=questions().filter(x=>x[0]===i&&!d[x[1]]?.trim());
-     if(pending.length)small(a,'Siguiente pregunta · '+pending[0][2]);
-     if(!report)btn(a,'Revisar respuestas',()=>{idx=questions().findIndex(x=>x[0]===i);page=1;render()});
+     if(!report)optionalData(a,i);
    }
    if(!report)blueprint(n);
    if(!report)btn(n,'Preparar propuesta',()=>{page=3;render()},'go');
@@ -391,8 +406,7 @@ window.installScan=function(api,enter,factory){
    const out=el(n,'section');out.id='bsReport';
    el(out,'div','URUS    /    BUSINESS SCAN     ·    '+new Date().toLocaleDateString('es-PR',{timeZone:'America/Puerto_Rico'}),'ey');
    el(out,'h2',val('name'));p(out,val('sector'));p(out,'Objetivo · '+val('goal'));
-   const missing=questions().filter(x=>!d[x[1]]?.trim()).length;
-   small(out,'Informe de diagnóstico · '+missing+' respuestas pendientes. '+(dirty?'Borrador sin guardar.':'Versión '+rev+'.'));
+   small(out,'Informe de diagnóstico · '+(dirty?'Borrador sin guardar.':'Versión '+rev+'.'));
    p(out,'Referencias · '+val('refs')+'\nEvidencia y límites · '+val('evidence'));
    diagnosis(out,true);
    if(chosen()!=null)blueprint(out);
@@ -502,7 +516,7 @@ window.installScan=function(api,enter,factory){
    small(intro,'Abre un expediente nuevo. Puedes dictar o escribir. Solo se consulta a la IA cuando confirmas el análisis.');
    const start=row(intro);
    btn(start,'Iniciar mi entrevista',()=>{
-     key=crypto.randomUUID();rev=0;idx=0;page=0;
+     key=crypto.randomUUID();rev=0;page=0;
      d={name:'URUS',sector:'Tecnología para empresas e instituciones',goal:'Conseguir el primer piloto de pago',a0:'De conversación a propuesta',a1:'De propuesta a primer cobro'};
      dirty=true;render();
      const input=root.querySelector('[data-field="transcript"]');
