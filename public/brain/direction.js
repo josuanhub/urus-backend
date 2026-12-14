@@ -6,13 +6,25 @@
   let runs=[],projects=[],last='',history=[];
   function guide(){
     const panel=document.createElement('section');
-    panel.innerHTML=`<small>URUS · DIRECCIÓN PERSONAL</small><h3>Josuán, este es tu próximo paso</h3>
-    <p id="lead"></p><div id="moves"></div>
-    <small>Tiempo disponible</small><div id="minutes"></div>
-    <p id="pace"></p><div id="thread" aria-live="polite"></div><div id="suggested"></div>
-    <input id="askDay" maxlength="600" placeholder="Tengo una reunión en una hora. ¿Qué adelanto?" aria-label="Pregunta sobre mi día">
-    <button type="button" class="btn" id="coach">Consultar IA</button>
-    <small>Solo al consultar se envían tu plan, cierre, conversación y encargos recientes al modelo. Puede consumir saldo.</small>`;
+    panel.innerHTML=`<span id="progress"></span><div class="eyebrow">URUS  /  DIRECCIÓN PERSONAL</div>
+    <h3>Josuán, vamos a enfocar tu día.</h3><p id="lead"></p>
+    <div class="daygrid"><div><div class="eyebrow">PRIORIDADES Y SUGERENCIAS</div><div id="moves"></div></div>
+    <div><div class="eyebrow">TIEMPO DISPONIBLE</div><div id="minutes"></div><div id="strip" aria-hidden="true"></div><div id="pace" aria-live="polite"></div></div></div>
+    <div id="thread" aria-live="polite"></div><div id="suggested"></div>
+    <div class="askrow"><input id="askDay" maxlength="600" placeholder="¿Qué puedo adelantar hoy?" aria-label="Pregunta sobre mi día">
+    <button type="button" class="btn" id="coach">Consultar IA</button></div>
+    <small>La consulta comparte el plan, el cierre, el chat y encargos recientes con el modelo y puede consumir saldo.</small>`;
+    function brief(x){
+      const clean=x.replace(/crea una plataforma:\s*/i,'').replace(/\s+/g,' ').trim();
+      return clean.length>84?clean.slice(0,81).replace(/\s+\S*$/,'')+'…':clean;
+    }
+    function card(text,action,fn){
+      const b=button('moves','',fn);
+      b.title=text;
+      for(const [tag,value] of [['b',action==='Añadir'?'+':String($('moves').children.length).padStart(2,'0')],['span',brief(text)],['em',action]]){
+        const el=document.createElement(tag);el.textContent=value;b.append(el);
+      }
+    }
     const edit=document.createElement('details');
     edit.innerHTML='<summary>Editar plan, aprendizaje y cierre</summary>';
     edit.append(...fields.childNodes);
@@ -21,13 +33,15 @@
     function button(parent,label,fn){
       const b=document.createElement('button');
       b.type='button';b.className='btn ghost';b.textContent=label;b.onclick=fn;
-      $(parent).append(b);
+      $(parent).append(b);return b;
     }
     function draw(){
       const ids=pending(), first=ids[0];
-      $('lead').textContent=first!=null?val('t'+first):[0,1,2].some(i=>val('t'+i))?'Prioridades completas. Guarda tu cierre para mañana.':'Elige una sugerencia para empezar.';
+      $('lead').textContent=first!=null?'Empieza por '+brief(val('t'+first)):[0,1,2].some(i=>val('t'+i))?'Prioridades completas. Guarda tu cierre para mañana.':'Elige una sugerencia para empezar.';
+      const total=[0,1,2].filter(i=>val('t'+i)).length;
+      $('progress').textContent=total?(total-ids.length)+' de '+total+' listas':'';
       $('moves').replaceChildren();
-      ids.forEach((i,n)=>button('moves',(n?'Pendiente · ':'Hecho · ')+val('t'+i),()=>{
+      ids.forEach((i,n)=>card(val('t'+i),n?'Subir':'Completar',()=>{
         if(n){
           const a=val('t'+first);$('dir-t'+first).value=val('t'+i);$('dir-t'+i).value=a;
         }else $('done'+i).checked=true;
@@ -36,17 +50,40 @@
       const slot=[0,1,2].find(i=>!val('t'+i));
       if(slot!==undefined){
         const ideas=[val('goal'),val('apply'),last&&'Retomar el cierre · '+last,
-          ...runs.map(r=>(['failed','error'].includes(r.status)?'Resolver fallo · ':'Revisar resultado o avance · ')+r.intent),
+          ...runs.map(r=>(['failed','error'].includes(r.status)?'Resolver fallo · ':'Revisar · ')+r.intent),
           ...projects.map(p=>'Definir la próxima entrega de '+p.name)];
         [...new Set(ideas.filter(Boolean).map(x=>x.slice(0,300)))].filter(x=>![0,1,2].some(i=>val('t'+i)===x)).slice(0,3)
-          .forEach(x=>button('moves','+ '+x,()=>{$('dir-t'+slot).value=x;changed();draw()}));
+          .forEach(x=>card(x,'Añadir',()=>{$('dir-t'+slot).value=x;changed();draw()}));
       }
+      if(!$('moves').children.length&&!total)$('moves').textContent='Abre Editar plan o consulta a URUS para elegir tu primera prioridad.';
     }
     function changed(){dirty=true;msg.textContent='Guarda para conservar tu plan.'}
     edit.oninput=draw;
     draw();
-    for(const [time,plan] of [['30 min','5 min para definir el resultado, 20 para avanzar y 5 para registrar el próximo paso.'],['1 hora','40 min de trabajo, 15 de estudio aplicado y 5 de cierre.'],['Día completo','Empieza por la primera prioridad. Revisa el avance antes de pasar a la siguiente. Reserva 15 min para estudiar y aplicar.']])
-      button('minutes',time,()=>{$('pace').textContent=time+' · '+plan});
+    const key='urus-day-duration';
+    let duration=60;
+    try{duration=Number(localStorage.getItem(key))||60}catch{}
+    const choices=[30,60,120,180,240,300,360,420,480];
+    if(!choices.includes(duration))duration=60;
+    function schedule(n){
+      duration=n;
+      const pauses=n<120?0:Math.floor(n/60)*5;
+      const study=n<60?5:15,close=n<120?5:15;
+      const focus=n-pauses-study-close;
+      $('pace').replaceChildren();$('strip').replaceChildren();
+      for(const [label,m,color] of [['Trabajo enfocado',focus,'#e9c681'],['Pausas',pauses,'#7fd2bd'],['Estudio y práctica',study,'#91afdc'],['Cierre',close,'#b09fc9']]){
+        if(!m)continue;
+        const bar=document.createElement('span');bar.style.flex=String(m);bar.style.background=color;$('strip').append(bar);
+        const row=document.createElement('div'),v=document.createElement('strong');
+        v.textContent=(m>=60?Math.floor(m/60)+' h ':'')+(m%60?m%60+' min':'');
+        row.append(label+' ',v,' ');$('pace').append(row);
+      }
+      [...$('minutes').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i]===n)));
+    }
+    for(const n of choices)button('minutes',n===30?'30 min':n===60?'1 hora':n/60+' horas',()=>{
+      schedule(n);try{localStorage.setItem(key,String(n))}catch{}
+    });
+    schedule(duration);
     function thread(){
       $('thread').textContent=history.map(m=>m.join(' · ')).join('\n\n');
       $('suggested').replaceChildren();
@@ -66,7 +103,7 @@
     $('coach').onclick=async()=>{
       if(busy)return;
       const question=$('askDay').value.trim()||'¿Qué hago primero y por qué?';
-      const context={question,history:history.slice(-4).map(([role,text])=>[role,text.slice(0,650)]),time:$('pace').textContent,last,
+      const context={question,history:history.slice(-4).map(([role,text])=>[role,text.slice(0,650)]),time:duration+' min · '+$('pace').textContent,last,
         plan:['vision','goal','project','study','apply','result'].map(k=>[k,val(k)]),
         pending:pending().map(i=>val('t'+i)),recent:runs.slice(0,4).map(r=>[r.status,r.intent.slice(0,180)])};
       busy=true;fields.inert=true;$('coach').textContent='Pensando…';
@@ -96,7 +133,7 @@
     fields.replaceChildren();
     dirty=false;
     msg.textContent='';
-    $('deskTitle').textContent=mode==='day'?'Mi día · '+doc.day:'Mis habilidades';
+    $('deskTitle').textContent=mode==='day'?'Mi día · '+new Date(doc.day+'T12:00:00').toLocaleDateString('es-PR',{day:'numeric',month:'long'}):'Mis habilidades';
 
     if(mode==='day'){
       for(const [k,l] of Object.entries({vision:'Visión',goal:'Objetivo principal',project:'Proyecto en foco'})) field(k,l,doc[k]);

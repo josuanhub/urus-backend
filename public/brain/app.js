@@ -20,6 +20,109 @@
     if(!project)return false;
     select(project);showTab('run');return true;
   });
+  // Read-only monitor. Never start a run or invoke a model while polling.
+  function setupControl(){
+    const dialog=$('ops'),list=$('opsList'),panel=$('opsPanel'),summary=$('opsSummary');
+    const labels={planning:'Planificando',running:'En curso',pending:'En espera',completed:'Completado',
+      completed_with_issues:'Con observaciones',failed:'Falló',needs_input:'Requiere respuesta'};
+    const active=r=>['planning','running','pending'].includes(r.status);
+    const attention=r=>['failed','needs_input','completed_with_issues'].includes(r.status);
+    let timer,epoch=0,selected=null,rows=[];
+    function add(parent,tag,text){
+      const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+    }
+    function draw(){
+      list.replaceChildren();
+      const filter=$('opsFilter').value;
+      const shown=rows.filter(r=>filter==='all'||(filter==='active'?active(r):attention(r)));
+      if(!shown.some(r=>r.id===selected))selected=shown[0]?.id;
+      if(!shown.length)add(list,'p','Sin encargos para este filtro.');
+      for(const r of shown){
+        const b=add(list,'button','');
+        b.type='button';b.setAttribute('aria-pressed',String(r.id===selected));
+        const project=availableProjects.find(p=>p.id===r.project_id);
+        add(b,'small',(project?.name||'General')+' · '+(labels[r.status]||r.status));
+        add(b,'span',r.intent.slice(0,95));
+        b.onclick=()=>{selected=r.id;refresh(false)};
+      }
+    }
+    function detail(r){
+      panel.replaceChildren();
+      const events=Array.isArray(r.events)?r.events:[];
+      add(panel,'small',(labels[r.status]||r.status)+' · '+new Date(r.updated_at).toLocaleString('es-PR',{timeZone:'America/Puerto_Rico'}));
+      add(panel,'h3',r.intent.slice(0,300));
+      const plan=r.plan||{};
+      const modes={manual:'Manual',auto:'Automático',hybrid:'Híbrido'};
+      if(plan.libraryMode)add(panel,'p',modes[plan.libraryMode]+' · '+plan.libraryScope);
+      if(plan.routingNote)add(panel,'p',plan.routingNote);
+      for(const step of plan.steps||[]){
+        const log=events.filter(e=>e.step===step.id);
+        const end=log.findLast(e=>['step_done','step_failed','step_start'].includes(e.type));
+        const status=end?.type==='step_done'?'Listo':end?.type==='step_failed'?'Falló':
+          end&&active(r)?'En curso':active(r)?'Pendiente':'Sin cierre registrado';
+        const card=add(panel,'article','');
+        add(card,'small',step.id+' · '+step.agent+' · '+status+(end?.ms!=null?' · '+(end.ms/1000).toFixed(1)+' s':''));
+        add(card,'strong',step.title);
+        const op=step.operatorSkill;
+        add(card,'div',op?op.name+' · v'+op.version+' · '+op.reason:step.skill||'Habilidad base');
+        if(step.depends_on?.length)add(card,'div','Depende de '+step.depends_on.join(', '));
+        const tools=log.filter(e=>e.type==='tool_result').map(e=>e.tool+(e.ok?' ✓':' · fallo'));
+        if(tools.length)add(card,'div',tools.join(' · '));
+      }
+      const result=r.result||{};
+      if(result.question)add(panel,'p',result.question);
+      if(result.qa)add(panel,'p',result.qa.skipped?'Calidad sin verificar':result.qa.passed?'Calidad aprobada':'Revisar calidad · '+(result.qa.issues||[]).join(' · '));
+      if(result.elapsed_s!=null)add(panel,'small',result.elapsed_s+' s · '+(result.models_used||[]).join(', '));
+      if(result.deliverable){
+        const details=add(panel,'details','');add(details,'summary','Ver resultado');add(details,'p',result.deliverable);
+      }
+      const p=availableProjects.find(p=>p.id===r.project_id);
+      if(p){
+        const go=add(panel,'button',attention(r)?'Preparar revisión en el proyecto':'Abrir historial');
+        go.className='btn';go.onclick=()=>{
+          if(attention(r)&&$('intent').value.trim()&&!confirm('¿Reemplazar el borrador del encargo?'))return;
+          dialog.close();select(p);showTab(attention(r)?'run':'hist');
+          if(attention(r)){
+            $('intent').value=r.intent;
+            $('skillMode').value='hybrid';
+            $('skillScope').value=plan.libraryScope||'business';
+            $('skillMode').onchange();$('intent').focus();
+          }
+        };
+      }
+    }
+    async function refresh(reload=true){
+      clearTimeout(timer);
+      const ticket=++epoch;
+      try{
+        if(reload){
+          const d=await api('/runs?limit=50');
+          if(ticket!==epoch)return;
+          if(!d.ok)throw Error();
+          rows=d.runs;
+        }
+        summary.textContent=rows.length+' recientes · '+rows.filter(active).length+' activos · '+rows.filter(attention).length+' para revisar';
+        draw();
+        if(!selected){panel.replaceChildren();return}
+        if(panel.dataset.id!==selected){panel.textContent='Cargando…';panel.dataset.id=selected}
+        const d=await api('/run/'+encodeURIComponent(selected));
+        if(ticket!==epoch)return;
+        if(!d.ok)throw Error();
+        detail(d.run);
+      }catch{
+        if(ticket===epoch){panel.textContent='No se pudo actualizar. Revisa la sesión.';list.replaceChildren();summary.textContent='Sin conexión'}
+      }finally{
+        if(ticket===epoch&&dialog.open&&rows.some(active))timer=setTimeout(()=>refresh(),8000);
+      }
+    }
+    $('opsOpen').onclick=()=>{dialog.showModal();refresh()};
+    $('opsClose').onclick=()=>dialog.close();
+    $('opsReload').onclick=()=>refresh();
+    $('opsFilter').onchange=()=>refresh(false);
+    dialog.onclose=()=>{epoch++;clearTimeout(timer);rows=[];selected=null;list.replaceChildren();panel.replaceChildren()};
+  }
+  setupControl();
+  $('openPrompts').onclick=()=>library.open(current?.slug || lastProject?.slug);
   function showApp() {
     library.load();
     window.openDirection(api);
@@ -428,6 +531,7 @@
     var ol = document.createElement('ol');
     (plan.steps || []).forEach(function (st) { var li = document.createElement('li'); li.textContent = st.title + ' (' + st.agent + ')' + skillLabel(st); ol.appendChild(li); });
     if (ol.children.length) box.appendChild(ol);
+    if(plan.routingNote)para('Biblioteca ·',plan.routingNote);
     if (plan.requires_approval) para('Ojo:', 'este plan pide tu aprobación explícita antes de ejecutarse.');
     var tools = document.createElement('div'); tools.className = 'tools';
     if (plan.needs_clarification) {

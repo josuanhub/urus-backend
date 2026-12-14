@@ -111,7 +111,9 @@ aside .out{align-self:flex-start}
   <aside>
     <button id="menuToggle" class="btn ghost" aria-expanded="false" aria-controls="navItems">Menú</button><h1>⬡ URUS Brain</h1>
     <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
+    <button class="proj" id="opsOpen">◈　Centro de control</button>
     <button class="proj" id="daily">◷　Mi día</button>
+    <button class="proj" id="openPrompts">▤　Biblioteca de prompts</button>
     <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
     <div class="group">Proyectos<button id="newProj" aria-label="Nuevo proyecto">＋</button></div>
     <nav id="projects" aria-label="Proyectos"></nav>
@@ -243,10 +245,43 @@ aside .out{align-self:flex-start}
 #desk footer{margin-top:16px;flex-wrap:wrap}#desk textarea{min-height:145px}#deskMsg{color:var(--gold2)}
 #desk .task{margin:6px 0}#desk h2{color:var(--gold2)}
 </style>
+<style>
+#desk{width:min(920px,96vw);max-height:94dvh;padding:0;background:#121414;border:1px solid #44423b;border-radius:24px;box-shadow:0 32px 100px #000b;scrollbar-width:thin}
+#desk header,#desk footer{padding:14px 24px;background:#171919}
+#desk header{border-bottom:1px solid #ffffff12}
+#desk footer{position:sticky;bottom:0;justify-content:flex-end;margin:0;border-top:1px solid #ffffff16}
+#desk #deskTitle{font:normal 23px Georgia;color:#f7e7c8;margin:0}
+#desk section{margin:0;padding:24px;background:radial-gradient(ellipse at 85% 0%,#1a3835,transparent 48%),#121414;border-radius:0}
+#desk h3{margin:7px 0;font:normal clamp(25px,3vw,34px) Georgia;color:#fff5de}
+#desk section small{font-size:12px;line-height:1.5;color:#b5bcb9}
+#desk .eyebrow{color:#dfbf75;letter-spacing:.16em;font-size:11px;font-weight:700}
+#desk .daygrid{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;margin:20px 0}
+#desk .daygrid>div{min-width:0}
+#desk #moves button{display:flex;align-items:center;gap:12px;width:100%;padding:12px;margin:8px 0;background:#ffffff05;border:1px solid #ffffff16;border-radius:13px;color:#f4f1e9;font-weight:500;line-height:1.4;font-size:14px}
+#desk #moves button:hover,#desk #minutes button:hover{border-color:#d7b366}
+#desk #moves b{color:#ebca84;background:#dbc28012;border-radius:9px;padding:7px 9px}
+#desk #moves span{flex:1}
+#desk #moves em{font:500 12px system-ui;color:#8adac9}
+#desk #minutes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+#desk #minutes button{margin:0;padding:10px 2px;text-align:center;color:#deded9;border-radius:10px;border:1px solid #ffffff24;background:#171b1a;font-size:14px}
+#desk #minutes button[aria-pressed=true]{background:#ecd090;color:#17191a;border-color:#ecd090}
+#desk #pace{font-size:14px;line-height:1.65;color:#cfdbd6;margin:12px 0}
+#desk #pace div{display:flex;justify-content:space-between;gap:6px}
+#desk #pace strong{color:#8edcca;font-variant-numeric:tabular-nums}
+#desk #strip{display:flex;gap:3px;height:6px;border-radius:6px;overflow:hidden;margin:12px 0}
+#desk .askrow{display:flex;align-items:center;gap:8px}
+#desk #coach{white-space:nowrap;margin:0}
+#desk #askDay{min-width:0;background:#0c1010;border:1px solid #394440;border-radius:12px;padding:13px}
+#desk #lead{font-size:15px;color:#ced7d3;line-height:1.5}
+#desk details,#deskMsg:not(:empty){padding:0 24px 12px}
+#deskMsg{margin:0}
+#desk #progress{float:right;color:#99decd;font-size:13px}
+@media(max-width:700px){#desk .daygrid{grid-template-columns:1fr;gap:12px;margin:14px 0}#desk section,#desk header,#desk footer{padding:14px}#desk .askrow{flex-wrap:wrap}#desk #coach{width:100%;text-align:center}#desk #deskTitle{font-size:18px}#desk footer button{width:100%}}
+</style>
 <dialog id="desk" aria-labelledby="deskTitle">
 <header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
 <div id="fields"></div><p id="deskMsg" role="status"></p>
-<footer><button id="saveDesk" class="btn">Guardar</button></footer>
+<footer><button id="saveDesk" class="btn">Guardar mi día</button></footer>
 </dialog>
 <style>
 #routing,#skillAgents,.libRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -264,7 +299,7 @@ aside .out{align-self:flex-start}
 #libraryDesk button:disabled{opacity:.5}
 </style>
 <dialog id="libraryDesk" aria-labelledby="libTitle">
-<div class="libRow"><h2 id="libTitle">Mis habilidades</h2><small id="libCount"></small><button id="closeLib" class="btn ghost">Cerrar</button></div>
+<div class="libRow"><h2 id="libTitle">Biblioteca de prompts</h2><small id="libCount"></small><button id="closeLib" class="btn ghost">Cerrar</button></div>
 <form id="skillForm"><label>Proyecto para usar la habilidad<select id="skillTarget"></select></label>
 <input id="skillFind" aria-label="Buscar habilidad" placeholder="Buscar por nombre, categoría o uso">
 <div class="libRow"><select id="skillList" aria-label="Biblioteca"></select><select id="skillHistory" aria-label="Versiones"></select></div>
@@ -279,9 +314,26 @@ aside .out{align-self:flex-start}
 <p id="skillMsg" role="status"></p>
 <div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
 </form></dialog>
-<script src="direction.js?v=7"></script>
+<script src="direction.js?v=10"></script>
 <script src="skills.js?v=7"></script>
-<script src="app.js?v=6"></script>
+<style>
+#ops{margin:auto;width:min(950px,95vw);height:min(720px,92dvh);color:var(--text);background:var(--panel);border:1px solid #51462e;border-radius:18px;padding:20px}
+#ops::backdrop{background:#000b}#ops header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#ops h2{margin-right:auto;color:var(--gold2)}#ops small,#opsSummary{color:var(--gold2);display:block;margin:8px 0}
+#opsGrid{display:grid;grid-template-columns:35% 1fr;gap:16px;height:calc(100% - 110px)}
+#opsList,#opsPanel{overflow:auto;overflow-wrap:anywhere;min-width:0}
+#opsList button,#ops article,#ops select{display:block;color:inherit;background:#111;border:1px solid #38352b;border-radius:10px;padding:12px;text-align:left}
+#opsList button,#ops article{width:100%;margin:0 0 8px;white-space:normal}
+#opsList button[aria-pressed=true]{background:#292316;border-color:var(--gold)}
+#ops summary,#ops button{cursor:pointer}#ops p{white-space:pre-wrap;margin:12px 0}#ops strong{display:block;margin-bottom:5px}
+@media(max-width:650px){#opsGrid{display:block;height:auto}#opsList{max-height:22dvh;margin-bottom:18px}}
+</style>
+<dialog id="ops" aria-labelledby="opsTitle">
+<header><h2 id="opsTitle">Centro de control</h2>
+<select id="opsFilter" aria-label="Filtrar encargos"><option value="all">Recientes</option><option value="active">Activos</option><option value="attention">Para revisar</option></select>
+<button class="btn ghost" id="opsReload">Actualizar</button><button class="btn ghost" id="opsClose">Cerrar</button></header>
+<div id="opsSummary" role="status"></div><div id="opsGrid"><div id="opsList"></div><div id="opsPanel"></div></div>
+</dialog>
+<script src="app.js?v=10"></script>
 </body>
 </html>
-
