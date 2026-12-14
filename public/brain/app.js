@@ -20,7 +20,9 @@
     });
   }
 
+  var library = window.installSkills(api);
   function showApp() {
+    library.load();
     $('login').classList.add('hide');
     $('app').classList.remove('hide');
     loadProjects();
@@ -66,6 +68,8 @@
     });
   }
   function select(p, list) {
+    library.reset();
+    $('planBox').classList.add('hide');
     current = p;
     $('title').textContent = p.name;
     Array.prototype.forEach.call($('projects').children, function (b) { b.classList.toggle('on', b.dataset.slug === p.slug); });
@@ -79,7 +83,7 @@
   function labelFor(ev) {
     switch (ev.type) {
       case 'plan_ready': return 'Plan listo: ' + ev.steps + (ev.steps === 1 ? ' paso' : ' pasos');
-      case 'step_start': return 'Empieza: ' + (ev.title || ev.step);
+      case 'step_start': return 'Empieza: ' + (ev.title || ev.step) + (ev.operatorSkill ? skillLabel(ev) : '');
       case 'tool_call': return 'Usa herramienta: ' + ev.tool;
       case 'step_done': return 'Terminó: ' + ev.step;
       case 'synthesis': return 'Armando el informe final';
@@ -94,14 +98,19 @@
     }
   }
 
-  function startRun(intent) {
+  function startRun(intent, previewId) {
+    var payload = { intent: intent, project: current.slug };
+    if (previewId) payload.preview_id = previewId;
+    else {
+      try { payload.library = library.options(); } catch(e) { setState(e.message); return; }
+    }
     $('planBox').classList.add('hide');
     stop();
     $('run').disabled = true;
     $('result').classList.add('hide'); $('tools').classList.add('hide');
     $('log').textContent = ''; $('log').classList.remove('hide');
     setState('Enviando…');
-    api('/intent', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) })
+    api(previewId ? '/approve' : '/intent', { method: 'POST', body: JSON.stringify(payload) })
       .then(function (d) {
         if (!d || !d.run_id) throw new Error((d && d.error) || 'El servidor no devolvió un número de pedido.');
         setState('Trabajando… suele tardar 1 a 3 minutos.');
@@ -113,29 +122,33 @@
     var intent = $('intent').value.trim();
     if (!intent) { setState('Escribe primero qué quieres hacer.'); return; }
     if (!$('review').checked) { startRun(intent); return; }
-    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Armando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) }).then(function (d) {
-      $('run').disabled = false; setState('');
-      if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent);
-    }).catch(fail);
+    replan(intent);
   });
 
   function replan(intent) {
-    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Ajustando el plan…');
-    api('/plan', { method: 'POST', body: JSON.stringify({ intent: intent, project: current.slug }) }).then(function (d) {
+    var options;
+    try { options=library.options(); } catch(e) { setState(e.message); return; }
+    var project=current.slug;
+    $('planBox').classList.add('hide'); $('run').disabled = true; setState('Preparando el plan…');
+    api('/plan', { method: 'POST', body: JSON.stringify({ intent:intent, project:project, review:true, library:options }) }).then(function (d) {
       $('run').disabled = false; setState('');
-      if (!d || !d.ok) throw new Error((d && d.error) || 'no pude armar el plan');
-      showPlan(d.plan, intent);
+      if (!d || !d.ok) throw new Error((d && d.error) || 'No se pudo preparar el plan');
+      if (!current || current.slug!==project || $('intent').value.trim()!==intent ||
+          JSON.stringify(library.options())!==JSON.stringify(options)) return setState('Cambió el encargo. Revísalo de nuevo.');
+      showPlan(d.plan,intent,d.preview_id);
     }).catch(fail);
   }
 
-  function showPlan(plan, intent) {
+  function skillLabel(st) {
+    var s=st.operatorSkill;
+    return s ? ' · '+s.name+' v'+s.version+' · '+s.reason : ' · '+(st.skill||'estándar');
+  }
+  function showPlan(plan, intent, previewId) {
     var box = $('planBox'); box.textContent = '';
     function para(label, text) { if (!text) return; var q = document.createElement('p'); var b = document.createElement('strong'); b.textContent = label + ' '; q.appendChild(b); q.appendChild(document.createTextNode(text || '')); box.appendChild(q); }
     para('Entendí:', plan.intent_understood); para('Entregaré:', plan.final_deliverable);
     var ol = document.createElement('ol');
-    (plan.steps || []).forEach(function (st) { var li = document.createElement('li'); li.textContent = st.title + ' (' + st.agent + ')'; ol.appendChild(li); });
+    (plan.steps || []).forEach(function (st) { var li = document.createElement('li'); li.textContent = st.title + ' (' + st.agent + ')' + skillLabel(st); ol.appendChild(li); });
     if (ol.children.length) box.appendChild(ol);
     if (plan.requires_approval) para('Ojo:', 'este plan pide tu aprobación explícita antes de ejecutarse.');
     var tools = document.createElement('div'); tools.className = 'tools';
@@ -156,7 +169,7 @@
     }
     else {
       var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Aprobar y ejecutar';
-      ok.addEventListener('click', function () { startRun(intent); }); tools.appendChild(ok);
+      ok.addEventListener('click', function () { if (previewId) startRun(intent,previewId); else setState('Vista previa no disponible. Revisa el plan otra vez.'); }); tools.appendChild(ok);
     }
     var no = document.createElement('button'); no.type = 'button'; no.className = 'btn ghost'; no.textContent = 'Cancelar';
     no.addEventListener('click', function () { box.classList.add('hide'); $('intent').focus(); }); tools.appendChild(no);
@@ -248,6 +261,9 @@
     lastText = r.deliverable || '';
     if (!lastText) { setState('Terminó, pero sin resultado visible.'); return; }
     $('result').innerHTML = md(lastText);
+    ((run.plan && run.plan.steps) || []).filter(function(s){return s.operatorSkill;}).forEach(function(s){
+      var note=document.createElement('p'); note.textContent='Plan · '+s.agent+skillLabel(s); $('result').appendChild(note);
+    });
     $('result').classList.remove('hide'); $('tools').classList.remove('hide');
   }
   $('copy').addEventListener('click', function () {

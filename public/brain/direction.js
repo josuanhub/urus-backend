@@ -41,16 +41,6 @@
       field('study','Estudiar · 15 min',doc.study);
       field('apply','Aplicar hoy',doc.apply);
       field('result','Cierre · qué logré y qué sigue',doc.result);
-    } else {
-      const list=field('list','Biblioteca',String(index),60,[['-1','+ Nueva habilidad'],...doc.skills.map((s,i)=>[String(i),s.name])]);
-      list.onchange=()=>{
-        if(dirty && !confirm('¿Descartar el borrador?')){list.value=String(index);return;}
-        render(Number(list.value));
-      };
-      const skill=doc.skills[index]||{name:'',agent:'strategy',prompt:''};
-      field('name','Nombre',skill.name,60);
-      field('agent','Agente',skill.agent,60,agents.map(a=>[a,a]));
-      field('prompt','Instrucciones · sin claves ni datos sensibles',skill.prompt,3000);
     }
   }
   fields.oninput=e=>{if(e.target.id!=='dir-list'){dirty=true;msg.textContent='Cambios sin guardar';}};
@@ -88,10 +78,6 @@
     if(mode==='day'){
       for(const k of ['vision','goal','project','study','apply','result'])next[k]=val(k);
       next.tasks=doc.tasks.map((_,i)=>({text:val('t'+i),done:!!val('t'+i)&&$('done'+i).checked}));
-    }else{
-      if(!val('name')||!val('prompt')){msg.textContent='Faltan el nombre o las instrucciones.';return;}
-      if(index<0)index=next.skills.length;
-      next.skills[index]={name:val('name'),agent:val('agent'),prompt:val('prompt')};
     }
     busy=true;fields.inert=true;
     try{
@@ -103,16 +89,7 @@
     }catch{msg.textContent='No se confirmó el guardado. Comprueba tu conexión.';}
     finally{busy=false;fields.inert=false;}
   };
-  $('useSkill').onclick=()=>{
-    if(busy||dirty||selected<0){msg.textContent='Guarda o selecciona una habilidad primero.';return;}
-    const s=doc.skills[selected], box=$('intent');
-    const text='[agente:'+s.agent+'] '+s.prompt+'\n\n'+box.value.trim();
-    if(text.length>4000 || box.value.startsWith('[agente:')){msg.textContent='Revisa el encargo anterior antes de añadir otra habilidad.';return;}
-    document.querySelector('[data-tab="run"]').click();
-    box.value=text;$('review').checked=true;
-    dialog.close();box.focus();
-  };
   $('daily').onclick=()=>open('day');
-  $('skillsBtn').onclick=()=>open('skills');
+
   window.openDirection=client=>{api=client;open('day',true);};
 })();

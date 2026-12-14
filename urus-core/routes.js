@@ -101,12 +101,12 @@ module.exports = function osRouter({ pool, openai }) {
   const getRun = async (runId) =>
     (await pool.query(`SELECT * FROM os_runs WHERE id = $1`, [runId])).rows[0] || null;
 
-  async function executeRun(runId, intent, project, approved) {
+  async function executeRun(runId, intent, project, approved, library) {
     const emit = makeEmitter(runId);
     let timer;
     try {
       const work = (async () => {
-        const understood = approved || await Master.understand({ intent, project });
+        const understood = approved || await Master.understand({ intent, project, library });
         await pool.query(`UPDATE os_runs SET plan = $2::jsonb, updated_at = now() WHERE id = $1`,
           [runId, JSON.stringify({ ...understood.plan, warnings: understood.warnings, planner: understood.planner })]);
         await emit('plan_ready', {
@@ -118,9 +118,14 @@ module.exports = function osRouter({ pool, openai }) {
           await finish(runId, 'needs_input', { question: understood.plan.clarifying_question });
           return;
         }
+        if (!approved && library && understood.plan.requires_approval) {
+          await finish(runId, 'needs_input', {question:'Este plan requiere aprobación. Activa la revisión y vuelve a enviarlo.'});
+          return;
+        }
+        const instructions = await libraryStore.hydrate(understood.plan);
         await setStatus(runId, 'running');
         const result = await Loop.runPlan({
-          runId, intent, plan: understood.plan, context: understood.context,
+          runId, intent, plan: understood.plan, context: understood.context, instructions,
           projectId: project ? project.id : null, emit,
         });
         await finish(runId, result.status, result);
@@ -152,6 +157,8 @@ module.exports = function osRouter({ pool, openai }) {
     return { project };
   }
 
+  const libraryStore = require('./operator-skills').create(pool, Registry);
+  libraryStore.mount(router);
   require('./direction').mount(router, pool, Registry);
   router.get('/status', wrap(async (req, res) => {
     const chains = {};
@@ -233,10 +240,15 @@ module.exports = function osRouter({ pool, openai }) {
     if (!intent || intent.length > 4000) return res.status(400).json({ ok: false, error: 'intent requerido (máx 4000 caracteres)' });
     const { project, stop } = await resolveProject(req.body.project || req.body.project_id, res);
     if (stop) return;
-    const u = await Master.understand({ intent, project });
+    const library = await libraryStore.prepare(req.body.library,intent).catch(e=>{
+      if(!e.input)throw e;
+      res.status(400).json({ok:false,error:e.message});
+    });
+    if(res.headersSent)return;
+    const u = await Master.understand({ intent, project, library });
 
     let previewId = null;
-    if (req.body.review === true && !u.plan.needs_clarification) {
+    if ((req.body.review === true || library?.mode === "hybrid") && !u.plan.needs_clarification) {
       prunePreviews();
       if (previews.size >= 128) return res.status(429).json({ ok: false, error: 'Demasiadas vistas previas abiertas. Intenta más tarde.' });
       previewId = crypto.randomUUID();
@@ -294,6 +306,12 @@ module.exports = function osRouter({ pool, openai }) {
     try {
       const { project, stop } = await resolveProject(req.body.project || req.body.project_id, res);
       if (stop) return;
+      if (req.body.library?.mode === 'hybrid') return res.status(400).json({ok:false,error:'Usa /plan y /approve para el modo híbrido.'});
+      const library = await libraryStore.prepare(req.body.library,intent).catch(e=>{
+        if(!e.input)throw e;
+        res.status(400).json({ok:false,error:e.message});
+      });
+      if(res.headersSent)return;
       const ins = await pool.query(
         `INSERT INTO os_runs (project_id, intent, status) VALUES ($1, $2, 'planning') RETURNING id`,
         [project ? project.id : null, intent]
@@ -301,10 +319,10 @@ module.exports = function osRouter({ pool, openai }) {
       const runId = ins.rows[0].id;
       started = true;
       if (req.body.sync === true) {
-        await executeRun(runId, intent, project);
+        await executeRun(runId, intent, project, null, library);
         return res.json({ ok: true, run: await getRun(runId) });
       }
-      executeRun(runId, intent, project);
+      executeRun(runId, intent, project, null, library);
       return res.status(202).json({ ok: true, run_id: runId, status: 'planning', poll: '/v1/os-brain/run/' + runId });
     } finally {
       if (!started) active = Math.max(0, active - 1);

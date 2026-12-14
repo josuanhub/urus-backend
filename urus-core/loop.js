@@ -103,7 +103,7 @@ function priorBlock(step, rc) {
 
 async function runAgentStep(step, rc) {
   const agent = Registry.getAgent(step.agent);
-  const skill = Registry.getSkill(step.skill);
+  const skill = rc.manual && rc.instructions?.has(step.id) ? null : Registry.getSkill(step.skill);
   const tools = (agent.tools || []).filter((t) => Registry.toolStatus(t).ok);
 
   const system = [
@@ -116,6 +116,7 @@ async function runAgentStep(step, rc) {
   const prior = priorBlock(step, rc);
   const user = [
     'OBJETIVO GENERAL DEL OPERADOR: ' + rc.intent,
+    rc.instructions?.has(step.id) ? 'INSTRUCCIONES DEL OPERADOR PARA ESTE PASO:\n' + rc.instructions.get(step.id) : '',
     'TU PASO (' + step.id + '): ' + step.title,
     'INSTRUCCIÓN: ' + step.goal,
     rc.contextText ? 'CONTEXTO:\n' + rc.contextText : '',
@@ -217,7 +218,7 @@ async function runPanel(step, rc) {
 
 async function runStep(step, rc) {
   const t0 = Date.now();
-  await rc.emit('step_start', { step: step.id, agent: step.agent, title: step.title });
+  await rc.emit('step_start', { step: step.id, agent: step.agent, title: step.title, operatorSkill: step.operatorSkill });
   try {
     const agent = Registry.getAgent(step.agent);
     if (!agent) throw new Error("agente '" + step.agent + "' no existe");
@@ -329,9 +330,9 @@ async function verify(rc, plan, deliverable) {
 /**
  * runPlan({ runId, intent, plan, context, projectId, emit }) → resultado final
  */
-async function runPlan({ runId, intent, plan, context, projectId, emit }) {
+async function runPlan({ runId, intent, plan, context, projectId, emit, instructions }) {
   const safeEmit = async (type, data) => { try { await emit(type, data || {}); } catch { /* nunca bloquea */ } };
-  const rc = { runId, intent, projectId, emit: safeEmit, contextText: buildContextText(context || {}), outputs: {} };
+  const rc = { runId, intent, projectId, instructions, manual: plan.libraryMode === "manual", emit: safeEmit, contextText: buildContextText(context || {}), outputs: {} };
   const t0 = Date.now();
 
   await executePlan(plan, rc);
