@@ -278,6 +278,18 @@ aside .out{align-self:flex-start}
 #desk #progress{float:right;color:#99decd;font-size:13px}
 @media(max-width:700px){#desk .daygrid{grid-template-columns:1fr;gap:12px;margin:14px 0}#desk section,#desk header,#desk footer{padding:14px}#desk .askrow{flex-wrap:wrap}#desk #coach{width:100%;text-align:center}#desk #deskTitle{font-size:18px}#desk footer button{width:100%}}
 </style>
+<style>
+#desk .voicebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#desk .voicebar label{margin:0;display:flex;align-items:center;gap:6px;color:#cfdbd6}
+#desk .voicebar input:not([type=checkbox]){width:auto;max-width:100%}
+#desk .voicebar button,#desk #micDay,#desk #eventsDay button{margin:0;background:#1d2926;color:#a6ead8;padding:9px 12px;border-radius:10px;border:1px solid #345049;cursor:pointer}
+#desk #digest{white-space:pre-line;font-size:14px;line-height:1.65;color:#d8dedb}
+#desk #principle{font:italic 17px Georgia;color:#f2d194;margin:12px 0}
+#desk #agendaBox{padding:0;border-block:1px solid #ffffff15}
+#desk #eventsDay>div{font-size:14px;padding:6px 0}
+#desk #eventsDay button{font-size:12px;margin-left:5px}
+#desk #mantraDay{margin-bottom:14px}
+</style>
 <dialog id="desk" aria-labelledby="deskTitle">
 <header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
 <div id="fields"></div><p id="deskMsg" role="status"></p>
@@ -314,7 +326,7 @@ aside .out{align-self:flex-start}
 <p id="skillMsg" role="status"></p>
 <div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
 </form></dialog>
-<script src="direction.js?v=10"></script>
+<script src="direction.js?v=11"></script>
 <script src="skills.js?v=7"></script>
 <style>
 #ops{margin:auto;width:min(950px,95vw);height:min(720px,92dvh);color:var(--text);background:var(--panel);border:1px solid #51462e;border-radius:18px;padding:20px}
