@@ -84,7 +84,7 @@ test('Híbrido bloquea el envío directo, exige aprobación y no vuelve a planif
   const deps={
     './reveal.routes':()=>{},'./studio-auth':()=>{},'./platform-editor':()=>{},'./platform-data':()=>{},'./blueprint':()=>{},'../services/brain-factory':{requested:()=>false},'./chat-attachment':{},'../services/factory-model':{},
     express:{Router:()=>router},crypto:require('node:crypto'),'./registry':R,'./models':{},
-    './tools':{init(){}},'./memory':{init(){}},'./direction':{mount(){}},
+    './tools':{init(){}},'./memory':{init(){}},'./direction':{mount(){}},'./scan':{mount(){}},
     './master':{init(){},understand:async()=>{planned++;return {plan,context:{personal:[],project_memory:[]},planner:{model:'sim'}};}},
     './loop':{runPlan:async opts=>{assert.equal(opts.plan,plan);executed++;return {status:'completed'};}},
     './operator-skills':{create:()=>({mount(){},prepare:async o=>o,hydrate:async()=>new Map()})}
