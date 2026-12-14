@@ -7,7 +7,9 @@
   const zone='America/Puerto_Rico';
   const clock=()=>new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
   let agenda=[],home=[],homeAvailable=false,recognizer,ticker,reading=false;
+  let speechId=0;
   function stopAudio(){
+    speechId++;
     const r=recognizer;recognizer=null;
     if(r)try{r.abort()}catch{}
     if(reading)window.speechSynthesis?.cancel();
@@ -16,15 +18,21 @@
   function narrate(text){
     stopAudio();
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){msg.textContent='Lectura no disponible en este navegador.';return}
-    const voice=new SpeechSynthesisUtterance(text);
+    const token=speechId,parts=String(text).match(/[^.!?\n]+[.!?]?/g)||[];
+    function say(){
+    if(token!==speechId)return;
+    if(!parts.length){reading=false;return}
+    const voice=new SpeechSynthesisUtterance(parts.shift().trim());
     const voices=speechSynthesis.getVoices();
     let pref;
     try{pref=localStorage.getItem('brain.speech.voice')}catch{}
     voice.voice=voices.find(v=>v.voiceURI===pref)||voices.find(v=>v.lang.startsWith('es'))||null;
-    voice.lang=voice.voice?.lang||'es-PR';voice.rate=.98;
-    voice.onend=()=>{reading=false};
-    voice.onerror=e=>{reading=false;if(!['canceled','interrupted'].includes(e.error))msg.textContent='La lectura se bloqueó. Pulsa Escuchar.'};
+    voice.lang=voice.voice?.lang||'es-PR';voice.rate=Number($('rateDay')?.value)||.88;voice.volume=1;
+    voice.onend=say;
+    voice.onerror=e=>{if(token!==speechId)return;reading=false;if(!['canceled','interrupted'].includes(e.error))msg.textContent='La lectura se bloqueó. Pulsa Escuchar.'};
     reading=true;speechSynthesis.speak(voice);
+    }
+    say();
   }
   function welcome(){
     const h=Number(clock().slice(0,2));
@@ -40,6 +48,13 @@
     <div class="voicebar"><button type="button" id="listenDay">▷ Escuchar briefing</button><button type="button" id="stopDay">□ Detener</button><label><input id="voiceDay" type="checkbox"> Leer respuestas</label></div>
     <div id="digest" aria-live="polite"></div><div id="dayFeed"></div><p id="lead"></p>
     <div id="principle"></div>
+    <div class="voicebar"><button id="playPrinciple">Oír principio</button><select id="rateDay" aria-label="Velocidad de lectura"><option value="0.76">Pausada</option><option value="0.88">Clara</option><option value="1">Normal</option></select><label><input id="autoDay" type="checkbox"> Hablar al abrir por la mañana</label></div>
+    <div class="routineGrid"><div><div class="eyebrow">RUTINA DE HOY</div><p id="routineText"></p><button class="btn ghost" id="endDay">Registrar cierre</button></div>
+    <div><div class="eyebrow">APRENDE Y APLICA</div><h4 id="lessonName"></h4><p id="lessonNote"></p><p id="lessonAction"></p>
+    <button class="btn ghost" id="playLesson">Escuchar lección</button><button class="btn ghost" id="assignDay">Añadir al plan</button>
+    <details><summary>Lectura web opcional</summary><small>Tavily puede consumir crédito. Solo se envía el tema del módulo. Revisa la fuente antes de usarla.</small>
+    <label><input id="searchDay" type="checkbox"> Buscar cada mañana al abrir desde las 7</label><button id="findDay" class="btn ghost">Buscar ahora</button></details>
+    <a hidden id="resourceDay" target="_blank" rel="noopener noreferrer"></a></div></div>
     <details id="agendaBox"><summary id="agendaTitle">Agenda</summary>
     <div id="eventsDay"></div>
     <label for="reminderDay">Nuevo recordatorio en Brain</label><input id="reminderDay" maxlength="160" placeholder="Ej. Preparar la propuesta para Santiago">
@@ -49,7 +64,7 @@
     </details>
     <div class="daygrid"><div><div class="eyebrow">PRIORIDADES Y SUGERENCIAS</div><div id="moves"></div></div>
     <div><div class="eyebrow">TIEMPO DISPONIBLE</div><div id="minutes"></div><div id="strip" aria-hidden="true"></div><div id="pace" aria-live="polite"></div></div></div>
-    <div id="thread" aria-live="polite"></div><div id="suggested"></div>
+    <div class="eyebrow">ASISTENTE · RESPUESTAS RÁPIDAS SIN IA</div><div id="quickDay"></div><div id="thread" aria-live="polite"></div><div id="suggested"></div>
     <div class="askrow"><input id="askDay" maxlength="600" placeholder="¿Qué puedo adelantar hoy?" aria-label="Pregunta sobre mi día">
     <button type="button" id="micDay">Dictar</button><button type="button" class="btn" id="coach">Consultar IA</button></div>
     <small>La consulta comparte el plan, el cierre, el chat y encargos recientes con el modelo y puede consumir saldo.</small>`;
@@ -141,6 +156,7 @@
     dialog.refreshBrief=digest;
     agendaView();
     function draw(){
+      if(dialog.open&&dialog.refreshPlan===paintRoutine)paintRoutine();
       digest();
       const ids=pending(), first=ids[0];
       $('lead').textContent=first!=null?'Empieza por '+brief(val('t'+first)):[0,1,2].some(i=>val('t'+i))?'Prioridades completas. Guarda tu cierre para mañana.':'Elige una sugerencia para empezar.';
@@ -187,9 +203,80 @@
       [...$('minutes').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i]===n)));
     }
     for(const n of choices)button('minutes',n===30?'30 min':n===60?'1 hora':n/60+' horas',()=>{
-      schedule(n);try{localStorage.setItem(key,String(n))}catch{}
+      schedule(n);paintRoutine();try{localStorage.setItem(key,String(n))}catch{}
     });
     schedule(duration);
+    const lessons=[
+      ['Investigación empresarial','Una fuente pública sirve para confirmar lo que ofrece un negocio. El tiempo que consume una tarea se confirma con quien la realiza.','Pide el nombre comercial y municipio de Santiago. Identifica una fuente y anota qué falta validar.'],
+      ['Mapa de procesos','Divide el trabajo en entrada, pasos, responsable y resultado. Así puedes localizar dónde se repite un esfuerzo.','Dibuja el recorrido de una solicitud de protocolo desde el primer mensaje hasta la aprobación.'],
+      ['Entrevista adaptativa','Empieza por un caso reciente. La siguiente pregunta debe aclarar algo que cambie tu decisión.','Pregunta a Santiago cómo preparó su último protocolo, cuánto tardó y qué parte tuvo que rehacer.'],
+      ['Inteligencia empresarial','Mide frecuencia y tiempo activo. Las horas recuperables son los casos mensuales por la diferencia de minutos, dividido entre sesenta.','Registra tres tiempos comparables e incluye la revisión humana. Deja en blanco los datos desconocidos.'],
+      ['Diagnóstico y prioridades','Compara el impacto, el riesgo y la calidad de la evidencia antes de elegir un piloto.','Compara protocolos y contabilidad en Business Scan. Escribe qué dato podría cambiar tu prioridad.'],
+      ['Diseño de automatizaciones','Una automatización necesita una entrada clara, una operación y una condición de aceptación.','Prueba una plantilla anónima en Piloto. Deja un campo vacío y comprueba que se detecte.'],
+      ['Propuesta comercial','Una propuesta útil define qué se entregará, quién lo revisará y cómo se medirá el resultado.','Redacta una propuesta de cinco líneas con alcance, precio, plazo, revisión y criterio de éxito.']
+    ];
+    const lesson=lessons[(Math.floor(Date.parse(today())/86400000)+4)%7];
+    const pref=k=>{try{return localStorage.getItem('day.'+k)}catch{return null}};
+    const remember=(k,v)=>{try{localStorage.setItem('day.'+k,v)}catch{}};
+    for(const id of ['autoDay','voiceDay','searchDay']){
+      $(id).checked=pref(id)==='yes';
+      $(id).onchange=()=>remember(id,$(id).checked?'yes':'no');
+    }
+    $('rateDay').value=pref('rate')||'0.88';
+    $('rateDay').onchange=()=>remember('rate',$('rateDay').value);
+    const lessonText=()=>lesson.join('. ');
+    $('lessonName').textContent=lesson[0];
+    $('lessonNote').textContent=lesson[1];
+    $('lessonAction').textContent=lesson[2];
+    $('playLesson').onclick=()=>narrate(lessonText());
+    $('playPrinciple').onclick=()=>narrate($('principle').textContent);
+    $('assignDay').onclick=()=>{
+      if([0,1,2].some(i=>val('t'+i)===lesson[2])){msg.textContent='Ya está en tu plan.';return}
+      const slot=[0,1,2].find(i=>!val('t'+i));
+      if(slot===undefined){msg.textContent='Tus tres prioridades están ocupadas. Puedes editarlas debajo.';return}
+      $('dir-t'+slot).value=lesson[2];changed();draw();$('assignDay').textContent='Añadida · guarda tu día';
+    };
+    function routine(){
+      const study=duration<60?5:15,end=duration<120?5:15,rest=duration<120?0:Math.floor(duration/60)*5;
+      const first=pending()[0],next=first==null?([0,1,2].some(i=>val('t'+i))?'Revisa tu avance y prepara el cierre.':lesson[2]):val('t'+first);
+      return ['Estudia '+study+' minutos. '+(val('study')||lesson[0])+'.',
+        'Reserva '+(duration-study-rest-end)+' minutos de trabajo. Empieza por '+brief(next),
+        rest?'Distribuye '+rest+' minutos de pausas entre bloques.':'',
+        'Cierra en '+end+' minutos. Anota qué terminaste y tu primera acción para mañana.'].filter(Boolean).join('\n');
+    }
+    function paintRoutine(){$('routineText').textContent=routine()}
+    const link=$('resourceDay');
+    const cacheKey='resource.'+today();
+    function resource(item){
+      if(!item||!/^https?:\/\//i.test(item.url))return;
+      link.href=item.url;link.textContent=item.title||item.url;link.hidden=false;
+    }
+    try{resource(JSON.parse(pref(cacheKey)))}catch{}
+    async function lookup(){
+      if(!link.hidden||$('findDay').disabled)return;
+      const control=$('findDay');control.disabled=true;control.textContent='Buscando…';
+      remember('attempt',today());
+      try{
+        const r=await api('/scans/research',{method:'POST',body:JSON.stringify({query:lesson[0]+' guía práctica para pymes en español ejemplos'})});
+        if(!r.ok||!r.items?.length)throw Error();
+        const {url,title}=r.items[0];remember(cacheKey,JSON.stringify({url,title}));resource({url,title});
+        control.textContent='Fuente sugerida';
+      }catch{control.disabled=false;control.textContent='Reintentar búsqueda'}
+    }
+    $('findDay').onclick=lookup;
+    if($('searchDay').checked&&clock()>='07:00'&&pref('attempt')!==today())lookup();
+    $('listenDay').onclick=()=>narrate([welcome(),'Tu principio de hoy.', $('principle').textContent,
+      $('digest').textContent,$('dayFeed').textContent,'Hoy tienes '+duration+' minutos.',routine(),
+      'Lección del día.',lessonText(),link.hidden?'':'Lectura sugerida. '+link.textContent].join(' '));
+    function quick(q,a){
+      history.push(['Tú',q],['URUS',a]);thread();
+      if($('voiceDay').checked)narrate(a);
+    }
+    for(const [label,answer] of [['¿Qué hago ahora?',()=>routine()],['Explícame el módulo',lessonText],['Preparar reunión',()=> 'Pide a Santiago que describa el último caso. Pregunta dónde busca los archivos, cuántas veces lo repite al mes y quién revisa la entrega. Registra las respuestas en Business Scan.']]){
+      button('quickDay',label,()=>quick(label,answer()));
+    }
+    $('endDay').onclick=()=>{edit.open=true;$('dir-result').focus()};
+    dialog.refreshPlan=paintRoutine;paintRoutine();
     function thread(){
       $('thread').textContent=history.map(m=>m.join(' · ')).join('\n\n');
       $('suggested').replaceChildren();
@@ -205,14 +292,27 @@
       $('thread').scrollTop=$('thread').scrollHeight;
     }
     thread();
-    $('askDay').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('coach').click()};
+    $('askDay').onkeydown=e=>{
+      if(e.key!=='Enter'||e.isComposing)return;
+      e.preventDefault();
+      const q=$('askDay').value.trim();
+      if(!q)return;
+      const norm=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      let answer;
+      if(/^(hola|buenos dias|buenas tardes)[!. ]*$/.test(norm))answer=welcome()+' '+routine();
+      else if(/que (estudio|debo estudiar|aprendo)|leccion de hoy/.test(norm))answer=lessonText();
+      else if(/que hago (ahora|hoy)|mi rutina|mi agenda/.test(norm))answer=$('digest').textContent+'\n'+routine();
+      else if(/mi principio|mi mantra/.test(norm))answer=$('principle').textContent;
+      if(answer){$('askDay').value='';quick(q,answer)}
+      else msg.textContent='Para una respuesta personalizada pulsa Consultar IA. Puede consumir saldo.';
+    };
     $('coach').onclick=async()=>{
       if(busy)return;
       stopAudio();$('micDay').textContent='Dictar';
       const question=$('askDay').value.trim()||'¿Qué hago primero y por qué?';
-      const context={question,agenda:upcoming().slice(0,3).map(a=>[a.time,a.text]),history:history.slice(-4).map(([role,text])=>[role,text.slice(0,650)]),time:duration+' min · '+$('pace').textContent,last,
+      const context={question:'Responde como mi asistente personal en español claro. Vincula la respuesta con mi objetivo y tiempo disponible. Dame una acción concreta y cómo comprobar que terminé. '+question,agenda:upcoming().slice(0,3).map(a=>[a.time,a.text]),lesson:lesson.slice(0,2),history:history.slice(-2).map(([role,text])=>[role,text.slice(0,650)]),time:duration+' min · '+$('pace').textContent,last,
         plan:['vision','goal','project','study','apply','result'].map(k=>[k,val(k)]),
-        pending:pending().map(i=>val('t'+i)),recent:runs.slice(0,4).map(r=>[r.status,r.intent.slice(0,180)])};
+        pending:pending().map(i=>val('t'+i)),recent:runs.slice(0,2).map(r=>[r.status,r.intent.slice(0,180)])};
       busy=true;fields.inert=true;$('coach').textContent='Pensando…';
       try{
         const d=await api('/direction/coach',{method:'POST',body:JSON.stringify(context)});
@@ -262,11 +362,11 @@
       field('result','Cierre · qué logré y qué sigue',doc.result);guide();
     }
   }
-  fields.oninput=e=>{if(e.target.id!=='askDay'){dirty=true;msg.textContent='Cambios sin guardar';}};
+  fields.oninput=e=>{if(!['askDay','rateDay','voiceDay','autoDay','searchDay'].includes(e.target.id)){dirty=true;msg.textContent='Cambios sin guardar';}};
   function close(){if(!busy && ((!dirty&&!$('askDay')?.value.trim()) || confirm('¿Salir sin guardar?')))dialog.close();}
   $('dismiss').onclick=close;
   dialog.oncancel=e=>{e.preventDefault();close();};
-  dialog.onclose=()=>{stopAudio();dialog.refreshBrief=null;agenda=[];home=[];history=[];fields.replaceChildren();doc=null;};
+  dialog.onclose=()=>{stopAudio();dialog.refreshBrief=null;dialog.refreshPlan=null;agenda=[];home=[];history=[];fields.replaceChildren();doc=null;};
   async function open(which,auto=false){
     if(dialog.open||busy)return;
     mode=which;
@@ -289,7 +389,8 @@
       while(doc.tasks.length<3)doc.tasks.push({text:'',done:false});
       render();
       if(previous && mode==='day')msg.textContent='Último cierre · '+previous;
-      dialog.showModal();
+      dialog.showModal();dialog.scrollTop=0;
+      if(auto&&$('autoDay').checked&&clock()<'12:00')$('listenDay').click();
       try{if(clock()>='07:00')localStorage.setItem('brain-seen-day',day)}catch{}
     } catch {if(!auto)alert('No se pudo abrir el espacio personal. Verifica la sesión y el servidor.');}
     finally{busy=false;}
