@@ -1,12 +1,10 @@
 #home{position:relative;isolation:isolate;background:#06080d;display:flex;flex-direction:column;min-height:490px;padding-bottom:clamp(16px,4vh,48px);gap:18px;align-items:center;justify-content:center}
 #cosmos{position:relative;width:100%;flex:1;min-height:280px;display:grid;place-items:center;--radius:15vw}
 #planet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#home:not(.lit) #planet,#home:not(.lit) #worldMark,#home.lit #cosmos img{display:none}
-#home #cosmos img{position:absolute}
+#home.lit #cosmos img,#home:not(.lit) #orbitToggle{display:none}
+#home #cosmos img{position:absolute;width:100%;height:100%;max-height:none;object-fit:contain;mix-blend-mode:normal;pointer-events:none;mask-image:radial-gradient(ellipse closest-side,#000 74%,transparent 100%)}
 #cosmos:after{content:"";position:absolute;inset:auto 0 0;height:12%;background:linear-gradient(transparent,#06080d);pointer-events:none}
-#worldMark{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);text-align:center;background:radial-gradient(ellipse closest-side,#02090ff7 15%,#02090fc9 60%,transparent);width:calc(var(--radius)*1.95);padding:calc(var(--radius)*.23) 0;color:#fff3cf;text-shadow:0 0 18px #ffda8066;font:normal calc(var(--radius)*.29) Georgia,serif;letter-spacing:.16em;text-indent:.16em;line-height:1.1}
-#worldMark small{display:block;font:500 max(9px,calc(var(--radius)*.054)) system-ui;letter-spacing:.62em;text-indent:.62em;color:#f4d794;margin-top:.55em}
-#unusLabel{position:absolute;top:7%;font:500 10px system-ui;letter-spacing:.48em;color:#b9caca}
+#unusLabel{position:absolute;top:4%;font:500 clamp(9px,1vw,11px) system-ui;letter-spacing:.48em;color:#b9caca}
 #orbitToggle{position:absolute;right:4%;top:5%;border:1px solid #ffffff25;background:transparent;color:#a9bcbc;border-radius:50%;height:34px;width:34px;cursor:pointer}
 #dock{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:0 10px}
 #dock button,.worldBtn{font:500 14px system-ui;background:#11171e;border:1px solid #ffffff20;color:#eee9de;padding:10px 15px;border-radius:14px;cursor:pointer}

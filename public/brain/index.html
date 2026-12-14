@@ -125,9 +125,9 @@ aside .out{align-self:flex-start}
     <hr><button class="btn ghost out" id="logout" type="button">Salir</button></div>
   </aside><main>
    <section id="home" aria-label="Inicio">
-  <div id="cosmos"><canvas id="planet" aria-hidden="true"></canvas><img src="orb.webp" alt="URUS">
-  <div id="unusLabel">UNUS UNIVERSE</div><button id="orbitToggle" aria-label="Pausar rotación">Ⅱ</button>
-  <div id="worldMark">URUS<small>WORLD</small></div></div>
+  <div id="cosmos" role="group" aria-label="URUS WORLD"><canvas id="planet" aria-hidden="true"></canvas><img src="standby.webp" alt="URUS WORLD">
+  <div id="unusLabel">URUS UNIVERSE</div><button id="orbitToggle" aria-label="Pausar rotación">Ⅱ</button>
+  </div>
   <nav id="dock" aria-label="Conectores">
   <button data-google="gmail"><i style="--tone:#fc9183">M</i>Gmail</button>
   <button data-google="calendar"><i style="--tone:#9bbffe">31</i>Calendar</button>
@@ -335,7 +335,7 @@ aside .out{align-self:flex-start}
 <p id="skillMsg" role="status"></p>
 <div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
 </form></dialog>
-<link rel="stylesheet" href="world.css?v=1">
+<link rel="stylesheet" href="world.css?v=2">
 <dialog id="connectBox" aria-labelledby="serviceHeading">
 <button class="worldBtn" id="closeGoogle" style="float:right">Cerrar</button>
 <h2 id="serviceHeading">Google</h2><p id="scopeInfo"></p>
@@ -348,7 +348,7 @@ aside .out{align-self:flex-start}
 <button class="btn" id="connectGoogle">Autorizar lectura</button><button class="worldBtn" id="forgetGoogle">Limpiar resumen</button>
 <p>La consulta es manual. Solo el resumen queda en esta pestaña hasta recargar o salir. <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Administrar permisos</a></p>
 </dialog>
-<script src="world.js?v=1"></script><script src="connections.js?v=1"></script>
+<script src="world.js?v=2"></script><script src="connections.js?v=1"></script>
 <script src="direction.js?v=12"></script>
 <script src="skills.js?v=12"></script>
 <style>
