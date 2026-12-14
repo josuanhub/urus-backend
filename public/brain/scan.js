@@ -41,9 +41,23 @@ window.installScan=function(api,enter,factory){
    catch(e){if(ticket===session)status.textContent=e.auth?'Tu sesión expiró. Descarga tus notas antes de salir.':e.message}
    finally{if(ticket===session){busy=false;root.inert=false}}
  }
- function save(){stopMic();return guard(async valid=>{
-   const x=await call('',{id:key,rev,doc:d});if(!valid())return;
-   rev=x.rev;dirty=false;files=[{id:key,name:d.name,rev,santiago:d.santiago},...files.filter(f=>f.id!==key)];render();
+ function save(options={}){stopMic();return guard(async valid=>{
+   const {next,notice}=options;
+   if(notice)notice.textContent='Guardando expediente…';
+   try{
+     const x=await call('',{id:key,rev,doc:d});if(!valid())return;
+     if(!Number.isInteger(x.rev))throw Error('El servidor no confirmó el guardado.');
+     rev=x.rev;dirty=false;files=[{id:key,name:d.name,rev,santiago:d.santiago},...files.filter(f=>f.id!==key)];
+     if(next===2){page=2;render()}
+     else{
+       const main=root.closest('main'),top=main?.scrollTop;
+       const expanded=[...root.querySelectorAll('details')].map(node=>node.open);
+       render();
+       root.querySelectorAll('details').forEach((node,i)=>node.open=!!expanded[i]);
+       if(main)main.scrollTop=top;
+     }
+     status.textContent='Guardado · versión '+rev;
+   }catch(e){if(notice)notice.textContent='No se guardó. '+e.message;throw e}
  })}
  function change(){return !dirty||confirm('¿Descartar los cambios sin guardar?')}
  function fresh(santiago){
@@ -85,6 +99,8 @@ window.installScan=function(api,enter,factory){
  }
  function recommend(i){
    const n=val('a'+i);
+   const proposed=d.reviewed==='yes'&&analysis()?.processes.find(x=>x.name===n)?.action;
+   if(proposed)return proposed;
    if(n==='De conversación a propuesta')return 'Registrar la necesidad, preparar una propuesta editable con alcance y precio, y guardar la próxima acción con fecha. Requerir aprobación antes de marcarla como enviada.';
    if(n==='De propuesta a primer cobro')return 'Mostrar propuestas pendientes, fecha de seguimiento y primer pago registrado manualmente. Separar lo cotizado de lo cobrado.';
    if(/protocol|plantilla/i.test(n))return 'Organizar plantillas aprobadas por versión, recoger los datos variables y generar un borrador para revisión del responsable.';
@@ -160,11 +176,24 @@ window.installScan=function(api,enter,factory){
    const v=analysis();if(!v||client&&d.reviewed!=='yes')return;
    const a=client?el(n,'article'):card(n,true);
    el(a,'div',client?'SÍNTESIS DE LA REUNIÓN':'FACTORY   /   BORRADOR PARA REVISAR','ey');
-   if(!client && v.profiles?.at)small(a,'Análisis con IA · 05 Inteligencia empresarial + 06 Arquitectura de soluciones · Una consulta · v'+v.profiles.version+' · '+new Date(v.profiles.at).toLocaleString('es-PR'));
+   if(!client && v.profiles?.at){
+     const meta=el(a,'div',null,'bsTrace');
+     el(meta,'span','05 Inteligencia empresarial');
+     el(meta,'span','06 Arquitectura de soluciones');
+     small(meta,'Una consulta completada · v'+v.profiles.version+' · '+new Date(v.profiles.at).toLocaleString('es-PR'));
+   }
    el(a,'h3',v.summary);
+   const grid=client?a:el(a,'div',null,'cols');
    for(const x of v.processes){
-     el(a,'strong',x.name);
-     p(a,[x.flow,x.pain,x.cite?'«'+x.cite+'»':'Sin cita literal verificada.',x.reason&&'Hipótesis · '+x.reason,x.action&&'Recomendación · '+x.action].filter(Boolean).join('\n'));
+     const box=client?a:el(grid,'section',null,'bsFinding');
+     el(box,'strong',x.name);
+     if(client)p(box,[x.flow,x.pain,x.cite?'«'+x.cite+'»':'Sin cita literal verificada.',x.reason&&'Hipótesis · '+x.reason,x.action&&'Recomendación · '+x.action].filter(Boolean).join('\n'));
+     else{
+       p(box,x.pain||x.flow);
+       if(x.action)p(box,x.action);
+       const details=el(box,'details');el(details,'summary','Evidencia e hipótesis');
+       p(details,[x.flow,x.cite?'«'+x.cite+'»':'Sin cita literal verificada.',x.reason&&'Hipótesis · '+x.reason].filter(Boolean).join('\n'));
+     }
    }
    if(v.scope)p(a,'Piloto sugerido · '+v.scope);
    if(v.modules.length)small(a,'Módulos sugeridos · '+v.modules.join(' · '));
@@ -196,27 +225,50 @@ window.installScan=function(api,enter,factory){
        }catch(e){feedback.textContent='No se actualizó. Conservamos tu respuesta. '+e.message;throw e}
      });
    },'go');
+   const notice=el(a,'div',null,'bsNotice');notice.setAttribute('role','status');
    const r=row(a);
-   const apply=btn(r,'Aplicar a campos vacíos',()=>{
-     v.processes.forEach((x,i)=>{
-       if(!d['a'+i]?.trim()||/^Proceso [AB]$/.test(d['a'+i]))d['a'+i]=x.name;
-       if(d['a'+i].trim().toLowerCase()!==x.name.trim().toLowerCase())return;
-       for(const k of ['flow','pain'])if(!d[k+i]?.trim())d[k+i]=x[k];
+   const normal=t=>(t||'').trim().toLowerCase();
+   function transfer(){
+     let edits=0;
+     const skipped=[];
+     const reserved=new Set();
+     const matches=v.processes.map(x=>[0,1].find(i=>normal(d['a'+i])===normal(x.name)));
+     matches.forEach(i=>{if(i!=null)reserved.add(i)});
+     function fill(k,value){if(value&&!d[k]?.trim()){d[k]=value;edits++}}
+     v.processes.forEach((x,j)=>{
+       let i=matches[j];
+       if(i==null){
+         i=[0,1].find(k=>!reserved.has(k)&&(!d['a'+k]?.trim()||/^Proceso [AB]$/.test(d['a'+k])||
+           (d.name==='URUS'&&['De conversación a propuesta','De propuesta a primer cobro'].includes(d['a'+k])))&&
+           !['flow','pain','freq','before','after','source','owner','risk','tools','example','books','quality'].some(field=>d[field+k]?.trim()));
+         if(i==null){skipped.push(x.name);return}
+         reserved.add(i);d['a'+i]=x.name;edits++;
+       }
+       fill('flow'+i,x.flow);fill('pain'+i,x.pain);
      });
-     if(!d.scope?.trim())d.scope=v.scope;
-     dirty=true;render();
+     fill('scope',v.scope);
+     if(edits)mark();
+     notice.textContent=(edits?edits+' campos actualizados. Guarda el caso.':'No quedan campos compatibles por completar.')+
+       (skipped.length?' Se respetaron procesos existentes. Sin asignar: '+skipped.join(', '):'');
+     return skipped.length===0;
+   }
+   const apply=btn(r,'Aplicar a campos vacíos',transfer);
+   const label=()=>d.reviewed==='yes'?'Retirar del informe':'Confirmar síntesis para el informe';
+   const include=btn(r,label(),()=>{
+     d.reviewed=d.reviewed==='yes'?'':'yes';mark();include.textContent=label();
+     notice.textContent=d.reviewed?'Síntesis incluida. Guarda para conservarla.':'Síntesis retirada del informe.';
    });
-   const include=btn(r,d.reviewed==='yes'?'Retirar del informe':'Confirmar síntesis para el informe',()=>{
-     d.reviewed=d.reviewed==='yes'?'':'yes';dirty=true;render();
-     status.textContent=d.reviewed?'Síntesis incluida · Guarda el caso.':'Síntesis retirada · Guarda el caso.';
-   });
+   const proceed=btn(r,'Confirmar, guardar y ver diagnóstico →',()=>{
+     if(!transfer()&&!confirm(notice.textContent+' ¿Guardar la síntesis con los procesos actuales?'))return;
+     d.reviewed='yes';include.textContent=label();mark();save({next:2,notice});
+   },'go');
    const sync=()=>{
-     apply.disabled=include.disabled=!!input.value.trim();
-     if(!d.reviewed)include.textContent='Confirmar síntesis para el informe';
-     feedback.textContent=include.disabled?'Respuesta pendiente de analizar. Pulsa Reanalizar para actualizar el borrador.':'Confirmar solo incluye la síntesis en el informe.';
+     proceed.disabled=apply.disabled=include.disabled=!!input.value.trim();
+     include.textContent=label();
+     feedback.textContent=include.disabled?'Respuesta pendiente de analizar. Pulsa Reanalizar para actualizar el borrador.':'';
+     notice.textContent=d.reviewed?'Síntesis incluida en el informe.':'Revisa el borrador antes de confirmar.';
    };
    input.addEventListener('input',sync);sync();
-   small(a,'Comprueba las citas, el alcance y los procesos antes de confirmar. Los tiempos y precios se completan por separado.');
  }
  function quote(n){
    const box=card(n);el(box,'h3','Cotización de referencia');
@@ -289,7 +341,16 @@ window.installScan=function(api,enter,factory){
 
  }
  function diagnosis(n,report=false){
-   findings(n,report);
+   if(report)findings(n,true);
+   else{
+     const intro=card(n,true);el(intro,'div','03   /   DIAGNÓSTICO','ey');
+     el(intro,'h2','Diagnóstico de '+val('name'));
+     const v=analysis();
+     if(v)p(intro,v.summary);
+     small(intro,(dirty?'Sin guardar':rev?'Guardado · versión '+rev:'Borrador')+' · '+(d.reviewed==='yes'?'Síntesis incluida en el informe':'Síntesis sin confirmar'));
+     const nav=row(intro);
+     btn(nav,'Volver a la entrevista',()=>go(1));btn(nav,'Preparar propuesta →',()=>go(3),'go');
+   }
    el(n,'h3','¿Dónde conviene intervenir?');p(n,priority());
    if(!report){
      const compare=el(n,'div',null,'cols');
@@ -314,7 +375,7 @@ window.installScan=function(api,enter,factory){
      if(!report)optionalData(a,i);
    }
    if(!report)blueprint(n);
-   if(!report)btn(n,'Preparar propuesta',()=>{page=3;render()},'go');
+
  }
  function chosen(){return d.choice==='A'?0:d.choice==='B'?1:null}
  function budget(n){

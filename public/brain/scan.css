@@ -103,3 +103,11 @@ main:has(#scan:not(.hide)){height:100%;overflow:auto;padding:0 clamp(16px,5vw,90
 #scan .bsCover{min-height:auto}
 #scan .bsCopy{padding:18px 0}
 }
+
+#scan .bsTrace{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#scan .bsTrace span{background:#103530;color:#abebda;border:1px solid #296052;border-radius:20px;font-size:13px;padding:5px 12px}
+#scan .bsTrace p{font-size:12px}
+#scan .bsFinding{background:#111719;border:1px solid #334442;border-radius:16px;padding:20px;min-width:0}
+#scan .bsFinding strong{color:#f1d594;font-size:18px}
+#scan .bsFinding details{margin-top:14px;color:#b8c9c7}
+#scan .bsNotice{padding:12px 14px;background:#182928;border-left:3px solid #6fd6bd;color:#daf7ef;border-radius:5px}
