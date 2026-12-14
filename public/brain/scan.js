@@ -92,6 +92,8 @@ window.installScan=function(api,enter,factory){
  }
  function recommend(i){
    const n=val('a'+i);
+   if(n==='De conversación a propuesta')return 'Registrar la necesidad, preparar una propuesta editable con alcance y precio, y guardar la próxima acción con fecha. Requerir aprobación antes de marcarla como enviada.';
+   if(n==='De propuesta a primer cobro')return 'Mostrar propuestas pendientes, fecha de seguimiento y primer pago registrado manualmente. Separar lo cotizado de lo cobrado.';
    if(/protocol|plantilla/i.test(n))return 'Organizar plantillas aprobadas por versión, recoger los datos variables y generar un borrador para revisión del responsable.';
    if(/contab|factura|recibo/i.test(n))return 'Ordenar comprobantes, marcar documentos incompletos y preparar un resumen para el contable. Mantener aprobación humana antes de registrar movimientos.';
    return 'Centralizar solicitudes, asignar responsable y registrar tiempos, estados y excepciones antes de automatizar.';
@@ -345,6 +347,7 @@ window.installScan=function(api,enter,factory){
        mark();page=2;render();
      });
    }
+   if([d.a0,d.a1].some(name=>/protocol|plantilla/i.test(name))){
    const a=card(n,true);el(a,'h3','Piloto de protocolos');
    small(a,'Solo para preparar borradores. Usa una plantilla aprobada y anonimizada. El texto se procesa en esta pantalla y queda fuera del expediente.');
    const tpl=el(a,'textarea');tpl.placeholder='Pega una plantilla con {{empresa}}, {{fecha}} y {{responsable}}';tpl.style.width='100%';
@@ -362,10 +365,13 @@ window.installScan=function(api,enter,factory){
    btn(r,'Ver borrador',()=>{try{result.textContent=draft()}catch(e){result.textContent=e.message}});
    btn(r,'Descargar TXT',()=>{try{download('Protocolo-borrador.txt',draft())}catch(e){result.textContent=e.message}});
    a.oninput=()=>{result.textContent=''};
+   }
    const b=card(n);el(b,'h3','Encargo para Factory');
    const i=chosen();
    if(i==null){p(b,'Elige A o B en Propuesta para preparar el encargo.');return}
-   const prompt='Crea una plataforma privada para '+val('a'+i)+'. '+recommend(i)+' Alcance: '+val('scope')+'. Incluye estados, responsable, revisión y registro del tiempo antes y después. Usa datos ficticios, sin datos de residentes, sin envíos externos ni operaciones financieras.';
+   const approved=d.reviewed==='yes'?analysis():null;
+   const scope=d.scope?.trim()||approved?.scope||'Pendiente de definir';
+   const prompt='Crea una plataforma privada para el proceso «'+val('a'+i)+'». '+recommend(i)+' Alcance: '+scope+'. Incluye estados, responsable, revisión y registro del tiempo antes y después. Usa datos ficticios, sin información personal, sin envíos externos ni operaciones financieras.';
    const brief=el(b,'textarea');brief.value=prompt;brief.style.width='100%';brief.setAttribute('aria-label','Encargo editable para Factory');
    small(b,'Revisa el texto. Abrir Factory prepara el formulario. La construcción requiere que pulses el botón de crear.');
    btn(b,'Preparar en Factory',()=>guard(async valid=>{if(dirty)throw Error('Guarda el caso antes de abrir Factory.');await factory(brief.value,valid);status.textContent='Encargo preparado.'}));
