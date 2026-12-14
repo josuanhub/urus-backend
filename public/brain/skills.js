@@ -12,7 +12,22 @@ window.installSkills = function(api,chooseProject) {
     <button type="button" class="btn ghost" id="previewBatch">Vista previa</button>
     <button type="button" class="btn" id="saveBatch" disabled>Importar</button>
     <div id="batchInfo" role="status" style="white-space:pre-wrap;max-height:160px;overflow:auto"></div>`;
-  form.before(bulk);
+  const demo=document.createElement('button');
+  demo.id='samplePrompt';demo.type='button';demo.className='worldBtn';
+  demo.textContent='Cargar ejemplo · Diagnóstico de procesos';
+  form.before(demo,bulk);
+  demo.onclick=()=>task(async()=>{
+    if(!discard())return;
+    const name='Diagnóstico de procesos · URUS';
+    const found=items.find(s=>s.name===name&&s.scope==='personal');
+    $('skillFind').value='';filter();
+    if(found){picker.value=found.id;render((await request('/skills/'+found.id)).item);return}
+    picker.value='';
+    render({name,category:'Operaciones',scope:'personal',agents:['strategy','research'].filter(a=>agents.includes(a)),
+      description:'Analizar procesos repetitivos, plantillas y protocolos para detectar oportunidades de automatización.',
+      prompt:'Revisa el proceso descrito por el dueño. Separa hechos de hipótesis. Identifica la tarea repetitiva más costosa, qué evidencia falta y una pregunta para medir frecuencia y duración. Propón una automatización mínima con revisión humana. Calcula horas mensuales solo con datos suficientes y muestra el cálculo. Cierra con una acción concreta para hoy.'});
+    dirty=true;msg.textContent='Ejemplo privado. Guarda la versión y elige Usar en encargo. Solo se ejecuta al aprobar el plan.';
+  });
   let queue=[];
   function resetBatch(){
     queue=[];$('saveBatch').disabled=true;$('batchInfo').textContent='';
@@ -175,6 +190,10 @@ window.installSkills = function(api,chooseProject) {
     if(!current||dirty||busy)return;
     if(!chooseProject($('skillTarget').value)){msg.textContent='Elige un proyecto primero.';return;}
     scope.value=$('editScope').value;mode.value='manual';sync();manual.value=current.id;syncAgent();
+    $('review').checked=true;$('review').onchange();
+    if(!$('intent').value.trim()&&$('skillName').value==='Diagnóstico de procesos · URUS'){
+      $('intent').value='Santiago busca plantillas y adapta protocolos para otros hogares de adultos mayores. ¿Qué parte conviene automatizar primero?';
+    }
     dialog.close();$('intent').focus();
   };
   $('closeLib').onclick=()=>{if(!busy&&discard()&&(!$('batch').value.trim()||confirm('¿Cerrar y descartar el texto de importación?')))dialog.close();};

@@ -124,7 +124,16 @@ aside .out{align-self:flex-start}
     <hr><button class="proj" id="agents">♧　Agentes y habilidades</button>
     <hr><button class="btn ghost out" id="logout" type="button">Salir</button></div>
   </aside><main>
-   <section id="home" aria-label="Inicio"><img src="orb.webp" alt="URUS"></section>
+   <section id="home" aria-label="Inicio">
+  <div id="cosmos"><canvas id="planet" aria-hidden="true"></canvas><img src="orb.webp" alt="URUS">
+  <div id="unusLabel">UNUS UNIVERSE</div><button id="orbitToggle" aria-label="Pausar rotación">Ⅱ</button>
+  <div id="worldMark">URUS<small>WORLD</small></div></div>
+  <nav id="dock" aria-label="Conectores">
+  <button data-google="gmail"><i style="--tone:#fc9183">M</i>Gmail</button>
+  <button data-google="calendar"><i style="--tone:#9bbffe">31</i>Calendar</button>
+  <button data-google="drive"><i style="--tone:#76dec1">△</i>Drive</button>
+  <button id="worldAgents">◈ Agentes</button><button id="worldVoice">◖ Escuchar</button></nav>
+  </section>
    <section id="directory" class="wrap hide"><h2 id="directoryTitle"></h2><div id="directoryBody"></div></section>
    <div class="wrap hide" id="projectView">
     <p class="breadcrumb">Proyectos <span aria-hidden="true">/</span> <span id="projectCrumb"></span></p><h2 id="title">Proyecto</h2>
@@ -326,8 +335,22 @@ aside .out{align-self:flex-start}
 <p id="skillMsg" role="status"></p>
 <div class="libRow"><button class="btn" type="submit">Guardar versión</button><button class="btn ghost" id="applySkill" type="button">Usar en encargo</button></div>
 </form></dialog>
-<script src="direction.js?v=11"></script>
-<script src="skills.js?v=7"></script>
+<link rel="stylesheet" href="world.css?v=1">
+<dialog id="connectBox" aria-labelledby="serviceHeading">
+<button class="worldBtn" id="closeGoogle" style="float:right">Cerrar</button>
+<h2 id="serviceHeading">Google</h2><p id="scopeInfo"></p>
+<details id="googleSetup"><summary>Configurar Google</summary>
+<p>En <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud</a>, habilita Gmail API, Calendar API y Drive API. En tu cliente OAuth web autoriza este origen de JavaScript</p><code id="googleOrigin"></code>
+<p>Usa solo el identificador público del cliente web. Nunca pegues una contraseña ni una clave secreta.</p>
+<input id="googleClient" aria-label="ID público OAuth" placeholder="…apps.googleusercontent.com">
+<button class="worldBtn" id="saveGoogle">Guardar en este navegador</button></details>
+<p role="status" id="googleState"></p><div id="googleFeed"></div>
+<button class="btn" id="connectGoogle">Autorizar lectura</button><button class="worldBtn" id="forgetGoogle">Limpiar resumen</button>
+<p>La consulta es manual. Solo el resumen queda en esta pestaña hasta recargar o salir. <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Administrar permisos</a></p>
+</dialog>
+<script src="world.js?v=1"></script><script src="connections.js?v=1"></script>
+<script src="direction.js?v=12"></script>
+<script src="skills.js?v=12"></script>
 <style>
 #ops{margin:auto;width:min(950px,95vw);height:min(720px,92dvh);color:var(--text);background:var(--panel);border:1px solid #51462e;border-radius:18px;padding:20px}
 #ops::backdrop{background:#000b}#ops header{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -346,6 +369,6 @@ aside .out{align-self:flex-start}
 <button class="btn ghost" id="opsReload">Actualizar</button><button class="btn ghost" id="opsClose">Cerrar</button></header>
 <div id="opsSummary" role="status"></div><div id="opsGrid"><div id="opsList"></div><div id="opsPanel"></div></div>
 </dialog>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

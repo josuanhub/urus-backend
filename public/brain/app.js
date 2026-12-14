@@ -51,6 +51,8 @@
       const events=Array.isArray(r.events)?r.events:[];
       add(panel,'small',(labels[r.status]||r.status)+' · '+new Date(r.updated_at).toLocaleString('es-PR',{timeZone:'America/Puerto_Rico'}));
       add(panel,'h3',r.intent.slice(0,300));
+      const listen=add(panel,'button','Escuchar actividad');listen.className='worldBtn';
+      listen.onclick=()=>playBrainVoice([...panel.querySelectorAll('small,h3,article strong,p')].map(x=>x.textContent).join('. ').slice(0,3000),listen);
       const plan=r.plan||{};
       const modes={manual:'Manual',auto:'Automático',hybrid:'Híbrido'};
       if(plan.libraryMode)add(panel,'p',modes[plan.libraryMode]+' · '+plan.libraryScope);
@@ -166,6 +168,9 @@
   resumeProject.hidden = true;
   resumeProject.onclick = () => { if (lastProject) select(lastProject); };
   $('home').append(resumeProject);
+  $('worldAgents').onclick=()=>$('opsOpen').click();
+  $('worldVoice').onclick=()=>{const b=$('worldVoice');playBrainVoice('Hola, Josuán. Bienvenido a URUS World. '+(lastProject?'Tu último proyecto fue '+lastProject.name+'. ':'')+'En Mi día puedes escuchar tu briefing. En Agentes puedes revisar los encargos.',b)};
+  $('ops').addEventListener('close',()=>stopPlayback());
 
   function rememberProject(project) {
     lastProject = project;
@@ -648,6 +653,8 @@
     lastText = r.deliverable || '';
     if (!lastText) { setState('Terminó, pero sin resultado visible.'); return; }
     $('result').innerHTML = md(lastText);
+    const listen=document.createElement('button');listen.className='worldBtn';listen.textContent='Escuchar resultado';
+    listen.onclick=()=>playBrainVoice(r.deliverable,listen);$('result').prepend(listen);
     ((run.plan && run.plan.steps) || []).filter(function(s){return s.operatorSkill;}).forEach(function(s){
       var note=document.createElement('p'); note.textContent='Plan · '+s.agent+skillLabel(s); $('result').appendChild(note);
     });
@@ -877,10 +884,10 @@
 
   function stopPlayback() {
     if (!playback) return;
-    const { button } = playback;
+    const { button,label } = playback;
     playback = null;
     synth.cancel();
-    button.textContent = 'Escuchar respuesta';
+    button.textContent = label;
   }
 
   function playBrainVoice(text, button) {
@@ -896,13 +903,13 @@
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || 'es-ES';
     utterance.rate = 1.02;
-    const request = { button, utterance };
+    const request = { button, utterance, label:button.textContent };
     playback = request;
     button.textContent = 'Detener voz';
     const finish = error => {
       if (playback !== request) return;
       playback = null;
-      button.textContent = 'Escuchar respuesta';
+      button.textContent = request.label;
       if (error) $('chatInfo').textContent = 'El navegador no pudo usar esa voz. Prueba otra voz de lectura.';
     };
     utterance.onend = () => finish(false);
