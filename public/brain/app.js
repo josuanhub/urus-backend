@@ -122,6 +122,7 @@
     dialog.onclose=()=>{epoch++;clearTimeout(timer);rows=[];selected=null;list.replaceChildren();panel.replaceChildren()};
   }
   setupControl();
+  $('openPrompts').onclick=()=>library.open(current?.slug || lastProject?.slug);
   function showApp() {
     library.load();
     window.openDirection(api);
