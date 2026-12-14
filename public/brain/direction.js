@@ -38,7 +38,7 @@
     panel.innerHTML=`<span id="progress"></span><div class="eyebrow">URUS  /  DIRECCIÓN PERSONAL</div>
     <h3 id="hello"></h3>
     <div class="voicebar"><button type="button" id="listenDay">▷ Escuchar briefing</button><button type="button" id="stopDay">□ Detener</button><label><input id="voiceDay" type="checkbox"> Leer respuestas</label></div>
-    <div id="digest" aria-live="polite"></div><p id="lead"></p>
+    <div id="digest" aria-live="polite"></div><div id="dayFeed"></div><p id="lead"></p>
     <div id="principle"></div>
     <details id="agendaBox"><summary id="agendaTitle">Agenda</summary>
     <div id="eventsDay"></div>
@@ -74,7 +74,7 @@
       b.type='button';b.className='btn ghost';b.textContent=label;b.onclick=fn;
       $(parent).append(b);return b;
     }
-    $('hello').textContent=welcome();
+    $('hello').textContent=welcome();$('dayFeed').textContent=window.brainFeed?.()||'';
     $('dateDay').value=today();
     $('mantraDay').value=doc.mantra||'';
 
@@ -122,7 +122,7 @@
       agenda.push({text,date,time,daily:$('repeatDay').checked,done:''});$('reminderDay').value='';changed();agendaView();draw();
     };
     $('mantraDay').oninput=digest;
-    $('listenDay').onclick=()=>narrate([welcome(),$('digest').textContent,$('lead').textContent,'Tiempo disponible, '+duration+' minutos.',$('principle').textContent].join(' '));
+    $('listenDay').onclick=()=>narrate([welcome(),$('digest').textContent,$('dayFeed').textContent,$('lead').textContent,'Tiempo disponible, '+duration+' minutos.',$('principle').textContent].join(' '));
     $('stopDay').onclick=()=>{stopAudio();$('micDay').textContent='Dictar'};
     const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
     $('micDay').disabled=!Rec;
