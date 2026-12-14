@@ -103,8 +103,9 @@ function priorBlock(step, rc) {
 
 async function runAgentStep(step, rc) {
   const agent = Registry.getAgent(step.agent);
-  const skill = Registry.getSkill(step.skill);
-  const tools = (agent.tools || []).filter((t) => Registry.toolStatus(t).ok);
+  const skill = rc.manual && rc.instructions?.has(step.id) ? null : Registry.getSkill(step.skill);
+  const tools = (agent.tools || []).filter((t) => Registry.toolStatus(t).ok &&
+    (!step.require_web_evidence || ['web_search', 'web_scrape'].includes(t)));
 
   const system = [
     agent.system_prompt,
@@ -116,6 +117,7 @@ async function runAgentStep(step, rc) {
   const prior = priorBlock(step, rc);
   const user = [
     'OBJETIVO GENERAL DEL OPERADOR: ' + rc.intent,
+    rc.instructions?.has(step.id) ? 'INSTRUCCIONES DEL OPERADOR PARA ESTE PASO:\n' + rc.instructions.get(step.id) : '',
     'TU PASO (' + step.id + '): ' + step.title,
     'INSTRUCCIÓN: ' + step.goal,
     rc.contextText ? 'CONTEXTO:\n' + rc.contextText : '',
@@ -124,6 +126,14 @@ async function runAgentStep(step, rc) {
 
   const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
   const toolsUsed = [];
+  const sources = new Map();
+  function finishResearch(result) {
+    if (!step.require_web_evidence) return result;
+    if (!sources.size) throw new Error('La investigación quedó pendiente: el agente no obtuvo fuentes web.');
+    const evidence = [...sources.values()];
+    return { ...result, sources: evidence, output: result.output + '\n\nFuentes registradas por las herramientas:\n' +
+      evidence.map(source => '- ' + source.label + ' — ' + source.url).join('\n') };
+  }
   const models = new Set();
   let nudges = 0;
 
@@ -146,13 +156,13 @@ async function runAgentStep(step, rc) {
           round--; // insistir no gasta el presupuesto de herramientas (está acotado por MAX_NUDGES)
           continue;
         }
-        return { output: r.text, incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
+        return finishResearch({ output: r.text, incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') });
       }
-      return { output: r.text, tools_used: toolsUsed, model: [...models].join(', ') };
+      return finishResearch({ output: r.text, tools_used: toolsUsed, model: [...models].join(', ') });
     }
 
     if (round === MAX_TOOL_ROUNDS) {
-      return { output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') };
+      return finishResearch({ output: 'No pude completar este paso: el agente siguió pidiendo herramientas después de agotar su presupuesto.', incomplete: true, tools_used: toolsUsed, model: [...models].join(', ') });
     }
 
     messages.push({ role: 'assistant', content: r.text });
@@ -165,6 +175,15 @@ async function runAgentStep(step, rc) {
     await rc.emit('tool_call', { step: step.id, tool: call.tool, input: clip(call.input, 200) });
     const t0 = Date.now();
     const res = await Tools.run(call.tool, call.input, { projectId: rc.projectId, runId: rc.runId, agent: step.agent });
+    if (step.require_web_evidence && res.ok) {
+      const hits = call.tool === 'web_search' ? (res.data?.results || []) :
+        call.tool === 'web_scrape' && res.data?.url ? [{url:res.data.url, title:'Página abierta'}] : [];
+      for (const hit of hits) {
+        if (!/^https?:\/\/[^\s]+$/i.test(hit.url)) continue;
+        if (call.tool === 'web_search' && sources.has(hit.url)) continue;
+        sources.set(hit.url, { url: hit.url, label: call.tool === 'web_search' ? 'Extracto: ' + hit.title : 'Página abierta' });
+      }
+    }
     toolsUsed.push(res.ok ? { tool: call.tool, ok: true, ms: Date.now() - t0 } : { tool: call.tool, ok: false, ms: Date.now() - t0, error: res.error });
     await rc.emit('tool_result', { step: step.id, tool: call.tool, ok: res.ok, ...(res.ok ? {} : { error: res.error }) });
 
@@ -217,7 +236,7 @@ async function runPanel(step, rc) {
 
 async function runStep(step, rc) {
   const t0 = Date.now();
-  await rc.emit('step_start', { step: step.id, agent: step.agent, title: step.title });
+  await rc.emit('step_start', { step: step.id, agent: step.agent, title: step.title, operatorSkill: step.operatorSkill });
   try {
     const agent = Registry.getAgent(step.agent);
     if (!agent) throw new Error("agente '" + step.agent + "' no existe");
@@ -315,6 +334,7 @@ async function verify(rc, plan, deliverable) {
       temperature: 0.1,
     });
     const j = r.json || {};
+    if(typeof j.passed!=="boolean")throw Error("Veredicto incompleto");
     return {
       passed: j.passed !== false,
       issues: Array.isArray(j.issues) ? j.issues.map(String).slice(0, 6) : [],
@@ -329,9 +349,9 @@ async function verify(rc, plan, deliverable) {
 /**
  * runPlan({ runId, intent, plan, context, projectId, emit }) → resultado final
  */
-async function runPlan({ runId, intent, plan, context, projectId, emit }) {
+async function runPlan({ runId, intent, plan, context, projectId, emit, instructions }) {
   const safeEmit = async (type, data) => { try { await emit(type, data || {}); } catch { /* nunca bloquea */ } };
-  const rc = { runId, intent, projectId, emit: safeEmit, contextText: buildContextText(context || {}), outputs: {} };
+  const rc = { runId, intent, projectId, instructions, manual: plan.libraryMode === "manual", emit: safeEmit, contextText: buildContextText(context || {}), outputs: {} };
   const t0 = Date.now();
 
   await executePlan(plan, rc);
@@ -369,6 +389,14 @@ async function runPlan({ runId, intent, plan, context, projectId, emit }) {
     } catch (e) {
       console.warn('[OS loop] corrección falló:', e.message);
     }
+  }
+  if (plan.steps.some(step => step.require_web_evidence && (qa.skipped || rc.outputs[step.id]?.incomplete))) {
+    qa.passed = false;
+    qa.issues.push('La investigación o su revisión de calidad quedó incompleta.');
+  }
+  if(qa.skipped){
+    qa.passed=false;
+    qa.issues=[...(qa.issues||[]),'No se pudo verificar la calidad. Revisa el resultado.'];
   }
   qa.revised = revised;
 
