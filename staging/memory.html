@@ -1,0 +1,31 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>URUS · Memoria de prueba</title>
+<style>body{background:#100f0c;color:#ede6d8;font:17px/1.5 system-ui;margin:6vh auto;padding:0 5%;max-width:680px}input,button{font:inherit;border:1px solid #795f32;padding:10px;border-radius:8px;margin:.4em 0}input{width:94%;background:#191712;color:inherit}button{background:#e6c878;cursor:pointer}a,h2{color:#e6c878}h1,h2{font-family:Georgia;font-weight:400}li{overflow-wrap:anywhere}</style>
+<a href="/brain/">← Brain</a><h1>Memoria de prueba</h1>
+<p>Usa datos ficticios. Se guardan en la base de ensayo. No se consume IA.</p>
+<label>Nota de Chat<input id="note" placeholder="Santiago pidió protocolos"></label>
+<button id="save">Guardar nota</button> <button id="pin" disabled>Fijar en el núcleo</button>
+<h2>Recuperar desde Brain</h2>
+<label>Palabra de cuatro letras o más<input id="query" placeholder="Santiago"></label>
+<button id="search">Buscar</button><p role="status" id="status"></p><ul id="results"></ul>
+<script>
+const $=id=>document.getElementById(id);
+let last;
+async function post(url,body){
+ const r=await fetch('/v1/'+url,{method:'POST',headers:{'Content-Type':'application/json','x-studio-password':sessionStorage.getItem('brain_pw')||''},body:JSON.stringify(body)});
+ if(!r.ok)throw Error(r.status===401?'Entra primero en Brain.':'Revisa los datos e inténtalo de nuevo.');
+ return r.json();
+}
+function bind(id,fn){$(id).onclick=async()=>{try{await fn()}catch(e){$('status').textContent=e.message}}}
+bind('save',async()=>{
+ const r=await post('urus/learn',{content:$('note').value.slice(0,800)});
+ last=r.ids[0];$('pin').disabled=!last;$('status').textContent=last?'Guardada':'Escribe una nota más extensa.';
+});
+bind('pin',async()=>{await post('urus/memory/pin',{id:last,core:true});$('status').textContent='Nota fijada';});
+bind('search',async()=>{
+ const r=await post('recall',{message:$('query').value});$('results').replaceChildren();
+ for(const [label,list] of [['Núcleo',r.core],['Coincidencia',r.knowledge]])for(const x of list){
+ const li=document.createElement('li');li.textContent=label+' · '+x.content;$('results').append(li);}
+ $('status').textContent='Notas del núcleo y coincidencias por texto';
+});
+</script></html>
