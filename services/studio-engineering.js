@@ -343,21 +343,6 @@ async function runJob({repo,input,generate,event,guard}){
 function mount(router,pool,generate,repo=git()){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
- if(process.env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0'&&process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&process.env.STUDIO_EDIT_BRANCH===BASE){
-  setTimeout(async()=>{
-   try{
-    const checks=[...await Runner.run('sintaxis'),...await Runner.run('trazabilidad')];
-    const local=await require('node:fs/promises').readFile(__filename,'utf8');
-    let full=false;
-    await runJob({repo,input:{goal:'Mejora la trazabilidad RUN GOVERN REPLAY AUDIT',paths:[],mode:'edit',limit:2,verifyGoal:true,atlas},guard:async()=>{},event:async()=>{},generate:async prompt=>{
-     const data=JSON.parse(prompt.slice(prompt.indexOf('{"goal":')));
-     full=data.readOnly.includes(Runner.engine)&&data.context[Runner.engine].blocks[0].code===local&&!!data.context[Runner.timeline];
-     return JSON.stringify({diagnosis:'Validación interna sin solicitud al proveedor'});
-    }});
-    console.info('STUDIO_VERIFY_8','checks',checks.length,'backend_complete',full,'editable',allowed(Runner.engine));
-   }catch(e){console.warn('STUDIO_VERIFY_8','error',clean(e))}
-  },4000);
- }
  Observability.capture();
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),
