@@ -112,6 +112,7 @@ module.exports = function osRouter({ pool, openai }) {
   require('./direction').mount(router, pool, Registry);
   require('./scan').mount(router,pool,Tools);
   require('./scan-factory').mount(router,generateFactoryText);
+  require('../services/studio-engineering').mount(router,pool,generateFactoryText);
   require('../services/client-zero').mount(router,pool);
   require('./platform-data')(router,pool,wrap);
   require('./platform-editor')(router,pool,wrap,generateFactoryText);

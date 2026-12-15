@@ -96,4 +96,4 @@ async function planStudioProduct(request, generateText) {
   return { plan };
 }
 
-module.exports = { planStudioTask, planStudioProduct };
+module.exports = { terms, planStudioTask, planStudioProduct };
