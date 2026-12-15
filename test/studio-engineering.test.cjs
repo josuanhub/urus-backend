@@ -45,3 +45,22 @@ test('GitHub solo crea referencias de revisión tras verificar la base',async()=
  await api.commit({base:'base',files:source,id:'demo'});
  assert.equal(JSON.parse(calls.at(-1)[2]).ref,'refs/heads/studio/revision-demo');assert.equal(calls.filter(c=>c[1]==='POST').length,3);
 });
+test('Jarvis prioriza el controlador y la decisión; el ejemplo nuevo no arrastra archivos',async()=>{
+ const files=['public/jarvis/index.html','routes/jarvis-panels.js','routes/controllers/jarvis.controller.js','routes/decision.routes.js','routes/jarvis.routes.js'];
+ assert.deepEqual(select(files,'jarvis no responde whatsapp').slice(0,2),files.slice(2,4));
+ const result=await runJob({repo:{catalog:async()=>({files,occupied:[],sha:'test'}),read:async()=>assert.fail()},input:{mode:'edit',paths:[],limit:1,create:path,goal:'jarvis'},generate:async()=>JSON.stringify({plan:'crear',edits:[{path,before:'',after:'function sumar(a,b){return a+b}'}],cases}),event:async()=>{},guard:async()=>{}});
+ assert.equal(result.create,path)
+});
+test('diagnosticar no invoca un modelo ni entrega archivos para commit',async()=>{
+ const r=await runJob({repo,input:{goal:'suma',mode:'diagnose',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:()=>assert.fail()});
+ assert(r.report);assert(!r.files);
+});
+test('los ajustes conservan el cambio original y verifican la nueva versión',async()=>{
+ const opts={repo,input:{goal:'suma',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:async()=>answer('a+b')};
+ const proposal=await runJob(opts);
+ const result=await runJob({...opts,input:{...opts.input,previous:{id:'prev',goal:'suma',proposal}},generate:async()=>JSON.stringify({plan:'ajuste',edits:[{path,before:'a+b',after:'(a+b)'}],cases})});
+ assert.equal(result.diff.length,2);assert.equal(result.previous,'prev');assert.match(result.files[path],/return \(a\+b\)/)
+});
+test('el fallo del proveedor no filtra la instrucción o la clave',async()=>{
+ await assert.rejects(runJob({repo,input:{goal:'suma',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:async()=>{throw Error('429 DATO_PRIVADO')}}),e=>e.message.includes('Límite')&&!e.message.includes('DATO_PRIVADO'))
+});

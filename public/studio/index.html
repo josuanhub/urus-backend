@@ -984,6 +984,7 @@ async function login() {
       document.getElementById('app').style.display = 'flex';
       document.getElementById('input').focus();
       loadStudioMemory();
+      document.getElementById("engineeringOpen").click();
     } catch {
       const inp = document.getElementById('pwd-input');
       inp.classList.add('error');
@@ -1002,7 +1003,7 @@ async function login() {
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
       <div id="welcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text3);padding:40px;">
-        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">MODO: ${name.toUpperCase()} — contexto cargado</p>
+        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">${name} · Escribe tu pregunta abajo o abre Ingeniería para trabajar con el código.</p>
       </div>`;
     stopTTS();
   }
@@ -1972,7 +1973,7 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=1"></script>
+<script src="engineering.js?v=2"></script>
 </body>
 </html>
 
