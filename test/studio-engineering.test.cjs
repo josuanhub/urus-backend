@@ -136,3 +136,31 @@ test('registra proveedor y rechaza una propuesta de varios archivos sin pruebas 
  await assert.rejects(runJob({repo:{catalog:async()=>({files,sha:'test'}),read:async()=>source[path]},input:{provider:'original',goal:'sumar',paths:files,limit:1},guard:async()=>{},event:async(...e)=>events.push(e),generate:async()=>JSON.stringify({plan:'suma',edits:files.map(f=>({path:f,before:'a-b',after:'a+b'})),cases})}),/cada archivo/);
  assert(events.some(e=>e[1]==='Modelo'&&e[2].includes('Anthropic')))
 });
+const traceGoal='Mejora tu sistema de trazabilidad. Primero inspecciona las capacidades existentes de RUN, GOVERN, REPLAY y AUDIT. Identifica qué está implementado y qué falta. Reutiliza todo lo existente, evita duplicar componentes y prepara una propuesta de código para completar las capacidades pendientes. Ejecuta las pruebas disponibles y explícame el resultado en lenguaje sencillo. No publiques nada sin mi aprobación.';
+const auditPath='public/studio/engineering.js';
+function trial(generate,limit=4,goal=traceGoal){
+ return runJob({repo:{catalog:async()=>({files:[auditPath],sha:'a'.repeat(40)}),read:async()=>'function log(events){return events}'},input:{verifyGoal:true,goal,mode:'edit',paths:[],limit},event:async()=>{},guard:async()=>{},generate})
+}
+const patch=after=>JSON.stringify({plan:'Trazabilidad',edits:[{path:auditPath,before:'return events',after}],cases:[{path:auditPath,contains:after}]});
+test('la orden completa prioriza Studio y descarta una respuesta copiada sin consultar IA',async()=>{
+ assert.equal(select(['public/home/index.html',auditPath],traceGoal)[0],auditPath);
+ await assert.rejects(trial(assert.fail,4,'Puedo inventariar la rama de pruebas.'),/ambigua/);
+});
+test('bloquea un cambio del micrófono aunque tenga una prueba válida',async()=>{
+ let n=0;await assert.rejects(trial(async()=>{n++;return patch('return microphone.start()')},2),/ajeno/);
+ assert.equal(n,1);
+});
+test('corrige una desviación y exige una segunda revisión antes de presentar',async()=>{
+ let calls=0;
+ const out=await trial(async(prompt,max,roles)=>{
+  calls++;
+  if(calls%2===0){assert.deepEqual(roles,[8,9]);assert(prompt.includes(traceGoal));return JSON.stringify({ok:calls===4,reason:calls===2?'No registra la hora':'Registra la hora'})}
+  assert(roles.includes(9));assert(!roles.includes(4));
+  if(calls===3)assert(prompt.includes('No registra la hora'));
+  return patch(calls===1?'return events.slice()':'return events.map(e=>({...e,at:Date.now()}))')
+ });
+ assert.equal(calls,4);assert.equal(out.rationale,'Registra la hora');assert.equal(out.objective,traceGoal);
+});
+test('sin veredicto válido no permite aprobar ni supera el presupuesto',async()=>{
+ let calls=0;await assert.rejects(trial(async()=>++calls===1?patch('return events.slice()'):'{}',2),/revisión válida/);assert.equal(calls,2)
+});
