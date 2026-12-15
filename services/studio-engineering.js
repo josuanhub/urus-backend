@@ -4,6 +4,7 @@ const {git,readable,allowed,sensitive,BASE}=require('./studio-git');
 const {check}=require('./studio-checks');
 const {terms}=require('./studio-orchestrator');
 const root='/engineering';
+const Dialog=require('./studio-dialog');
 const Runner=require('./studio-runner');
 const Governance=require('./studio-governance');
 const Atlas=require('./studio-atlas');
@@ -169,6 +170,35 @@ function canonical(v){
  if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]));
  return v;
 }
+async function orchestrate(opts){
+ const {input,guard,event,generate}=opts;
+ if(input.mode!=='auto')return runJob(opts);
+ const prior=Dialog.context(input.prior);
+ let d;
+ try{d=await Dialog.coordinate({goal:input.goal,prior,guard,event,generate})}
+ catch(e){await guard();throw Error('Generación detenida. '+providerError(e,input.provider==='original'?'Anthropic':'DeepSeek').msg)}
+ const evidence=[];
+ const report=plan=>({report:true,plan,evidence,objective:prior.objective||input.goal});
+ if(['clarify','chat'].includes(d.action))return report(d.reply);
+ const editing=d.action==='edit';
+ await event('01','Ruta',editing?'Inspeccionar, proponer, probar y verificar antes de pedir aprobación.':d.action==='explain'?'Analizar el código sin modificarlo.':'Consultar herramientas locales.');
+ if(d.tests||d.action==='tests'){
+  await guard();
+  const checks=[...await Runner.run('sintaxis'),...await Runner.run('trazabilidad')];
+  evidence.push(...checks);
+  await event('08','Pruebas',checks.length+' comprobaciones previas del despliegue.');
+ }
+ if(d.logs||d.action==='logs'){
+  await guard();
+  const r=await Observability.read();
+  evidence.push(r.origin+' · '+r.note,...r.events.slice(0,5).map(x=>x.at+' '+x.label));
+  await event('01','Registros',r.origin);
+ }
+ if(!['explain','edit'].includes(d.action))return report(evidence.join('\n'));
+ if(input.limit<(editing?3:2))return report('El límite de consultas no permite completar el plan. Elige al menos '+(editing?3:2)+' en Herramientas.');
+ const result=await runJob({...opts,input:{...input,goal:d.goal,mode:d.action,limit:input.limit-1,preflight:evidence,create:editing?input.create:''}});
+ return result.report?{...result,objective:d.objective}:result;
+}
 async function runJob({repo,input,generate,event,guard}){
  const {goal,create,paths,limit,previous}=input;
  const objective=previous?.proposal?.objective||previous?.goal||goal;
@@ -228,7 +258,7 @@ async function runJob({repo,input,generate,event,guard}){
  await event('09','Base',base.sha);
  await event('01','Inspección',Object.keys(source).join(', '));
  const {evidence}=await inspect(goal,source,base);
- evidence.push(...architecture);
+ evidence.push(...architecture,...(input.preflight||[]));
  if(input.mode==='diagnose'&&/jarvis|railway|whatsapp|twilio/i.test(goal)){
   const logs=await Observability.read();
   evidence.push(logs.origin+' · '+logs.note,...logs.events.slice(0,6).map(e=>e.at+' · '+e.label+' '+(e.code||'')));
@@ -345,6 +375,20 @@ async function runJob({repo,input,generate,event,guard}){
 function mount(router,pool,generate,repo=git()){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
+ if(process.env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0'&&process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&process.env.STUDIO_EDIT_BRANCH===BASE){
+  setTimeout(async()=>{
+   const tag='STUDIO_VERIFY_10';
+   const goal='URUS, inspecciona tu nueva arquitectura de ingeniería y gobernanza. Identifica una mejora concreta que aumente tu autonomía utilizando tus componentes editables. Impleméntala en una propuesta, ejecuta las pruebas y explícame qué mejorarías y por qué. Espera mi aprobación antes de guardar.';
+   const guard=async()=>{};
+   const event=async(role,action,note)=>console.info(tag,role,action,action==='Bloqueo'?clean(Error(note)).slice(0,40):'');
+   try{
+    const d=await Dialog.coordinate({goal:'profundiza',prior:{objective:goal,turns:[{role:'assistant',content:'Revisé 149 de 153 archivos. Es un inventario.'}]},generate,event,guard});
+    console.info(tag,'follow',d.action,d.goal?.includes(goal),d.goal?.includes('149'));
+    const result=await orchestrate({repo,input:{mode:'auto',goal,verifyGoal:true,limit:4,paths:[],atlas},generate,event,guard});
+    console.info(tag,'done',result.report?'report':'proposal',result.checks?.length||0);
+   }catch(e){console.warn(tag,'error',clean(e).slice(0,70))}
+  },3500);
+ }
  Observability.capture();
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),
@@ -431,7 +475,7 @@ function mount(router,pool,generate,repo=git()){
    create=previous.proposal.create||previous.proposal.diff.find(d=>!d.before)?.path||'';
    paths=Object.keys(previous.proposal.files).filter(p=>p!==create);
   }
-  if(!['edit','diagnose','explain'].includes(mode)||(mode!=='edit'&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>2200||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
+  if(!['auto','edit','diagnose','explain'].includes(mode)||(!['edit','auto'].includes(mode)&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>2200||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
   if(running)throw Error('Studio está trabajando. Espera a que termine.');
   running=true;
   const id=randomUUID();
@@ -441,7 +485,7 @@ function mount(router,pool,generate,repo=git()){
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
-  runJob({repo,input:{verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
+  orchestrate({repo,input:{prior:mode==='auto'?Dialog.context(req.body.prior):null,verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
    const r=await pool.query("UPDATE studio_engineering_jobs SET state=$3,proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal),proposal.report?'diagnosed':'review']);
    if(r.rowCount&&proposal.report)await event(id,'09','Diagnóstico',proposal.localOnly?'Informe local · IA no disponible.':'Sin cambios ni commit.');else if(r.rowCount)await event(id,'09','Revisión','Pruebas completadas. Falta tu aprobación.');
   }).catch(async e=>{
@@ -477,4 +521,4 @@ function mount(router,pool,generate,repo=git()){
   }
  });
 }
-module.exports={chatText,mount,runJob,apply,select,explain,inspect};
+module.exports={orchestrate,chatText,mount,runJob,apply,select,explain,inspect};

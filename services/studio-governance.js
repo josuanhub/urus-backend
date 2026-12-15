@@ -40,7 +40,7 @@ function unpack(event){
 }
 async function summary(events){
  const rows=events.map(({role,action})=>({role,action}));
- const totals={events:rows.length,queries:rows.filter(e=>['Generación','Interpretación','Coherencia'].includes(e.action)).length,controls:rows.filter(e=>e.role==='09').length,blocks:rows.filter(e=>['Bloqueo','Detenido'].includes(e.action)).length};
+ const totals={events:rows.length,queries:rows.filter(e=>['Coordinación','Generación','Interpretación','Coherencia'].includes(e.action)).length,controls:rows.filter(e=>e.role==='09').length,blocks:rows.filter(e=>['Bloqueo','Detenido'].includes(e.action)).length};
  try{
   const extra=await guest(timeline,'module.exports.summarize('+JSON.stringify(rows)+')');
   return {...extra,...totals};

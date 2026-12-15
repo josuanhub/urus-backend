@@ -224,3 +224,27 @@ test('Studio prepara un cambio en el emisor editable, comprueba la propuesta y n
  }});
  assert(result.hash&&result.checks.some(t=>t.includes('clasificación')));assert.equal(calls,2);
 });
+const {coordinate}=require('../services/studio-dialog');
+const {orchestrate}=require('../services/studio-engineering');
+const compound='URUS, inspecciona tu nueva arquitectura de ingeniería y gobernanza. Identifica una mejora concreta que aumente tu autonomía utilizando tus componentes editables. Impleméntala en una propuesta, ejecuta las pruebas y explícame qué mejorarías y por qué. Espera mi aprobación antes de guardar.';
+test('profundiza conserva el inventario y permanece en solo lectura',async()=>{
+ const prior={objective:'Audita el repositorio de Studio',turns:[{role:'assistant',content:'Revisé 149 archivos'}]};
+ const d=await coordinate({goal:'profundiza',prior,guard:async()=>{},event:async()=>{},generate:async p=>{assert(p.includes('149 archivos'));return '{"action":"edit","subject":"Studio"}'}});
+ assert.equal(d.action,'explain');assert(d.goal.includes(prior.objective));assert(d.goal.includes('149 archivos'))
+});
+test('una aclaración vacía no genera consultas y una aprobación textual no es una herramienta',async()=>{
+ const common={guard:async()=>{},event:async()=>{}};
+ assert.equal((await coordinate({...common,goal:'Profundiza.',generate:assert.fail})).action,'clarify');
+ assert.equal((await coordinate({...common,goal:'Aprueba',generate:async()=>'{"action":"approve"}'})).action,'clarify');
+ assert.equal((await coordinate({...common,goal:'No modifiques nada',generate:async()=>'{"action":"edit"}'})).action,'explain')
+});
+test('instrucción compuesta recorre inspección, pruebas, propuesta y revisión en un encargo',async()=>{
+ const events=[];let calls=0;
+ const out=await orchestrate({repo:{catalog:async()=>({files:[auditPath],sha:'abc'}),read:async()=>'function log(events){return events}',commit:assert.fail},input:{mode:'auto',goal:compound,limit:3,verifyGoal:true,paths:[]},guard:async()=>{},event:async(...e)=>events.push(e),generate:async p=>{
+  calls++;assert(p.includes(compound));
+  if(calls===1)return '{"action":"edit","subject":"trazabilidad de Studio","tests":true}';
+  if(calls===2)return patch('return events.map(e=>({...e,at:Date.now()}))');
+  return '{"ok":true,"reason":"Registra hora"}'
+ }});
+ assert.equal(calls,3);assert(out.hash);for(const label of ['Coordinación','Pruebas','Inspección','Resultado','Coherencia validada'])assert(events.some(e=>e[1]===label))
+});

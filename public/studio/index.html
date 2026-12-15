@@ -926,6 +926,7 @@ const STUDIO_CONTEXT = 'Studio propone cambios en Ingeniería. Requiere verifica
   };
   // ── LOGIN ──
 async function loadStudioMemory() {
+    const projectAtStart=currentProject,restored=window.restoreStudioDialog?.();
     try {
       const res = await fetch('/v1/studio/memory/load', {
         headers: { 'x-studio-password': password }
@@ -949,10 +950,12 @@ async function loadStudioMemory() {
     }
 
     try {
+      if(restored||currentProject!==projectAtStart||history.length)return;
       const convRes = await fetch('/v1/studio/conversations/last?project=' + encodeURIComponent(currentProject), {
         headers: { 'x-studio-password': password }
       });
       const convData = await convRes.json();
+      if(projectAtStart!==currentProject||history.length)return;
       if (convData.messages && convData.messages.length > 0) {
         for (const msg of convData.messages) {
           history.push({ role: msg.role, content: msg.content });
@@ -1018,7 +1021,7 @@ async function login() {
       <div id="welcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text3);padding:40px;">
         <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">${name} · Escribe tu pregunta abajo o abre Ingeniería para trabajar con el código.</p>
       </div>`;
-    stopTTS();
+    stopTTS();window.restoreStudioDialog?.();
   }
 
   function resetStudioReview() {
@@ -1027,7 +1030,7 @@ async function login() {
   }
 
   function clearChat() {
-    stopMic();window.clearEngineering?.();
+    stopMic();window.clearEngineering?.(true);
     resetStudioReview();
     history = [];deepHistory=[];
     stopTTS();
@@ -1966,7 +1969,7 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=9"></script>
+<script src="engineering.js?v=10"></script>
 </body>
 </html>
 
