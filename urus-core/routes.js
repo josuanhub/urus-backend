@@ -85,6 +85,7 @@ module.exports = function osRouter({ pool, openai }) {
       res.json({title,html,css,js});
     }catch{res.sendStatus(503)}
   });
+  require('./delivery').pilots(router,pool);
   router.use(require('./studio-auth'));
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.
@@ -356,6 +357,7 @@ module.exports = function osRouter({ pool, openai }) {
         SELECT s.id,s.rev+1,s.doc || jsonb_build_object('factoryRun',$3::text,'approvedBrief',$5::text,'approvedAt',now()::text)
         FROM os_business_scans s
         WHERE s.id=$1 AND s.rev=$2 AND s.doc->>'reviewed'='yes'
+        AND (s.doc->>'approvalVersion' IS DISTINCT FROM 'business-v2' OR $5 = 'Crea una plataforma: ' || btrim(s.doc->>'brief'))
         AND NOT EXISTS(SELECT 1 FROM os_business_scans later WHERE later.id=s.id AND later.rev>s.rev)
         AND (NOT (s.doc ? 'factoryRun') OR ($6::boolean AND EXISTS(
           SELECT 1 FROM os_runs r WHERE r.id::text=s.doc->>'factoryRun' AND r.status='failed')))

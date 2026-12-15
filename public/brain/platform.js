@@ -146,6 +146,21 @@
     if(token)$('publicLink').href='published.html#'+encodeURIComponent(token);
     else $('publicLink').removeAttribute('href');
   }
+  $('delivery').onclick=()=>$('dest').showModal();
+  $('closeDest').onclick=()=>$('dest').close();
+  $('dest').onclose=()=>$('deliveryResult').textContent='';
+  $('dest').oncancel=e=>{if(busy)e.preventDefault()};
+  for(const mode of ['pilot','revoke','vercel'])$(mode).onclick=async()=>{
+    const out=$('deliveryResult');
+    if(busy)return;
+    if(draft&&mode!=='revoke'){out.textContent='Aplica o descarta la propuesta pendiente.';return}
+    if(!confirm({pilot:'¿Autorizar el piloto de esta aplicación para el mismo equipo? Conserva sus datos y reemplaza la clave.',revoke:'¿Revocar el acceso del equipo al servidor? Se conservan los datos.',vercel:'¿Publicar una copia del código y ejemplos para todo el mundo en Vercel? Comprueba que no haya información privada. Puede generar costes.'}[mode]))return;
+    busy=true;controls();$('closeDest').disabled=true;out.textContent='Preparando entrega…';
+    try{
+      const v=await request(editorURL+'/delivery','POST',{approved:true,mode,version:app});
+      out.textContent=mode==='pilot'?new URL('pilot.html',location.href).href+'\nEnvía el código por separado y guárdalo antes de cerrar.\n'+v.secret:mode==='vercel'?v.url:'Acceso revocado.';
+    }catch(e){out.textContent=e.message}finally{busy=false;controls();$('closeDest').disabled=false}
+  };
   async function share(remove){
     if(busy||(!remove&&draft))return;
     const message=remove?'¿Retirar el enlace? Las copias ya abiertas o descargadas no se pueden recuperar.':

@@ -43,3 +43,12 @@ test('Studio valida el símbolo antes de entregar un destino',async()=>{
  assert.equal(v.target.symbol,'planStudioTask')
  assert.equal(v.preflight.sha256.length,64)
 })
+
+test('El operador puede avanzar sin calcular horas ni inventar precios',()=>{
+ const run=scene()
+ run("analysis={measurement:{period:'mes',count:80,minutes:6,after:null},modules:['A','B'],scope:'Piloto',processes:[]};defaults()")
+ assert.match(run('impact(d)'),/8.0 h/)
+ assert.equal(run('d.price'),'1400')
+ assert.equal(run('d.monthly'),'300')
+ assert.ok(run('d.terms'))
+})

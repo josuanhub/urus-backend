@@ -17,6 +17,7 @@ module.exports = function platformEditor(router, pool, wrap, generate) {
     next();
   });
 
+  require('./delivery').operator(router,pool,wrap,route,editable);
   router.get(route, wrap(async (req, res) => {
     const { rows: [row] } = await pool.query(
       `SELECT result #> '{factory,app}' AS app, result #> '{factory,editor}' AS editor, result #>> '{factory,publication,token}' AS published

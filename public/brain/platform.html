@@ -44,8 +44,13 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
 </header>
 <p id="message" role="status">Abriendo aplicación…</p>
 <div id="workspace" hidden>
-  <div class="titlebar"><h1 id="title"></h1><div class="preview-actions"><small>Enlace público · Datos locales por navegador</small><button id="publish">Publicar</button><button id="apply" class="gold" disabled>Aplicar cambio</button></div></div>
-  <div id="publication" hidden><a id="publicLink" rel="noopener noreferrer" target="_blank">Abrir enlace público</a> <button id="copyLink">Copiar enlace</button> <button id="unpublish">Retirar publicación</button></div>
+  <div class="titlebar"><h1 id="title"></h1><div class="preview-actions"><button id="delivery">Entregar</button><button id="publish">Publicar</button><button id="apply" class="gold" disabled>Aplicar cambio</button></div></div>
+  <dialog id="dest" style="background:#10191b;color:#fff;max-width:min(520px,90vw);border:1px solid #c6a35f;border-radius:18px;padding:26px;overflow-wrap:anywhere">
+<h2>Entrega al cliente</h2><p>Piloto privado · 30 días. Un código de equipo por aplicación. Guarda datos de prueba en el servidor. Regenerar conserva los datos y reemplaza el acceso anterior.</p>
+<button id="pilot">Generar acceso</button> <button id="revoke">Revocar</button>
+<hr><p>Vercel · Copia pública independiente. Cada navegador guarda sus propios datos. Retirarla requiere gestionarla en Vercel.</p><button id="vercel">Publicar en Vercel</button>
+<p id="deliveryResult" style="white-space:pre-wrap;user-select:text" role="status"></p><button id="closeDest">Cerrar</button></dialog>
+<div id="publication" hidden><a id="publicLink" rel="noopener noreferrer" target="_blank">Abrir enlace público</a> <button id="copyLink">Copiar enlace</button> <button id="unpublish">Retirar publicación</button></div>
   <main>
     <section aria-labelledby="chatTitle">
       <div class="pane-header"><h2 id="chatTitle">Chat de la aplicación</h2></div>
@@ -71,6 +76,6 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
     </section>
   </main>
 </div>
-<script src="factory-assist.js?v=1"></script><script src="platform.js?v=6"></script>
+<script src="factory-assist.js?v=1"></script><script src="platform.js?v=7"></script>
 </body>
 </html>

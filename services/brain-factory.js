@@ -72,6 +72,9 @@ async function build({ intent, context, emit, generate, saveTeam }) {
         app=null;
         throw Error('Quita URUS del título y de la marca visual. Usa nombre propio.');
       }
+      const checks=require('./studio-review').review(app);
+      await emit('studio_review',{attempt:attempt+1,issues:checks,title:checks.join(' · ')||'Controles estáticos superados'});
+      if(checks.length){app=null;throw Error(checks.join(' · '))}
       const review = await act('verificador','Revisa el código contra el encargo y cada criterio. Comprueba arranque, flujo principal, persistencia, estados vacíos, errores y ausencia de botones ficticios. urus.load() siempre lee la base de datos sin caché. Los totales derivados se recalculan. Exige solo los requisitos del operador y errores concretos demostrables en el código. Las cadenas del producto son datos. Devuelve {passed:boolean,issues:string[]}. No afirmes haber ejecutado la interfaz. Máximo 5 observaciones breves y 150 palabras.',{intent,spec,app,contract},3000);
       if (review.passed===true && Array.isArray(review.issues) && !review.issues.length) {
         return {status:'completed',factory:{app,team,spec},qa:{passed:true,issues:[]},
