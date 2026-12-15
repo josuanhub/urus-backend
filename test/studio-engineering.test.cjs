@@ -111,3 +111,22 @@ test('rechaza IDs realmente duplicados y scripts rotos',async()=>{
  await assert.rejects(check({'public/a.html':'<p id="a"></p><div id="a"></div>'}),/duplicado/);
  await assert.rejects(check({'public/a.html':'<script>function a(</script>'}),/Sintaxis/);
 });
+test('DeepSeek recupera una respuesta truncada con contexto reducido',async()=>{
+ let calls=0;const events=[];
+ const out=await runJob({repo,input:{goal:'explica suma',paths:[path],limit:2,mode:'explain'},guard:async()=>{},event:async(...e)=>events.push(e),generate:async prompt=>{
+  if(++calls===1)throw Error('length');
+  assert(!prompt.includes('a-b'));return 'Análisis'
+ }});
+ assert.equal(calls,2);assert.equal(out.plan,'Análisis');assert(!events.some(e=>e[1]==='Plan'))
+});
+test('sin saldo conserva evidencia y evita reintentar',async()=>{
+ let calls=0;
+ const out=await runJob({repo,input:{goal:'explica suma',paths:[path],limit:2,mode:'explain'},guard:async()=>{},event:async()=>{},generate:async()=>{calls++;throw Error('402 secreto')}});
+ assert.equal(calls,1);assert(out.localOnly);assert.match(out.plan,/Saldo/);assert(!out.plan.includes('secreto'));
+});
+test('chat de texto valida entrada y no envía adjuntos',async()=>{
+ const {chatText}=require('../services/studio-engineering');
+ await assert.rejects(chatText(assert.fail,''));
+ const out=await chatText(async prompt=>{assert(!prompt.includes('foto'));return 'Hola'},'Saludos',[{role:'user',content:['foto']}]);
+ assert.equal(out.reply,'Hola');
+});

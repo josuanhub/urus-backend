@@ -804,6 +804,9 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
+        <select id="text-provider" class="top-btn" aria-label="Proveedor del chat de texto" title="Solo chat de texto. Ingeniería utiliza DeepSeek.">
+          <option value="original">Chat original</option><option value="deepseek">DeepSeek</option>
+        </select>
         <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas</button>
         <button class="top-btn" onclick="clearChat()">Limpiar</button>
       </div>
@@ -1451,6 +1454,11 @@ if (text.startsWith('/reindex')) {
     }
 
     // ── CHAT NORMAL ───────────────────────────────────────
+    const deepChat=document.getElementById('text-provider').value==='deepseek';
+    if(deepChat && userMessageContent && typeof userMessageContent!=='string'){
+      addMessage('assistant','DeepSeek admite solo texto aquí. Para imágenes o PDF utiliza Chat original y vuelve a adjuntar el archivo.',true);
+      btn.disabled=false;input.value=text;return;
+    }
     const projectCtx = projectContexts[currentProject] || '';
     history.push({
       role:    'user',
@@ -1461,13 +1469,13 @@ if (text.startsWith('/reindex')) {
     stopTTS();
 
     try {
-      const res = await fetch('/api/studio/chat', {
+      const res = await fetch(deepChat?'/v1/os-brain/engineering/chat':'/api/studio/chat', {
         method:  'POST',
         headers: {
 'Content-Type':      'application/json',
           'x-studio-password': password
 },
-        body: JSON.stringify({ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
+        body: JSON.stringify(deepChat?{text,prior:history.slice(-7,-1)}:{ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
       });
 
       const data = await res.json();
@@ -1475,7 +1483,7 @@ if (text.startsWith('/reindex')) {
 
       if (data.reply) {
         history.push({ role: 'assistant', content: data.reply });
-        addMessage('assistant', data.reply);
+        addMessage('assistant', deepChat?'DeepSeek · '+data.reply:data.reply,deepChat);
         saveToMemory('conversation', 'TÚ: ' + text + '\nURUS: ' + data.reply, { project: currentProject });
         const wordCount = data.reply.split(' ').length; const hasCode = data.reply.includes('```'); if (autoSpeak && wordCount < 80 && !hasCode) speakText(data.reply);
       } else {
@@ -1983,7 +1991,7 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=4"></script>
+<script src="engineering.js?v=5"></script>
 </body>
 </html>
 

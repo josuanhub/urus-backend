@@ -76,7 +76,7 @@ async function follow(id){
  if(ticket!==seq||box.hidden)return;
  job=next;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
- if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
+ if(job.proposal?.localOnly)note('Solo evidencia local · DeepSeek no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
  if(job.state==='review')note('Abre Cambios para revisar el parche.');
  if(['running','saving'].includes(job.state))timer=setTimeout(safe(()=>follow(id)),2500);
  else await refresh();
@@ -211,7 +211,7 @@ function reportJob(){
  watch=null;
  let t=job.proposal?.plan||job.events.at(-1)?.note||states[job.state];
  if(job.state==='review')t+='\n\n'+job.proposal.checks.join('\n')+'\n\nAbre Cambios para aprobar o dime qué ajustar. No se ha escrito en GitHub.';
- if(job.state==='diagnosed'&&job.events.some(e=>e.action==='Interpretación'))t='Análisis con IA · solo lectura\n\n'+t;
+ if(job.state==='diagnosed'&&!job.proposal?.localOnly&&job.events.some(e=>e.action==='Interpretación'))t='DeepSeek · solo lectura\n\n'+t;
  if(job.state==='diagnosed')t+='\n\n'+job.proposal.evidence.slice(0,5).join('\n');
  say(t)
 }
