@@ -64,3 +64,22 @@ test('los ajustes conservan el cambio original y verifican la nueva versión',as
 test('el fallo del proveedor no filtra la instrucción o la clave',async()=>{
  await assert.rejects(runJob({repo,input:{goal:'suma',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:async()=>{throw Error('429 DATO_PRIVADO')}}),e=>e.message.includes('Límite')&&!e.message.includes('DATO_PRIVADO'))
 });
+test('inventario coteja hashes, separa omisiones y resuelve dependencias',async()=>{
+ const atlas=require('../services/studio-atlas'),fs=require('node:fs'),crypto=require('node:crypto');
+ const inventory=['services/studio-atlas.js','services/studio-engineering.js'].map(path=>{
+  const buf=fs.readFileSync(require('node:path').resolve(__dirname,'..',path));
+  return {path,size:buf.length,mode:'100644',sha:crypto.createHash('sha1').update('blob '+buf.length+'\0').update(buf).digest('hex')};
+ });
+ inventory.push({path:'.env',mode:'100644'},{path:'services/studio-git.js',mode:'100644',size:1,sha:'bad'});
+ const data=await atlas.cache({})(false,{sha:'abcd',inventory,files:[]});
+ assert.equal(data.files.length,2);assert.equal(data.skipped.length,2);
+ assert(data.links.some(([a,b])=>a.endsWith('engineering.js')&&b.endsWith('atlas.js')));
+ assert.match(atlas.facts(data,'arquitectura').plan,/4 archivos inventariados/);
+});
+test('Railway separa fuentes y descarta texto y credenciales',async()=>{
+ const {read}=require('../services/studio-observability');
+ const env={RAILWAY_DEPLOYMENT_ID:'test',STUDIO_RAILWAY_PROJECT_TOKEN:'testkey'};
+ const r=await read(env,async(url,o)=>{assert.equal(o.headers['Project-Access-Token'],'testkey');return {ok:true,json:async()=>({data:{deploymentLogs:[{message:'ETIMEDOUT secreto'},{message:'texto privado'}]}})}});
+ assert.equal(r.events.length,1);assert.doesNotMatch(JSON.stringify(r),/secreto|privado|testkey/);
+ assert.match((await read({})).origin,/local/);
+});

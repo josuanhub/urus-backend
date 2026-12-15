@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const box=document.createElement('div');
-box.id='studio-engineering';box.hidden=true;document.body.append(box);
+box.id='studio-engineering';box.hidden=true;document.body.append(box);box.style.cssText='position:fixed;inset:0;z-index:5000;overflow:auto;background:#101011';
 const ui=box.attachShadow({mode:'open'});
 ui.innerHTML=`<style>
 *{box-sizing:border-box}main{--line:#303032;--gold:#f3d48c;--soft:#aaa9ac;display:grid;grid-template-columns:245px minmax(0,1fr) 320px;height:100dvh;font:14px/1.55 system-ui,sans-serif;background:#101011;color:#efeeee;color-scheme:dark}
@@ -9,6 +9,7 @@ aside,article,section{min-width:0;min-height:0}aside,article{background:#161617;
 section{display:flex;flex-direction:column}header,.bar,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{padding:12px 20px;border-bottom:1px solid var(--line);justify-content:space-between}h1{font:23px Georgia;color:var(--gold);margin:0}h2{font-size:16px;margin:0 0 10px}small,label,summary{color:var(--soft);font-size:12px}b{font-weight:600}button,select,input,textarea{font:inherit;color:inherit;background:#202022;border:1px solid #39393c;border-radius:9px;padding:8px 11px;max-width:100%}input,textarea,select{width:100%}button,summary{cursor:pointer}button:hover,button.on{background:#332f24;color:var(--gold);border-color:#786442}button:disabled{opacity:.45;cursor:wait}.gold{background:var(--gold);color:#18140c;font-weight:600;border:0}.gold:hover{background:#ffe5ae;color:#18140c}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--gold)}#env,#chosen{overflow-wrap:anywhere}#env{padding:12px 0;border-block:1px solid var(--line)}#info{font-size:12px;color:#b2d9ce;overflow-wrap:anywhere}#files{overflow:auto;max-height:32vh;scrollbar-width:thin}#files button,#recent button{width:100%;display:block;text-align:left;padding:7px;background:transparent;border:0;font-size:13px;overflow-wrap:anywhere}#recent button{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}#recent button:hover,#files button:hover{background:#2a2928}#files input{width:auto;accent-color:#eac983}#history{font-size:12px}#state{font-size:12px;color:var(--gold)}#scroll{overflow:auto;flex:1;scrollbar-width:thin}#out,#actions,footer{width:min(92%,840px);margin:auto;overflow-wrap:anywhere}#out{padding:26px 0 12px}#actions{padding-bottom:20px;display:flex;gap:8px;flex-wrap:wrap}.intro{margin:clamp(25px,11vh,140px) auto 30px;max-width:580px}.intro h2{font-size:clamp(28px,3vw,44px);font-weight:500;letter-spacing:-.04em;line-height:1.14}.intro p{font-size:16px;color:#b6b6b8}.intro button{display:block;text-align:left;width:100%;margin:10px 0;padding:13px 18px;background:#19191b}.intro button:before{content:'↗';margin-right:14px;color:var(--gold)}.bubble{padding:13px 18px;white-space:pre-wrap;border-radius:16px 16px 3px 16px;background:#272728;margin:0 0 22px auto;width:fit-content;max-width:90%}footer{padding:10px 0 17px}.composer{border-radius:18px;border:1px solid #424245;background:#1c1c1e;padding:12px}.composer:focus-within{border-color:#948058}textarea{resize:vertical;max-height:28vh;background:transparent;border:0;padding:6px;font-size:16px}textarea:focus-visible{outline:0}.composer .bar{justify-content:space-between}.composer button,nav button,article button{font-size:13px}.composer small{display:block;margin:6px}nav{padding:9px 16px;border-bottom:1px solid var(--line);gap:4px}nav button{border:0;background:transparent;color:#bebec1;padding:6px 10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 monospace;padding:12px;background:#19191a;border-radius:8px}pre.add{background:#102e23;color:#b1f4ce}pre.del{background:#381d22;color:#ffb9bf}a{color:#8ae7d5}.track{padding:12px 0;border-bottom:1px solid var(--line)}#map{position:relative;height:235px;margin:10px 0;background:radial-gradient(ellipse,#162521,transparent 70%)}svg{position:absolute;width:100%;height:100%}.node{position:absolute;transform:translate(-50%,-50%);border-radius:25px;background:#19191a;font-size:11px;padding:7px;white-space:nowrap;color:#aaa}.node.lit{border-color:#4fb89d;box-shadow:0 0 13px #27ffcb24;color:#cafff3}.node.hub{border-color:#f3ce83;color:#ffd98c}.node.live{animation:glow 1.3s infinite alternate}@keyframes glow{to{box-shadow:0 0 18px #52ffe4a0}}#detail{color:#c2c5c4;overflow-wrap:anywhere;min-height:50px}article details{border-top:1px solid var(--line);margin:16px 0;padding-top:16px}label{display:block;margin:8px 0}iframe{width:100%;height:49vh;background:white;border:none}#tools,#activity{display:none}
 @media(max-width:1100px){main{grid-template-columns:225px minmax(0,1fr)}article{display:none}#activity{display:inline}main.showActivity article{display:block;position:fixed;right:0;width:min(95vw,330px);top:65px;bottom:0;z-index:3;box-shadow:0 0 20px black}}
 @media(max-width:760px){main{display:block}section{height:100dvh}aside{display:none}#tools{display:inline}main.showTools aside{display:flex;position:fixed;top:66px;bottom:0;width:260px;z-index:4;box-shadow:0 0 25px black}header{padding:10px}header strong{display:none}nav{padding:5px}nav button{font-size:12px;padding:4px}.intro{margin-top:12px}.intro p{font-size:14px}.composer{padding:7px}.composer button{font-size:12px;padding:7px}footer{padding-bottom:8px}#info{font-size:11px}}
+main.docked{display:flex;flex-direction:column;background:transparent;height:auto}main.docked article{display:block;position:static;background:transparent;order:-1;padding:0;border:none;width:auto}main.docked #map{height:156px}main.docked #detail{min-height:0;font-size:12px;margin-bottom:6px}main.docked article h2,main.docked article small,main.docked aside,main.docked footer,main.docked #example,main.docked article details,main.docked header strong,main.docked #activity,main.docked #tools,main.docked .intro{display:none}main.docked header{padding:5px}main.docked nav{padding:5px}main.docked nav button{padding:6px;font-size:12px}main.docked #scroll{overflow:visible}main.docked #out{padding:8px 0}main.docked #out,main.docked #actions{width:100%}main.docked #info{padding:6px 0}main.docked .bar{justify-content:space-between}main.docked #actions button{font-size:12px}main.docked pre{max-height:300px;overflow:auto}main.docked .node{font-size:10px}main.docked #refresh{padding:5px 10px}main.docked #out details{margin:6px 0}
 </style>
 <main>
 <aside><h1>⬡ URUS Studio</h1><button id=new>＋ Nueva tarea</button><button id=close>↩ Chat de proyectos</button>
@@ -22,12 +23,12 @@ section{display:flex;flex-direction:column}header,.bar,nav{display:flex;align-it
 <div class=bar><div><button id=mic>Dictar</button> <button id=say>Escuchar</button> <button id=quiet aria-label="Silenciar">■</button></div>
 <div><button id=diagnose>Diagnosticar</button> <button class=gold id=start>Proponer ↑</button></div></div></div>
 <small id=budget>Diagnóstico local sin IA · Proponer envía extractos al modelo · GitHub requiere aprobación.</small></footer></section>
-<article><h2>Actividad del equipo</h2><small>Roles y consultas compartidas</small><div id=map></div><div id=detail></div>
+<article><div class=bar><button id=atlas>Arquitectura</button><button id=logs>Railway</button></div><h2>Actividad del equipo</h2><small>Roles y consultas compartidas</small><div id=map></div><div id=detail></div>
 <details open><summary>Configuración del encargo</summary><label for=create>Nuevo archivo · opcional</label><input id=create placeholder="services/ejemplo.js">
 <label for=limit>Máximo de consultas</label><select id=limit><option value=1>1 · Ahorro</option><option value=2>2 · Una corrección</option><option value=3>3 · Dos correcciones</option></select></details>
 <button id=example>Probar con un ejemplo</button></article></main>
 `;
-const $=id=>ui.getElementById(id);
+const $=id=>ui.getElementById(id);ui.querySelector('main').prepend($('info'));
 const el=(p,tag,text,cl='')=>{const a=document.createElement(tag);a.textContent=text;a.className=cl;p.append(a);return a};
 const note=t=>$('info').textContent=t;
 let parentJob=null,catalog=[],sha='',selected=new Set(),job=null,timer,tab='Actividad',cursor=null,reading='',rec,seq=0,profiles=false;
@@ -73,7 +74,7 @@ async function follow(id){
  const ticket=++seq;clearTimeout(timer);
  const next=await api('/jobs/'+id);
  if(ticket!==seq||box.hidden)return;
- job=next;render();
+ job=next;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
  if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
  if(job.state==='review')note('Abre Cambios para revisar el parche.');
@@ -143,11 +144,11 @@ function render(){
   }
  }
  if(job&&['failed','cancelled','saved','review','diagnosed'].includes(job.state)){
-  el(a,'button','Retomar instrucción').onclick=()=>{$('goal').value=job.goal;$('goal').focus();note('Instrucción recuperada. Verifica los archivos antes de iniciar un nuevo encargo.')};
+  el(a,'button','Retomar instrucción').onclick=()=>{$('goal').value=job.goal;$('goal').focus();input.value=job.goal;input.focus();note('Instrucción recuperada. Verifica los archivos antes de iniciar un nuevo encargo.')};
  }
  if(job?.state==='review'&&cursor===null){
   el(a,'button','Pedir ajuste').onclick=()=>{
-   parentJob=job.id;$('goal').value='';$('goal').focus();$('start').textContent='Ajustar borrador ↑';
+   parentJob=job.id;$('goal').value='';input.value='';if(ui.querySelector('main').classList.contains('docked'))input.focus();else $('goal').focus();$('start').textContent='Ajustar borrador ↑';
    note('Describe solo el ajuste. Se utilizan los archivos del borrador y se conserva la versión anterior.');
   };
  }
@@ -161,32 +162,138 @@ function render(){
  if(job?.state==='review'&&(tab!=='Cambios'||cursor!==null))el(a,'button','Revisar cambios','gold').onclick=()=>{cursor=null;tab='Cambios';render()};
 }
 function hideMenus(){ui.querySelector('main').classList.remove('showActivity','showTools')}
-function reset(){parentJob=null;$('start').textContent='Proponer ↑';seq++;clearTimeout(timer);job=null;tab='Actividad';cursor=null;selected.clear();$('query').value='';$('create').value='';$('goal').value='';$('history').value='';reading='';files();hideMenus();render();note('Nueva tarea');$('goal').focus()}
+function reset(){watch=null;parentJob=null;$('start').textContent='Proponer ↑';seq++;clearTimeout(timer);job=null;tab='Actividad';cursor=null;selected.clear();$('query').value='';$('create').value='';$('goal').value='';$('history').value='';reading='';files();hideMenus();render();note('Nueva tarea');$('goal').focus()}
 $('new').onclick=reset;
 $('activity').onclick=()=>{ui.querySelector('main').classList.remove('showTools');ui.querySelector('main').classList.toggle('showActivity')};
 $('tools').onclick=()=>{ui.querySelector('main').classList.remove('showActivity');ui.querySelector('main').classList.toggle('showTools')};
 $('start').onclick=safe(()=>submit('edit'));
 $('diagnose').onclick=safe(()=>submit('diagnose'));
-async function submit(mode){
+async function submit(mode,fromChat=false){
  if(mode==='edit'&&job?.proposal?.report&&!$('goal').value.trim())$('goal').value=job.goal;
  if(job?.state==='running')return note('Espera el resultado o cancela la tarea actual.');
  
  const payload={mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:mode==='edit'?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
  if(!payload.goal)return note('Describe el cambio.');
  $('diagnose').disabled=$('start').disabled=true;hideMenus();
- try{const r=await api('/jobs',payload);parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';note('Encargo registrado.');await follow(r.id)}finally{$('diagnose').disabled=$('start').disabled=false}
+ try{const r=await api('/jobs',payload);if(fromChat)watch=r.id;parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';note('Encargo registrado.');await follow(r.id)}finally{$('diagnose').disabled=$('start').disabled=false}
 }
 $('example').onclick=()=>{reset();$('create').value='services/suma-piloto.js';$('create').parentElement.open=true;$('goal').value='Crea una función pura sumar(a,b) que devuelva la suma de dos números. Exporta con module.exports={sumar}. Incluye la prueba fn sumar con args [2,3] y expected 5. No uses imports.'};
-$('history').onchange=safe(async()=>{if($('history').value){parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';await follow($('history').value)}});
+$('history').onchange=safe(async()=>{if($('history').value){watch=null;parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';await follow($('history').value)}});
 $('refresh').onclick=safe(init);
 $('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return note('Dictado no disponible en este navegador.');if(rec){rec.stop();return}
  const r=rec=new R;r.lang='es-PR';r.onresult=e=>$('goal').value+=' '+e.results[0][0].transcript;r.onerror=()=>note('No se pudo usar el micrófono.');r.onend=()=>{rec=null;$('mic').textContent='Dictar'};r.start();$('mic').textContent='Detener'};
 $('quiet').onclick=()=>window.speechSynthesis?.cancel();
 $('say').onclick=()=>{if(window.speechSynthesis){$('quiet').click();const u=new SpeechSynthesisUtterance(job?.proposal?.plan||$('detail').textContent);u.lang='es-PR';speechSynthesis.speak(u)}};
-$('close').onclick=()=>{box.hidden=true;document.getElementById('app').style.display='flex';clearTimeout(timer);seq++;rec?.abort();$('quiet').click()};
+let watch=null,working=false,lastContext='',lastAudit=null,thread=0;
+const input=document.getElementById('input'),dock=document.getElementById('studio-dock');
+function attach(){
+ dock.append(box);box.style.cssText='';box.hidden=false;ui.querySelector('main').classList.add('docked');
+ $('goal').value=input.value;
+ hideMenus();render()
+}
+function say(t){
+ addMessage('assistant',t,true);
+ history.push({role:'assistant',content:t.slice(0,3500)});
+ if(autoSpeak&&window.speechSynthesis){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.slice(0,700));u.lang='es-PR';window.speechSynthesis.speak(u)}
+}
+function reportJob(){
+ if(!watch||job?.id!==watch||['running','saving'].includes(job.state))return;
+ watch=null;
+ let t=job.proposal?.plan||job.events.at(-1)?.note||states[job.state];
+ if(job.state==='review')t+='\n\n'+job.proposal.checks.join('\n')+'\n\nAbre Cambios para aprobar o dime qué ajustar. No se ha escrito en GitHub.';
+ if(job.state==='diagnosed')t+='\n\n'+job.proposal.evidence.slice(0,5).join('\n');
+ say(t)
+}
+function display(lines){
+ $('actions').replaceChildren();$('out').replaceChildren();$('detail').textContent=lines[0];
+ for(const line of lines)el($('out'),'pre',line);
+}
+function showAtlas(a){
+ display([a.plan,...a.evidence]);
+ const field=el($('out'),'input','');field.placeholder='Buscar archivo, función, tabla o ruta';
+ const area=el($('out'),'div','');
+ function list(){
+  area.replaceChildren();const q=field.value.toLowerCase();
+  const matches=a.files.filter(f=>JSON.stringify(f).toLowerCase().includes(q));
+  el(area,'small',matches.length+' resultados · hasta 60 visibles');
+  for(const f of matches.slice(0,60)){
+   const details=el(area,'details','');el(details,'summary',f.file+' · '+f.lines+' líneas');
+   const rel=a.links.filter(x=>x.includes(f.file)).map(x=>x.join(' → '));
+   el(details,'pre',[...rel,...f.routes.map(t=>'L'+t.line+' '+t.name),...f.symbols.map(t=>'L'+t.line+' '+t.name),...f.tables].join('\n')||'Sin conexiones literales detectadas.')
+  }
+ }
+ field.oninput=list;list();
+ const details=el($('out'),'details','');el(details,'summary','Omisiones y referencias pendientes');
+ el(details,'pre',[...a.skipped.map(x=>x.file+' · '+x.reason),...a.unresolved.map(x=>x.join(' → '))].join('\n')||'Sin omisiones.');
+ el($('actions'),'button','Descargar inventario JSON').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='studio-'+a.sha.slice(0,9)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+ };
+}
+function intent(t){
+ const s=t.replace(/^[¿¡ ]+/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ if(/^\//.test(s))return 'legacy';
+ if(/que puedes hacer|capacidades|quien eres|que eres|tienes acceso|puedes ver/.test(s)&&!/repo|audita\b/.test(s))return 'help';
+ if(/^(?:apruebo|aprobado|publica|haz commit|despliega|fusiona)\b/.test(s))return 'review';
+ if(/^(?:que|como|por que|puedes|explicame|dime|donde|analiza|audita|revisa|consulta|busca|muestra)|sin (?:editar|modificar|cambiar)|no (?:toques|cambies|edites)/.test(s)){
+  if(/railway|registros del servidor|\blogs?\b/.test(s))return 'logs';
+  if(/repo|arquitectura|modulos|dependencias|estructura|rutas|funciones|archivos|codigo/.test(s))return 'atlas';
+  if(/diagnost|error|fall|no funciona|no responde|revisa/.test(s))return 'diagnose';
+  return 'legacy'
+ }
+ if(/^(?:por favor |quiero que |necesito que )?(?:edita|modifica|anade|implementa|repara|arregla|corrige|ajusta|cambia|crea|mejora|refactoriza|hazlo|agrega|actualiza|termina|construye)\b/.test(s))return 'edit';
+ if(/railway|\blogs?\b/.test(s))return 'logs';
+ if(/arquitectura|repositorio/.test(s))return 'atlas';
+ if(/diagnost|no responde|no funciona|error/.test(s))return 'diagnose';
+ return 'legacy'
+}
+window.studioRoute=async function(t,explicit){
+ const action=explicit?'edit':intent(t);
+ if(action==='legacy')return false;
+ if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
+ const turn=thread;working=true;
+ const button=document.getElementById('send-btn');button.disabled=true;
+ input.value='';updateCount();addMessage('user',t);history.push({role:'user',content:t});
+ resetStudioReview();attach();note('Revisando…');
+ try{
+  if(action==='help'){
+   say('Puedo inventariar la rama de pruebas, relacionar archivos, rutas y tablas, revisar incidencias y preparar cambios con pruebas. Dime «Audita el repositorio» o «Consulta los logs de Railway». Para escribir en GitHub tendrás que revisar y aprobar.');note('Sin consulta de IA.');
+  }else if(action==='review'){
+   if(job?.state==='review'){tab='Cambios';cursor=null;render()}
+   say(job?.state==='review'?'Revisa el parche y pulsa Aprobar y crear rama.':'No hay una propuesta pendiente. Puedes abrir otra tarea en Herramientas.');note('Sin escritura automática.');
+  }else if(action==='atlas'){
+   const a=await api('/atlas?q='+encodeURIComponent(t.slice(0,850)));
+   if(turn!==thread)return true;
+   lastAudit=a;showAtlas(a);lastContext=t;
+   say(a.plan+'\n\n'+a.evidence.slice(0,3).join('\n\n')+'\n\nPuedes explorar el inventario en el panel. Este análisis detecta referencias literales y no ejecuta el sistema.');
+   note('Auditoría de solo lectura · sin IA');
+  }else if(action==='logs'){
+   const v=await api('/logs');if(turn!==thread)return true;
+   const lines=[v.origin+' · '+v.note,...v.events.slice(0,40).map(e=>e.at+' · '+e.label+' '+(e.code||''))];
+   display(lines);say(lines.slice(0,7).join('\n')+(v.events.length?'':'\nSin eventos reconocidos en esta muestra.'));note('Sin llamadas al modelo.');
+  }else{
+   if(action==='diagnose'){parentJob=null;$('create').value=''}
+   if(action==='edit'&&job?.state==='review'&&/^(ajusta|añade|modifica|cambia|agrega|corrige)/i.test(t))parentJob=job.id;
+   const createPath=t.match(/(?:services|public|test|routes|urus-core)\/[\w./-]+\.(?:js|html|css|cjs|json|md)\b/i)?.[0];
+   if(!parentJob)$('create').value=action==='edit'&&/^crea/i.test(t)&&createPath&&!catalog.includes(createPath)?createPath:'';
+   if(action==='edit'&&!parentJob&&/^(hazlo|corr[ií]gelo|arr[eé]glalo)/i.test(t)&&!lastContext)throw Error('Indica el cambio o el archivo para poder preparar una propuesta.');
+   $('goal').value=action==='edit'&&lastContext&&/^(hazlo|corr[ií]gelo|arr[eé]glalo)/i.test(t)?lastContext+'\n'+t:t;
+   lastContext=$('goal').value;
+   await submit(action,true);
+  }
+ }catch(e){watch=null;note(e.message);say(e.message)}
+ finally{working=false;button.disabled=false;input.focus()}
+ return true;
+};
+window.clearEngineering=()=>{thread++;watch=null;lastContext='';lastAudit=null;reset()};
+window.studioReady=()=>{attach();safe(init)()};
+$('close').onclick=()=>{if($('goal').value)input.value=$('goal').value;attach();input.focus()};
 document.getElementById('engineeringOpen').onclick=safe(async()=>{
- const instruction=document.getElementById('input').value.trim();
- if(instruction)$('goal').value=instruction.replace(/^\/ingenier[ií]a\s*/i,'');
- document.getElementById('app').style.display='none';box.hidden=false;render();$('goal').focus();await init()
+ if(!ui.querySelector('main').classList.contains('docked'))return $('close').click();
+ ui.querySelector('main').classList.remove('docked');document.body.append(box);box.style.cssText='position:fixed;inset:0;z-index:5000;overflow:auto;background:#101011';
+ $('goal').value=input.value;render();$('goal').focus();await init()
 });
+$('atlas').onclick=()=>{if(lastAudit)showAtlas(lastAudit);else window.studioRoute('Audita el repositorio',false)};
+$('logs').onclick=()=>window.studioRoute('Consulta los registros de Railway',false);
+box.onclick=()=>{};
 })();

@@ -1,6 +1,6 @@
 'use strict';
 const BASE='studio/pruebas';
-const allowed=p=>typeof p==='string'&&p.length<155&&/^(public|services|urus-core|test|routes)\/(?:[\w-]+\/)*[\w-][\w.-]*\.(js|cjs|css|html|json|md)$/.test(p)&&!/(?:auth|secrets?|token|credentials?|permissions?|password|keyfile|dealer-pause|studio-(?:git|checks|engineering)|studio-auth|^urus-core\/routes\.js)/i.test(p);
+const allowed=p=>typeof p==='string'&&p.length<155&&/^(public|services|urus-core|test|routes)\/(?:[\w-]+\/)*[\w-][\w.-]*\.(js|cjs|css|html|json|md)$/.test(p)&&!/(?:auth|secrets?|token|credentials?|permissions?|password|keyfile|dealer-pause|studio-(?:git|checks|engineering|atlas|observability)|studio-auth|^urus-core\/routes\.js)/i.test(p);
 function sensitive(s){
  return /-----BEGIN [^-]*PRIVATE KEY|(?:sk-|gh[pousr]_|github_pat_|gsk_|AIza|xox[baprs]-)[\w-]{16,}|(?:postgres(?:ql)?|redis):\/\/[^\s]*@|(?:password|secret|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*["'][^"']{5,}["']|\+1\d{10}\b/i.test(s)
 }
@@ -23,7 +23,7 @@ function git(env=process.env,request=fetch){
   const base=await head();
   const data=await api('git/trees/'+base.tree+'?recursive=1');
   if(data.truncated)throw Error('Listado incompleto de GitHub.');
-  return {...base,files:data.tree.filter(f=>f.type==='blob'&&f.mode==='100644'&&allowed(f.path)&&f.size<=120000).map(f=>f.path),occupied:data.tree.map(f=>f.path)};
+  return {...base,inventory:data.tree.filter(f=>f.type!=='tree').map(({path,sha,size,mode})=>({path,sha,size,mode})),files:data.tree.filter(f=>f.type==='blob'&&f.mode==='100644'&&allowed(f.path)&&f.size<=120000).map(f=>f.path),occupied:data.tree.map(f=>f.path)};
  }
  async function read(path,sha){
   if(!allowed(path)||!/^[a-f0-9]{40}$/.test(sha))throw Error('Ruta o versión fuera de alcance.');
@@ -46,6 +46,6 @@ function git(env=process.env,request=fetch){
   await api('git/refs',{ref:'refs/heads/'+branch,sha:c.sha});
   return {sha:c.sha,branch,url:'https://github.com/'+owner+'/urus-backend/compare/'+BASE+'...'+branch};
  }
- return {head,catalog,read,commit};
+ return {head,catalog,read,commit,inventorySupported:true};
 }
 module.exports={allowed,sensitive,git,BASE};

@@ -730,7 +730,17 @@
 #studio-review button:disabled,#prepare-edit-btn:disabled{opacity:.55}
 @media(max-width:850px){#studio-workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,35%)}#studio-review{padding:15px;border-left:0;border-top:1px solid #34313a}}
 </style>
-</head>
+<style>
+#studio-review{padding:16px;background:#141414;overflow:auto}
+#studio-review:has(#studio-dock:not(:empty))>h2,#studio-review:has(#studio-dock:not(:empty))>#studio-review-empty{display:none}
+#studio-review:has(#studio-review-content:not(:empty)) #studio-dock{display:none}
+#studio-dock{min-height:100%}
+#studio-quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px auto}
+#studio-quick button{border:1px solid #54482b;border-radius:20px;background:#211e18;color:#edd696;padding:10px 15px;cursor:pointer}
+#toolbar-right{flex-wrap:wrap}#toolbar-right #factory-preview-btn{display:none}
+#messages .msg-content{overflow-wrap:anywhere}
+@media(max-width:850px){#studio-workspace{grid-template-rows:minmax(0,1fr) minmax(0,38%)}#studio-review{padding:7px}}
+</style></head>
 <body>
 
 <!-- LOGIN -->
@@ -794,7 +804,7 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
-        <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Ingeniería</button>
+        <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas</button>
         <button class="top-btn" onclick="clearChat()">Limpiar</button>
       </div>
     </div>
@@ -807,15 +817,11 @@
           <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
         </svg>
         <h2>URUS STUDIO</h2>
-        <p>Sistema operativo activo. Contexto cargado. Selecciona un proyecto y ejecuta.</p>
-        <div class="welcome-chips">
-          <div class="chip" onclick="quickSend('¿Cuál es el estado actual de DealerFlow?')">Estado DealerFlow</div>
-          <div class="chip" onclick="quickSend('Dame el código del endpoint de prospects para Iván')">Código prospects</div>
-          <div class="chip" onclick="quickSend('¿Qué falta para GovTech con Jeremy?')">GovTech pipeline</div>
-          <div class="chip" onclick="quickSend('¿Cómo está JARVIS configurado?')">Estado JARVIS</div>
-          <div class="chip" onclick="quickSend('/plan nuevo ')">Planificar aplicación nueva</div>
-          <div class="chip" onclick="quickSend('/edit agrega la regla fundamental en masterPlannerAgent antes de Devuelve ÚNICAMENTE este JSON')">✏️ Editar masterPlanner</div>
-          <div class="chip" onclick="quickSend('/preview cambia el modelo a gpt-4o')">👁 Preview cambio</div>
+        <p>Pregúntame por tu código o dime qué quieres cambiar.</p>
+        <div id="studio-quick">
+          <button onclick="quickSend('Audita todo el repositorio')">Auditar repositorio</button>
+          <button onclick="quickSend('Explícame la arquitectura de Factory')">Entender Factory</button>
+          <button onclick="quickSend('Consulta los logs de Railway')">Consultar Railway</button>
         </div>
       </div>
     </div>
@@ -846,7 +852,7 @@
 <input type="file" multiple id="hidden-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(event)">
       </div>
       <div id="input-wrapper">
-        <textarea id="input" placeholder="Escribe tu instrucción..." onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
+        <textarea id="input" placeholder="Pregunta, pide una auditoría o describe el cambio que necesitas…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
         <div id="input-toolbar">
           <button class="tool-btn" id="mic-btn" onclick="toggleMic()" title="Hablar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -870,7 +876,7 @@
             <button type="button" class="tool-btn" id="factory-preview-btn" onclick="runFactoryPreview()">Probar Human Blueprint</button>
             <button type="button" class="tool-btn" id="prepare-edit-btn" onclick="sendMessage(true)">Preparar cambio</button>
             <button id="send-btn" onclick="sendMessage()">
-              EJECUTAR
+              Enviar
               <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
               </svg>
@@ -882,9 +888,9 @@
 
     </div>
     <aside id="studio-review" aria-labelledby="studio-review-title">
-      <h2 id="studio-review-title">Propuesta de cambio</h2>
-      <p id="studio-review-empty">Escribe qué quieres cambiar y pulsa <strong>Preparar cambio</strong>. Aquí podrás revisar y aprobar la propuesta.</p>
-      <div id="studio-review-content"></div>
+      <h2 id="studio-review-title">Actividad</h2>
+      <p id="studio-review-empty">Aquí verás la arquitectura, las pruebas y las propuestas de Studio.</p>
+      <div id="studio-review-content"></div><div id="studio-dock"></div>
     </aside>
     </div>
   </div>
@@ -984,7 +990,7 @@ async function login() {
       document.getElementById('app').style.display = 'flex';
       document.getElementById('input').focus();
       loadStudioMemory();
-      document.getElementById("engineeringOpen").click();
+      window.studioReady?.();
     } catch {
       const inp = document.getElementById('pwd-input');
       inp.classList.add('error');
@@ -994,6 +1000,7 @@ async function login() {
   }
   // ── PROJECT ──
   function setProject(id, name) {
+    window.clearEngineering?.();
     resetStudioReview();
     currentProject = id;
     history = [];
@@ -1014,6 +1021,7 @@ async function login() {
   }
 
   function clearChat() {
+    window.clearEngineering?.();
     resetStudioReview();
     history = [];
     stopTTS();
@@ -1077,7 +1085,7 @@ async function login() {
   }
 
   // ── MESSAGES ──
-  function addMessage(role, content) {
+  function addMessage(role, content, plainText=false) {
     const welcome = document.getElementById('welcome');
     if (welcome) welcome.remove();
 
@@ -1097,7 +1105,8 @@ async function login() {
     const contentDiv = document.createElement('div');
     contentDiv.className = 'msg-content';
 
-    if (role === 'user') {
+    if (role === 'user'||plainText) {
+      contentDiv.style.whiteSpace='pre-wrap';
       contentDiv.textContent = content;
     } else {
       contentDiv.innerHTML = renderMarkdown(content);
@@ -1143,6 +1152,7 @@ async function sendMessage(prepareEdit = false) {
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
+    if(!window.pendingFiles?.length && window.studioRoute && await window.studioRoute(text,prepareEdit))return;
     if (/^\/ingenier[ií]a(?:\s|$)/i.test(text)) {
       document.getElementById('engineeringOpen').click();
       return;
@@ -1973,7 +1983,7 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=2"></script>
+<script src="engineering.js?v=3"></script>
 </body>
 </html>
 

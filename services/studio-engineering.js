@@ -4,6 +4,8 @@ const {git,allowed,sensitive,BASE}=require('./studio-git');
 const {check}=require('./studio-checks');
 const {terms}=require('./studio-orchestrator');
 const root='/engineering';
+const Atlas=require('./studio-atlas');
+const Observability=require('./studio-observability');
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function decode(s){
  try{return JSON.parse(s.trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,''))}catch{throw Error('Respuesta sin JSON válido.')}
@@ -96,7 +98,16 @@ async function runJob({repo,input,generate,event,guard}){
  const {goal,create,paths,limit,previous}=input;
  const base=await repo.catalog();
  if(previous&&base.sha!==previous.proposal.base)throw Error('La base cambió. Comienza otra tarea con la versión actual.');
- const picks=paths.length?paths:create?[]:select(base.files,goal);
+ let picks=paths.length?paths:create?[]:select(base.files,goal);
+ let architecture=[];
+ if(!paths.length&&!create&&input.atlas){
+  const index=await input.atlas(false,base);
+  if(index.sha!==base.sha)throw Error('La rama cambió. Actualiza el índice.');
+  const report=Atlas.facts(index,goal);
+  architecture=report.evidence.slice(0,6);
+  if(!picks.length)picks=report.candidates;
+  await event('01','Arquitectura',report.plan);
+ }
  if(create&&base.occupied.includes(create))throw Error('El archivo ya existe.');
  if(!picks.length&&!create)throw Error('Selecciona un archivo relacionado con tu petición.');
  if(picks.some(p=>!base.files.includes(p)))throw Error('Revisa los archivos seleccionados.');
@@ -117,6 +128,11 @@ async function runJob({repo,input,generate,event,guard}){
  }
  await event('01','Inspección',Object.keys(source).join(', '));
  const {evidence}=await inspect(goal,source,base);
+ evidence.push(...architecture);
+ if(input.mode==='diagnose'&&/jarvis|railway|whatsapp|twilio/i.test(goal)){
+  const logs=await Observability.read();
+  evidence.push(logs.origin+' · '+logs.note,...logs.events.slice(0,6).map(e=>e.at+' · '+e.label+' '+(e.code||'')));
+ }
  if(input.mode==='diagnose'){
   await guard();
   await event('08','Lectura local','Sin consultas al modelo ni escritura en GitHub.');
@@ -165,6 +181,8 @@ async function runJob({repo,input,generate,event,guard}){
 }
 function mount(router,pool,generate,repo=git()){
  let setup,running=false;
+ const atlas=Atlas.cache(repo);
+ Observability.capture();
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),
   proposal jsonb, outcome jsonb);
@@ -199,6 +217,14 @@ function mount(router,pool,generate,repo=git()){
   const env=process.env;
   return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},profiles:require('../urus-core/role-pack').status().loaded};
  });
+ route('get','/logs',()=>Observability.read());
+ route('get','/atlas',async req=>{
+  const index=await atlas(req.query.refresh==='1');
+  const goal=String(req.query.q||'').slice(0,900);
+  return {...Atlas.facts(index,goal),sha:index.sha,total:index.total,analyzed:index.files.length,
+    skipped:index.skipped,links:index.links,unresolved:index.unresolved,
+    files:index.files.map(f=>({file:f.file,lines:f.lines,routes:f.routes,tables:f.tables,symbols:f.symbols}))};
+ });
  route('get','/files',async()=>{const {files,sha}=await repo.catalog();return {files,sha}});
  route('get','/file',async req=>{
   const {sha,path}=req.query;
@@ -228,7 +254,7 @@ function mount(router,pool,generate,repo=git()){
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
-  runJob({repo,input:{goal,paths,create,limit,mode,previous},generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
+  runJob({repo,input:{goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
    const r=await pool.query("UPDATE studio_engineering_jobs SET state=$3,proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal),proposal.report?'diagnosed':'review']);
    if(r.rowCount&&proposal.report)await event(id,'09','Diagnóstico','Sin cambios ni commit.');else if(r.rowCount)await event(id,'09','Revisión','Pruebas completadas. Falta tu aprobación.');
   }).catch(async e=>{
