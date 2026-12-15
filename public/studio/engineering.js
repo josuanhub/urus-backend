@@ -76,7 +76,7 @@ async function follow(id){
  if(ticket!==seq||box.hidden)return;
  job=next;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
- if(job.proposal?.localOnly)note('Solo evidencia local · DeepSeek no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
+ if(job.proposal?.localOnly)note('Solo evidencia local · El modelo no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
  if(job.state==='review')note('Abre Cambios para revisar el parche.');
  if(['running','saving'].includes(job.state))timer=setTimeout(safe(()=>follow(id)),2500);
  else await refresh();
@@ -92,7 +92,8 @@ function map(events){
   for(const [k,v] of Object.entries({x1:'50%',y1:'49%',x2:x+'%',y2:y+'%',stroke:related.length?'#d4ba79':'#345052'}))line.setAttribute(k,v);
   svg.append(line);
   const b=el(m,'button',id+' '+roles[id],'node'+(id==='01'?' hub':'')+(related.length?' lit':'')+(job?.state==='running'&&events.at(-1)?.role===id?' live':''));
-  b.style.left=x+'%';b.style.top=y+'%';b.onclick=()=>$('detail').textContent=related.length?related.map(e=>e.action+' · '+e.note).join(' / '):'Sin actividad registrada para este rol.';
+  b.title=related.length?'Ver actividad registrada':'Sin actividad registrada';
+  b.style.left=x+'%';b.style.top=y+'%';b.onclick=()=>$('detail').textContent=related.length?related.map(e=>e.role===id?e.action+' · '+e.note:'Perfil incluido en una consulta compartida. No emitió un informe individual.').join(' / '):'Sin actividad registrada para este rol.';
  }
 }
 function render(){
@@ -109,8 +110,10 @@ function render(){
    el(o,'div',job.goal,'bubble');
    if(p?.previous){el(o,'button','Abrir versión anterior').onclick=safe(()=>follow(p.previous))}
    if(p?.report&&cursor===null){
-    el(o,'h2','Diagnóstico');el(o,'p',p.plan);
-    for(const line of p.evidence)el(o,'div',line,'track')
+    el(o,'h2',p.localOnly?'Inspección local':'Revisión terminada');
+    el(o,'p','Solo lectura. No hay cambios pendientes de aprobación.');
+    const evidence=el(o,'details','');el(evidence,'summary','Ver informe y fuentes');
+    el(evidence,'pre',[p.plan,...p.evidence].join('\n'))
    }else if(job.state==='review'&&cursor===null){el(o,'h2','Cambio listo para revisar');el(o,'p',p.plan)}
    else if(job.state==='failed'&&cursor===null){el(o,'h2','La tarea se detuvo');el(o,'p',job.events.at(-1)?.note||'Revisa el historial.')}
    const audit=el(o,'details','');el(audit,'summary','GOVERN · permisos y auditoría');
@@ -124,7 +127,16 @@ function render(){
    const bar=el(o,'div','','bar');
    for(const [label,val] of [['Inicio',0],['Anterior',Math.max(0,events.length-1)],['Siguiente',Math.min(job.events.length,events.length+1)],['En vivo',null]])el(bar,'button',label).onclick=()=>{cursor=val;render()};
    el(o,'small','REPLAY · '+events.length+' / '+job.events.length+' · sin llamadas a IA');
-   for(const e of [...events].reverse())el(o,'div',new Date(e.at).toLocaleTimeString('es-PR')+' · '+(roles[e.role]||e.role)+' · '+e.action+' · '+e.note,'track');
+   const team=el(o,'details','');el(team,'summary','Qué hizo el equipo');
+   for(const [id,name] of Object.entries(roles)){
+    const tasks=events.filter(e=>e.role===id);
+    const shared=events.some(e=>e.action==='Generación'&&e.note.split('perfiles ')[1]?.split(', ').includes(String(Number(id))));
+    if(!tasks.length&&!shared)continue;
+    const last=tasks.at(-1);
+    el(team,'div',name+' · '+(last?last.action+' — '+last.note:'Participación en consulta compartida')+(shared&&last?' · Perfil compartido':''),'track')
+   }
+   const trace=el(o,'details','');el(trace,'summary','Historial técnico · '+events.length+' eventos');
+   for(const e of [...events].reverse())el(trace,'div',new Date(e.at).toLocaleTimeString('es-PR')+' · '+(roles[e.role]||e.role)+' · '+e.action+' · '+e.note,'track');
   }else{
    const intro=el(o,'div','','intro');el(intro,'h2','¿Qué vamos a construir?');
    el(intro,'p','Escribe una tarea. Studio puede inspeccionar el código, proponer un cambio y comprobarlo antes de que lo apruebes.');
@@ -182,7 +194,7 @@ async function submit(mode,fromChat=false){
  if(mode==='edit'&&job?.proposal?.report&&!$('goal').value.trim())$('goal').value=job.goal;
  if(job?.state==='running')return note('Espera el resultado o cancela la tarea actual.');
  
- const payload={mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:mode==='edit'?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
+ stopMic();const payload={provider:document.getElementById("text-provider").value,mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:mode==='edit'?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
  if(!payload.goal)return note('Describe el cambio.');
  $('diagnose').disabled=$('start').disabled=true;hideMenus();
  try{const r=await api('/jobs',payload);if(fromChat)watch=r.id;parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';note('Encargo registrado.');await follow(r.id)}finally{$('diagnose').disabled=$('start').disabled=false}
@@ -190,10 +202,9 @@ async function submit(mode,fromChat=false){
 $('example').onclick=()=>{reset();$('create').value='services/suma-piloto.js';$('create').parentElement.open=true;$('goal').value='Crea una función pura sumar(a,b) que devuelva la suma de dos números. Exporta con module.exports={sumar}. Incluye la prueba fn sumar con args [2,3] y expected 5. No uses imports.'};
 $('history').onchange=safe(async()=>{if($('history').value){watch=null;parentJob=null;$('start').textContent='Proponer ↑';cursor=null;tab='Actividad';await follow($('history').value)}});
 $('refresh').onclick=safe(init);
-$('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return note('Dictado no disponible en este navegador.');if(rec){rec.stop();return}
- const r=rec=new R;r.lang='es-PR';r.onresult=e=>$('goal').value+=' '+e.results[0][0].transcript;r.onerror=()=>note('No se pudo usar el micrófono.');r.onend=()=>{rec=null;$('mic').textContent='Dictar'};r.start();$('mic').textContent='Detener'};
-$('quiet').onclick=()=>window.speechSynthesis?.cancel();
-$('say').onclick=()=>{if(window.speechSynthesis){$('quiet').click();const u=new SpeechSynthesisUtterance(job?.proposal?.plan||$('detail').textContent);u.lang='es-PR';speechSynthesis.speak(u)}};
+$('mic').onclick=()=>toggleMic($('goal'),$('mic'));
+$('quiet').onclick=stopTTS;
+$('say').onclick=()=>speakText(job?.proposal?.plan||$('detail').textContent);
 let deployment='',watch=null,working=false,lastContext='',lastAudit=null,thread=0;
 const input=document.getElementById('input'),dock=document.getElementById('studio-dock');
 function attach(){
@@ -201,19 +212,27 @@ function attach(){
  $('goal').value=input.value;
  hideMenus();render()
 }
-function say(t){
- addMessage('assistant',t,true);
+function say(t,details=''){
+ addMessage('assistant',t,true,details);
  history.push({role:'assistant',content:t.slice(0,3500)});
- if(autoSpeak&&window.speechSynthesis){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.slice(0,700));u.lang='es-PR';window.speechSynthesis.speak(u)}
 }
 function reportJob(){
  if(!watch||job?.id!==watch||['running','saving'].includes(job.state))return;
  watch=null;
  let t=job.proposal?.plan||job.events.at(-1)?.note||states[job.state];
- if(job.state==='review')t+='\n\n'+job.proposal.checks.join('\n')+'\n\nAbre Cambios para aprobar o dime qué ajustar. No se ha escrito en GitHub.';
- if(job.state==='diagnosed'&&!job.proposal?.localOnly&&job.events.some(e=>e.action==='Interpretación'))t='DeepSeek · solo lectura\n\n'+t;
- if(job.state==='diagnosed')t+='\n\n'+job.proposal.evidence.slice(0,5).join('\n');
- say(t)
+ const p=job.proposal;
+ let detail='';
+ if(job.state==='review'){
+  detail=p.checks.join('\n');
+  t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
+ }
+ if(job.state==='diagnosed'){
+  const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
+  t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
+  detail=[...parts,...p.evidence].join('\n');
+ }
+ const model=job.events.find(e=>e.action==='Modelo');
+ say(t,(model?model.note+'\n':'')+detail)
 }
 function display(lines){
  $('actions').replaceChildren();$('out').replaceChildren();$('detail').textContent=lines[0];
@@ -259,13 +278,17 @@ function intent(t){
  if(/diagnost|no responde|no funciona|error/.test(s))return 'diagnose';
  return 'legacy'
 }
-window.studioRoute=async function(t,explicit){
- const action=parentJob&&job?.state==='review'&&!/^(descarta|cancela)/i.test(t)?'edit':explicit?'edit':lastContext&&/^(explica(me)? (eso|lo anterior)|profundiza)/i.test(t)?'explain':intent(t);
+window.studioRoute=async function(t,explicit,visible=t){
+ const action=/no (?:modifiques|cambies|edites|toques)|solo (?:analiza|explica|lectura)/i.test(t)&&!/railway|sin ia/i.test(t)?'explain':parentJob&&job?.state==='review'&&!/^(descarta|cancela)/i.test(t)?'edit':explicit?'edit':lastContext&&/^(explica(me)? (eso|lo anterior)|profundiza)/i.test(t)?'explain':intent(t);
+ if(action==='legacy'&&!t.startsWith('Explícame en palabras sencillas sobre Studio.')&&lastContext&&/^(?:¿?qu[eé] (?:me recomiendas|significa|sigue)|expl[ií]ca|por qu[eé]|no entiendo|resume|y ahora)/i.test(t)){
+   const follow='Explícame en palabras sencillas sobre Studio. Consulta anterior '+lastContext.slice(0,420)+' Resultado '+(job?.proposal?.plan||'').slice(0,650)+' Pregunta '+t.slice(0,650);
+   return window.studioRoute(follow,false,t)
+ }
  if(action==='legacy')return false;
  if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
  const turn=thread;working=true;
  const button=document.getElementById('send-btn');button.disabled=true;
- input.value='';updateCount();addMessage('user',t);history.push({role:'user',content:t});
+ input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
  resetStudioReview();attach();note('Revisando…');
  try{
   if(action==='help'){
@@ -277,7 +300,7 @@ window.studioRoute=async function(t,explicit){
    const a=await api('/atlas?q='+encodeURIComponent(t.slice(0,850)));
    if(turn!==thread)return true;
    lastAudit=a;showAtlas(a);lastContext=t;
-   say(a.plan+'\n\n'+a.evidence.slice(0,3).join('\n\n')+'\n\nPuedes explorar el inventario en el panel. Este análisis detecta referencias literales y no ejecuta el sistema.');
+   say('Revisé '+a.analyzed+' de '+a.total+' archivos. Es un inventario, todavía no prueba que la aplicación funcione. Para decidir qué mejorar, dime «profundiza».',a.plan+'\n'+a.evidence.join('\n'));
    note('Inventario local · escribe «profundiza» para interpretarlo con IA.');
   }else if(action==='logs'){
    const v=await api('/logs');if(turn!==thread)return true;
@@ -311,3 +334,4 @@ $('atlas').onclick=()=>{if(lastAudit)showAtlas(lastAudit);else window.studioRout
 $('logs').onclick=()=>window.studioRoute('Consulta los registros de Railway',false);
 box.onclick=()=>{};
 })();
+

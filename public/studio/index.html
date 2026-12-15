@@ -729,6 +729,7 @@
 #studio-review .studio-approve,#prepare-edit-btn{background:#c8a650;color:#111}
 #studio-review button:disabled,#prepare-edit-btn:disabled{opacity:.55}
 @media(max-width:850px){#studio-workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,35%)}#studio-review{padding:15px;border-left:0;border-top:1px solid #34313a}}
+.msg-actions{flex-wrap:wrap;gap:10px}.msg-action-btn,.tool-btn{color:#d7d3c8;font-size:12px}.msg-action-btn{padding:6px}.msg-content details{font-size:13px;color:#c5c3be;overflow-wrap:anywhere}.msg-content summary{color:#e3c77c;cursor:pointer;margin:12px 0}#text-provider{background:#191919;color:#ead59f}#tts-bar.visible{flex-shrink:0}
 </style>
 <style>
 #studio-review{padding:16px;background:#141414;overflow:auto}
@@ -804,8 +805,8 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
-        <select id="text-provider" class="top-btn" aria-label="Proveedor del chat de texto" title="Solo chat de texto. Ingeniería utiliza DeepSeek.">
-          <option value="original">Chat original</option><option value="deepseek">DeepSeek</option>
+        <select id="text-provider" class="top-btn" aria-label="Proveedor del chat de texto" title="Automático usa DeepSeek para texto e ingeniería y Claude para adjuntos.">
+          <option value="auto">Automático</option><option value="original">Anthropic · Claude</option><option value="deepseek">DeepSeek</option>
         </select>
         <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas</button>
         <button class="top-btn" onclick="clearChat()">Limpiar</button>
@@ -843,6 +844,7 @@
         <span></span><span></span><span></span><span></span><span></span>
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
+      <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
       <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
     </div>
 
@@ -954,7 +956,7 @@ async function loadStudioMemory() {
       if (convData.messages && convData.messages.length > 0) {
         for (const msg of convData.messages) {
           history.push({ role: msg.role, content: msg.content });
-          addMessage(msg.role, msg.content);
+          addMessage(msg.role, msg.content,false,"",true);
         }
         showNotif('💬 ' + convData.messages.length + ' mensajes cargados de la conversación anterior');
       }
@@ -1004,7 +1006,7 @@ async function login() {
   }
   // ── PROJECT ──
   function setProject(id, name) {
-    window.clearEngineering?.();
+    stopMic();window.clearEngineering?.();
     resetStudioReview();
     currentProject = id;
     history = [];deepHistory=[];
@@ -1025,7 +1027,7 @@ async function login() {
   }
 
   function clearChat() {
-    window.clearEngineering?.();
+    stopMic();window.clearEngineering?.();
     resetStudioReview();
     history = [];deepHistory=[];
     stopTTS();
@@ -1089,7 +1091,7 @@ async function login() {
   }
 
   // ── MESSAGES ──
-  function addMessage(role, content, plainText=false) {
+  function addMessage(role, content, plainText=false,details='',restoring=false) {
     const welcome = document.getElementById('welcome');
     if (welcome) welcome.remove();
 
@@ -1134,11 +1136,18 @@ async function login() {
       speak.onclick = () => speakText(content);
     }
 
+    if(details){
+      const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
+      title.textContent='Detalles técnicos';body.textContent=details;body.style.whiteSpace='pre-wrap';panel.append(title,body);contentDiv.append(panel);
+      const more=document.createElement('button');more.className='msg-action-btn';more.textContent='Copiar todo';more.onclick=()=>copyText(more,content+'\n\n'+details);actions.append(more);
+      const listen=document.createElement('button');listen.className='msg-action-btn';listen.textContent='Escuchar todo';listen.onclick=()=>speakText(content+'\n'+details);actions.append(listen);
+    }
+    if(role==='assistant'&&autoSpeak&&!restoring)speakText(content);
     row.appendChild(meta);
     row.appendChild(contentDiv);
     if (role === 'assistant') row.appendChild(actions);
     msgs.appendChild(row);
-    msgs.scrollTop = msgs.scrollHeight;
+    msgs.scrollTop = Math.min(msgs.scrollHeight,msgs.scrollTop+row.getBoundingClientRect().top-msgs.getBoundingClientRect().top);
 
     return content;
   }
@@ -1153,6 +1162,7 @@ async function login() {
 // Reemplaza TODA esa función por esta:
 // ============================================================
 async function sendMessage(prepareEdit = false) {
+    stopMic();stopTTS();
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
@@ -1458,7 +1468,7 @@ if (text.startsWith('/reindex')) {
     }
 
     // ── CHAT NORMAL ───────────────────────────────────────
-    const deepChat=document.getElementById('text-provider').value==='deepseek';
+    const deepChat=byId('text-provider').value==='deepseek'||(byId('text-provider').value==='auto'&&!userMessageContent);
     const projectCtx = projectContexts[currentProject] || '';
     if(!deepChat)history.push({
       role:    'user',
@@ -1484,9 +1494,8 @@ if (text.startsWith('/reindex')) {
       if (data.reply) {
         if(deepChat)deepHistory.push({role:'user',content:text},{role:'assistant',content:data.reply});
         else history.push({ role: 'assistant', content: data.reply });
-        addMessage('assistant', deepChat?'DeepSeek · '+data.reply:data.reply,deepChat);
+        addMessage('assistant',data.reply,deepChat,deepChat?'Proveedor · DeepSeek':'Proveedor · Anthropic');
         saveToMemory('conversation', 'TÚ: ' + text + '\nURUS: ' + data.reply, { project: currentProject });
-        const wordCount = data.reply.split(' ').length; const hasCode = data.reply.includes('```'); if (autoSpeak && wordCount < 80 && !hasCode) speakText(data.reply);
       } else {
         addMessage('assistant', 'Error: ' + (data.error || 'Sin respuesta'));
       }
@@ -1805,125 +1814,90 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
   }
 
   // ── COPY ──
-  function copyCode(btn) {
-    const code = btn.nextElementSibling.textContent;
-    navigator.clipboard.writeText(code).then(() => {
-      btn.textContent = '✓ COPIADO';
-      setTimeout(() => btn.textContent = 'COPIAR', 2000);
-});
-  }
-
-  function copyText(btn, text) {
-    navigator.clipboard.writeText(text).then(() => {
-      const orig = btn.innerHTML;
-      btn.innerHTML = '✓ Copiado';
-      setTimeout(() => btn.innerHTML = orig, 2000);
-    });
-  }
-
-  // ── TTS ──
-async function speakText(text) {
-    stopTTS();
-    showNotif('🔊 Generando audio...');
-    const clean = text.replace(/```[\s\S]*?```/g, 'bloque de código.').replace(/`[^`]+`/g, '').replace(/#{1,3} /g, '').replace(/\*\*/g, '').replace(/\*/g, '').replace(/\[|\]/g, '').trim();
-    if (!clean || clean.length < 5) return;
-    try {
-      const res = await fetch('/v1/studio/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
-        body: JSON.stringify({ text: clean.slice(0, 4000) })
-      });
-      if (!res.ok) { showNotif('❌ Error generando audio'); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => {
-        document.getElementById('tts-bar').classList.remove('visible');
-        URL.revokeObjectURL(url);
-      };
-      document.getElementById('tts-bar').classList.add('visible');
-      document.getElementById('tts-label').textContent = 'URUS hablando...';
-      audio.play();
-    } catch(e) {
-      console.log('TTS failed:', e.message);
-      showNotif('❌ Error generando audio');
+  function copyCode(btn){return copyText(btn,btn.nextElementSibling.textContent)}
+  async function copyText(btn,text){
+    try{await navigator.clipboard.writeText(text)}
+    catch{
+      const field=document.createElement('textarea');field.value=text;field.readOnly=true;
+      field.style.cssText='position:fixed;left:10%;bottom:20%;width:80%;z-index:99999';
+      document.body.append(field);field.select();
+      let ok=false;try{ok=document.execCommand('copy')}catch{}
+      if(!ok){showNotif('Texto seleccionado. Pulsa Cmd+C o Ctrl+C.');field.onblur=()=>field.remove();return}
+      field.remove()
     }
+    const old=btn.innerHTML;btn.disabled=true;btn.textContent='✓ Copiado';
+    setTimeout(()=>{btn.innerHTML=old;btn.disabled=false},1500)
   }
-
-  function stopTTS() {
-    window.speechSynthesis?.cancel();
-    document.getElementById('tts-bar').classList.remove('visible');
-    currentUtterance = null;
+  const byId=id=>document.getElementById(id);
+  let speechId=0,paused=false,advance=null,dictButton=null;
+  function stopTTS(){
+   speechId++;paused=false;advance=null;currentUtterance=null;
+   window.speechSynthesis?.cancel();byId('tts-bar').classList.remove('visible');byId('pause-voice').textContent='Pausar'
   }
-
-  function toggleAutoSpeak() {
-    autoSpeak = !autoSpeak;
-    const btn = document.getElementById('autospeak-btn');
-    btn.classList.toggle('active', autoSpeak);
-    showNotif(autoSpeak ? 'Auto-voz activada' : 'Auto-voz desactivada');
+  function pauseVoice(){
+   if(!currentUtterance&&!advance)return;
+   paused=!paused;byId('pause-voice').textContent=paused?'Continuar':'Pausar';
+   if(paused)speechSynthesis.pause();
+   else{speechSynthesis.resume();if(advance){const next=advance;advance=null;next()}}
   }
-
-  // ── VOICE INPUT ──
-  function toggleMic() {
-    if (isRecording) {
-      stopMic();
-    } else {
-      startMic();
-    }
-  }
-
-  function startMic() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      showNotif('Tu navegador no soporta reconocimiento de voz');
-      return;
-    }
-
-    recognition = new SpeechRecognition();
-    recognition.lang = 'es-PR';
-    recognition.continuous = false;
-    recognition.interimResults = true;
-
-    recognition.onstart = () => {
-      isRecording = true;
-      document.getElementById('mic-btn').classList.add('recording');
-      document.getElementById('mic-btn').innerHTML = `
-        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><circle cx="12" cy="12" r="8"/></svg>
-        Grabando...`;
+  function speakText(text){
+   stopMic();stopTTS();
+   const synth=window.speechSynthesis;
+   if(!synth||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no tiene lectura de voz. Prueba Chrome o Safari.');
+   const pieces=String(text).replace(/[`*#]/g,'').replace(/\s+/g,' ').trim().match(/.{1,180}(?:[.?!;]\s+|\s+|$)|.{1,180}/gu)||[];
+   if(!pieces.length)return;
+   const id=speechId;let i=0;
+   byId('tts-bar').classList.add('visible');
+   function next(retry=false){
+    if(id!==speechId)return;
+    if(paused){advance=()=>next(retry);return}
+    if(i===pieces.length)return stopTTS();
+    const u=currentUtterance=new SpeechSynthesisUtterance(pieces[i]);
+    const voices=synth.getVoices().filter(v=>/^es/i.test(v.lang));
+    if(!retry){u.voice=voices.find(v=>v.localService&&v.lang==='es-PR')||voices.find(v=>v.localService)||voices[0]||null;u.lang=u.voice?.lang||'es-ES'}
+    byId('tts-label').textContent='URUS · '+(i+1)+' de '+pieces.length;
+    u.onend=()=>{if(id===speechId&&currentUtterance===u){i++;next()}};
+    u.onerror=e=>{
+     if(id!==speechId||currentUtterance!==u)return;
+     if(!retry&&e.error!=='not-allowed')return next(true);
+     stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
     };
-
-    recognition.onresult = (e) => {
-      const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
-      document.getElementById('input').value = transcript;
-      updateCount();
-    };
-
-    recognition.onend = () => {
-      stopMic();
-      const text = document.getElementById('input').value.trim();
-      if (text) sendMessage();
-    };
-
-    recognition.onerror = () => stopMic();
-
-    recognition.start();
+    try{synth.resume();synth.speak(u)}catch{u.onerror({})}
+   }
+   next()
   }
-
-  function stopMic() {
-    isRecording = false;
-    if (recognition) { try { recognition.stop(); } catch(e){} }
-    const btn = document.getElementById('mic-btn');
-    btn.classList.remove('recording');
-    btn.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-        <line x1="12" y1="19" x2="12" y2="23"/>
-<line x1="8" y1="23" x2="16" y2="23"/>
-      </svg>
-      Hablar`;
+  function setVoice(on){
+   autoSpeak=on;const b=byId('autospeak-btn');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'Auto-voz activa':'Auto-voz';
+   try{localStorage.setItem('studio-read',on?'1':'0')}catch{}
   }
-
+  function toggleAutoSpeak(){
+   setVoice(!autoSpeak);
+   if(!autoSpeak)stopTTS();else speakText('Lectura automática activada.');
+   showNotif(autoSpeak?'Leeré cada respuesta nueva.':'Lectura automática desactivada.')
+  }
+  try{setVoice(localStorage.getItem('studio-read')==='1')}catch{}
+  function stopMic(){
+   const r=recognition;recognition=null;isRecording=false;
+   if(dictButton){dictButton.classList.remove('recording');dictButton.innerHTML=dictButton.dataset.original;dictButton=null}
+   if(r)try{r.stop()}catch{}
+  }
+  function toggleMic(field=byId('input'),button=byId('mic-btn')){
+   if(recognition)return stopMic();
+   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!R)return showNotif('Dictado no disponible. Usa el micrófono del teclado.');
+   stopTTS();
+   const r=recognition=new R(),prefix=field.value.trimEnd();
+   dictButton=button;button.dataset.original=button.innerHTML;button.classList.add('recording');button.textContent='Detener dictado';
+   isRecording=true;r.lang='es-PR';r.continuous=true;r.interimResults=true;
+   r.onresult=e=>{
+    if(recognition!==r)return;
+    field.value=[prefix,...Array.from(e.results,v=>v[0].transcript.trim())].filter(Boolean).join(' ');
+    field.dispatchEvent(new Event('input',{bubbles:true}));updateCount()
+   };
+   r.onerror=e=>{if(recognition===r){stopMic();showNotif(({'not-allowed':'Autoriza el micrófono en el navegador.','audio-capture':'No se detectó el micrófono.','no-speech':'No se detectó voz.',network:'Dictado sin conexión.'})[e.error]||'Se interrumpió el dictado.')}};
+   r.onend=()=>{if(recognition===r){stopMic();field.focus();showNotif('Revisa lo dictado antes de enviar.')}};
+   try{r.start()}catch{stopMic();showNotif('No se pudo abrir el micrófono.')}
+  }
   // ── NOTIF ──
   function showNotif(msg) {
     const n = document.getElementById('notif');
@@ -1992,8 +1966,9 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=5"></script>
+<script src="engineering.js?v=6"></script>
 </body>
 </html>
+
 
 

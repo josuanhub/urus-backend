@@ -130,3 +130,9 @@ test('chat de texto valida entrada y no envía adjuntos',async()=>{
  const out=await chatText(async prompt=>{assert(!prompt.includes('foto'));return 'Hola'},'Saludos',[{role:'user',content:['foto']}]);
  assert.equal(out.reply,'Hola');
 });
+test('registra proveedor y rechaza una propuesta de varios archivos sin pruebas para cada uno',async()=>{
+ const events=[],second='services/otra.js';
+ const files=[path,second];
+ await assert.rejects(runJob({repo:{catalog:async()=>({files,sha:'test'}),read:async()=>source[path]},input:{provider:'original',goal:'sumar',paths:files,limit:1},guard:async()=>{},event:async(...e)=>events.push(e),generate:async()=>JSON.stringify({plan:'suma',edits:files.map(f=>({path:f,before:'a-b',after:'a+b'})),cases})}),/cada archivo/);
+ assert(events.some(e=>e[1]==='Modelo'&&e[2].includes('Anthropic')))
+});
