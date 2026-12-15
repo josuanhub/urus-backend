@@ -271,20 +271,6 @@ async function runJob({repo,input,generate,event,guard}){
 function mount(router,pool,generate,repo=git()){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
- if(process.env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0'&&process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&process.env.STUDIO_EDIT_BRANCH===BASE){
-  setTimeout(async()=>{
-   const tag='STUDIO_VERIFY_5';
-   try{
-    const audit=await atlas();
-    console.info(tag,'inventory',audit.files.length);
-    for(const mode of ['explain','edit']){
-     const goal=mode==='explain'?'Explícame la arquitectura de Studio, identifica tus limitaciones actuales y recomienda las mejoras necesarias para aumentar tu autonomía. No modifiques nada todavía.':'En public/studio/index.html mejora la etiqueta del botón de herramientas cambiando solo el texto literal ◎ Herramientas por ◎ Herramientas de ingeniería. Incluye la comprobación contains.';
-     const result=await runJob({repo,input:{goal,mode,paths:mode==='edit'?['public/studio/index.html']:[],limit:1,atlas},generate,event:async()=>{},guard:async()=>{}});
-     console.info(tag,mode,result.localOnly?'local':result.report?'report':'patch',result.plan.length,result.checks?.length||0);
-    }
-   }catch(e){console.warn(tag,'error',clean(e))}
-  },5000);
- }
  Observability.capture();
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),

@@ -907,6 +907,7 @@
   let studioMemory = { edits: [], conversations: [], errors: [] };
   let currentProject = 'GENERAL';
   let history = [];
+  let deepHistory=[];
   let recognition = null;
   let isRecording = false;
   let autoSpeak = false;
@@ -1006,7 +1007,7 @@ async function login() {
     window.clearEngineering?.();
     resetStudioReview();
     currentProject = id;
-    history = [];
+    history = [];deepHistory=[];
     document.getElementById('project-name').textContent = name;
     document.querySelectorAll('.proj-btn').forEach(b => b.classList.remove('active'));
     event.currentTarget.classList.add('active');
@@ -1026,7 +1027,7 @@ async function login() {
   function clearChat() {
     window.clearEngineering?.();
     resetStudioReview();
-    history = [];
+    history = [];deepHistory=[];
     stopTTS();
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
@@ -1155,6 +1156,9 @@ async function sendMessage(prepareEdit = false) {
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
+    if(window.pendingFiles?.length&&document.getElementById('text-provider').value==='deepseek'){
+      addMessage('assistant','DeepSeek admite solo texto aquí. Cambia a Chat original para adjuntar imágenes o PDF.',true);return;
+    }
     if(!window.pendingFiles?.length && window.studioRoute && await window.studioRoute(text,prepareEdit))return;
     if (/^\/ingenier[ií]a(?:\s|$)/i.test(text)) {
       document.getElementById('engineeringOpen').click();
@@ -1455,12 +1459,8 @@ if (text.startsWith('/reindex')) {
 
     // ── CHAT NORMAL ───────────────────────────────────────
     const deepChat=document.getElementById('text-provider').value==='deepseek';
-    if(deepChat && userMessageContent && typeof userMessageContent!=='string'){
-      addMessage('assistant','DeepSeek admite solo texto aquí. Para imágenes o PDF utiliza Chat original y vuelve a adjuntar el archivo.',true);
-      btn.disabled=false;input.value=text;return;
-    }
     const projectCtx = projectContexts[currentProject] || '';
-    history.push({
+    if(!deepChat)history.push({
       role:    'user',
       content: userMessageContent || `[PROYECTO: ${currentProject}]\n${projectCtx}\n\n${text}`
     });
@@ -1475,14 +1475,15 @@ if (text.startsWith('/reindex')) {
 'Content-Type':      'application/json',
           'x-studio-password': password
 },
-        body: JSON.stringify(deepChat?{text,prior:history.slice(-7,-1)}:{ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
+        body: JSON.stringify(deepChat?{text,prior:deepHistory.slice(-6)}:{ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
       });
 
       const data = await res.json();
       document.getElementById('typing-indicator').style.display = 'none';
 
       if (data.reply) {
-        history.push({ role: 'assistant', content: data.reply });
+        if(deepChat)deepHistory.push({role:'user',content:text},{role:'assistant',content:data.reply});
+        else history.push({ role: 'assistant', content: data.reply });
         addMessage('assistant', deepChat?'DeepSeek · '+data.reply:data.reply,deepChat);
         saveToMemory('conversation', 'TÚ: ' + text + '\nURUS: ' + data.reply, { project: currentProject });
         const wordCount = data.reply.split(' ').length; const hasCode = data.reply.includes('```'); if (autoSpeak && wordCount < 80 && !hasCode) speakText(data.reply);
