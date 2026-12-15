@@ -23,7 +23,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 <div class=bar><div><button id=mic>Dictar</button> <button id=say>Escuchar</button> <button id=quiet aria-label="Silenciar">■</button></div>
 <div><button id=diagnose>Diagnosticar</button> <button class=gold id=start>Proponer ↑</button></div></div></div>
 <small id=budget>Diagnóstico local sin IA · Proponer envía extractos al modelo · GitHub requiere aprobación.</small></footer></section>
-<article><div class=bar><button id=atlas>Arquitectura</button><button id=logs>Railway</button></div><h2>Actividad del equipo</h2><small>Roles y consultas compartidas</small><div id=map></div><div id=detail></div>
+<article><div class=bar><button id=atlas>Arquitectura</button><button id=logs>Railway</button><button id=terminal>Probar Studio</button></div><h2>Actividad del equipo</h2><small>Roles y consultas compartidas</small><div id=map></div><div id=detail></div>
 <details open><summary>Configuración del encargo</summary><label for=create>Nuevo archivo · opcional</label><input id=create placeholder="services/ejemplo.js">
 <label for=limit>Máximo de consultas</label><select id=limit><option value=2>2 · Proponer y verificar</option><option value=3>3 · Con relectura</option><option value=4 selected>4 · Con corrección y revisión</option></select></details>
 <button id=example>Probar con un ejemplo</button></article></main>
@@ -31,7 +31,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 const $=id=>ui.getElementById(id);ui.querySelector('main').prepend($('info'));
 const el=(p,tag,text,cl='')=>{const a=document.createElement(tag);a.textContent=text;a.className=cl;p.append(a);return a};
 const note=t=>$('info').textContent=t;
-let parentJob=null,catalog=[],sha='',selected=new Set(),job=null,timer,tab='Actividad',cursor=null,reading='',rec,seq=0,profiles=false;
+let editable=[],parentJob=null,catalog=[],sha='',selected=new Set(),job=null,timer,tab='Actividad',cursor=null,reading='',rec,seq=0,profiles=false;
 const states={diagnosed:'Diagnóstico listo',running:'Trabajando',review:'Espera tu aprobación',failed:'Detenido',cancelled:'Descartado',saved:'Rama creada',saving:'Guardando'};
 async function api(path,payload){
  const r=await fetch('/v1/os-brain/engineering'+path,{method:payload?'POST':'GET',headers:{'Content-Type':'application/json','x-studio-password':password},cache:'no-store',body:payload?JSON.stringify(payload):undefined});
@@ -47,7 +47,7 @@ function files(){
   const row=el(div,'div','');row.style.display='flex';
   const cb=el(row,'input','');cb.type='checkbox';cb.checked=selected.has(path);cb.setAttribute('aria-label','Seleccionar '+path);
   cb.onchange=()=>{if(cb.checked&&selected.size>=3){cb.checked=false;return note('Máximo tres archivos por encargo.')}cb.checked?selected.add(path):selected.delete(path);files()};
-  el(row,'button',path).onclick=safe(async()=>{const r=await api('/file?sha='+sha+'&path='+encodeURIComponent(path));hideMenus();reading=path+'\n\n'+r.content;tab='Archivo';render()});
+  el(row,'button',path+(editable.includes(path)?'':' · solo lectura')).onclick=safe(async()=>{const r=await api('/file?sha='+sha+'&path='+encodeURIComponent(path));hideMenus();reading=path+'\n\n'+r.content;tab='Archivo';render()});
  }
  $('chosen').textContent=selected.size?[...selected].join(' · '):'Sin selección · Studio buscará por nombre o puedes marcar archivos.';
 }
@@ -66,7 +66,7 @@ async function refresh(){
 }
 async function init(){
  note('Leyendo la rama de pruebas…');
- await Promise.all([refresh(),api('/files').then(r=>{catalog=r.files;sha=r.sha;files()})]);
+ await Promise.all([refresh(),api('/files').then(r=>{catalog=r.files;editable=r.editable||catalog;sha=r.sha;files()})]);
  note(catalog.length+' archivos disponibles · '+sha.slice(0,9)+' · producción fuera de alcance');
  if(job)await follow(job.id);else render()
 }
@@ -96,6 +96,30 @@ function map(events){
   b.style.left=x+'%';b.style.top=y+'%';b.onclick=()=>$('detail').textContent=related.length?related.map(e=>e.role===id?e.action+' · '+e.note:'Perfil incluido en una consulta compartida. No emitió un informe individual.').join(' / '):'Sin actividad registrada para este rol.';
  }
 }
+function visualCheck(src,container){
+ const tpl=document.createElement('template');tpl.innerHTML=src;
+ const doc=tpl.content;
+ doc.querySelectorAll('meta,script,link,object,iframe,frame,embed,base,svg,math,template,audio,video,source').forEach(n=>n.remove());
+ for(const node of doc.querySelectorAll('*'))for(const attr of [...node.attributes])if(!['class','style','id','type','placeholder','hidden','disabled'].includes(attr.name))node.removeAttribute(attr.name);
+ const html='<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\';base-uri \'none\';form-action \'none\'">'+tpl.innerHTML;
+ for(const width of [390,1280]){
+  const label=el(container,'p','Comprobando '+width+' px…');
+  const wrap=el(container,'div','');wrap.style.cssText='width:100%;overflow:hidden;pointer-events:none';
+  const frame=document.createElement('iframe');frame.title='Vista estática '+width;frame.tabIndex=-1;
+  frame.setAttribute('sandbox','allow-same-origin');frame.referrerPolicy='no-referrer';
+  const scale=Math.min(1,(container.clientWidth||340)/width);
+  frame.style.cssText='border:0;width:'+width+'px;max-width:none;height:760px;transform-origin:top left;transform:scale('+scale+')';
+  wrap.style.height=(760*scale)+'px';
+  frame.onload=()=>{
+   const page=frame.contentDocument;
+   if(!page?.body){label.textContent='No se pudo medir la vista.';return}
+   const visible=Array.from(page.querySelectorAll('button,input,textarea,h1,h2,p,a,main,article,section,div')).filter(n=>n.getClientRects().length);
+   const clipped=visible.filter(n=>n.matches('button,a,h1,h2')&&n.scrollWidth>n.clientWidth+3&&n.clientWidth>0);
+   label.textContent=width+' px · '+(!visible.length?'Sin contenido visible sin JavaScript':page.documentElement.scrollWidth>width+2?'Revisar desplazamiento horizontal':clipped.length?'Revisar '+clipped.length+' elementos con posible recorte':'Sin desbordamiento horizontal detectado');
+  };
+  frame.srcdoc=html;wrap.append(frame)
+ }
+}
 function render(){
  const events=(job?.events||[]).slice(0,cursor??undefined);map(events);
  $('state').textContent=job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
@@ -108,6 +132,7 @@ function render(){
    const calls=events.filter(e=>['Generación','Interpretación','Coherencia'].includes(e.action)).length;
    el(o,'small','RUN · '+job.id.slice(0,8)+'   /   '+calls+' consultas iniciadas');
    el(o,'div',job.goal,'bubble');
+   if(job.summary&&cursor===null)el(o,'small',job.summary.events+' eventos · '+job.summary.controls+' controles · '+job.summary.blocks+' bloqueos');
    if(p?.previous){el(o,'button','Abrir versión anterior').onclick=safe(()=>follow(p.previous))}
    if(p?.report&&cursor===null){
     el(o,'h2',p.localOnly?'Inspección local':'Revisión terminada');
@@ -120,7 +145,7 @@ function render(){
    el(audit,'pre',events.filter(e=>e.role==='09').map(e=>e.action+' · '+e.note).join('\n')||'Sin decisiones en este tramo');
    el(audit,'button','AUDIT · Descargar registro').onclick=()=>{
     const log={id:job.id,events,version:1};
-    if(cursor===null)Object.assign(log,{state:job.state,base:p?.base,hash:p?.hash,checks:p?.checks,outcome:job.outcome});
+    if(cursor===null)Object.assign(log,{state:job.state,summary:job.summary,base:p?.base,hash:p?.hash,checks:p?.checks,outcome:job.outcome});
     const url=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='studio-'+job.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
    };
@@ -158,11 +183,12 @@ function render(){
   if(!pages.length)el(o,'p','Este cambio no incluye una página HTML. Revisa el código en Cambios.');
   for(const [path,src] of pages){
    el(o,'p',path+' · Render estático sin scripts ni red');
-   const frame=el(o,'iframe','');frame.title=path;frame.setAttribute('sandbox','');frame.referrerPolicy='no-referrer';
-   const tpl=document.createElement('template');tpl.innerHTML=src;const doc=tpl.content;
-   doc.querySelectorAll('meta,script,link,object,iframe,embed,base,form,svg,math').forEach(n=>n.remove());
-   for(const node of doc.querySelectorAll('*'))for(const attr of [...node.attributes])if(!['class','style','id','type','placeholder'].includes(attr.name))node.removeAttribute(attr.name);
-   frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\';base-uri \'none\';form-action \'none\'">'+tpl.innerHTML;
+   visualCheck(src,o)
+  }
+ }
+ if(tab==='Actividad'&&cursor===null&&job?.state==='review'&&p?.files){
+  for(const [path,src] of Object.entries(p.files))if(path.endsWith('.html')){
+   el(o,'small','Revisión visual estática · '+path);visualCheck(src,o)
   }
  }
  if(job&&['failed','cancelled','saved','review','diagnosed'].includes(job.state)){
@@ -289,6 +315,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  const request=/\b(?:prepara|genera|haz|implementa|propon|crea) (?:una? |la |el )?(?:propuesta de codigo|parche|cambio|mejora)\b/.test(message);
  let action=copied?'clarify':readOnly?(/sin ia/.test(message)?'atlas':'explain'):resume?'resume':explicit||request?'edit':intent(message);
  if(action==='edit'&&!resume&&/^(?:mejora|arregla|repara|corrige|cambia|implementa|prepara un cambio|haz un cambio)(?: todo| eso| algo)?[.! ]*$/.test(message))action='clarify';
+ if(/^(?:ejecuta|corre|lanza|prueba|verifica) (?:las )?(?:pruebas (?:de |del )?)?(?:studio|trazabilidad|sintaxis|motor)[.! ]*$/.test(message)&&!readOnly)action='tests';
  if(action==='resume'){
   if(!lastContext||job?.state==='cancelled'||job?.state==='saved'||/^puedo inventariar/i.test(lastContext))action='clarify';
   else{
@@ -306,10 +333,22 @@ window.studioRoute=async function(t,explicit,visible=t){
  if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
  const turn=thread;working=true;
  const button=document.getElementById('send-btn');button.disabled=true;
+ const savedDraft=message==='ejecuta las pruebas de studio'&&t!==input.value?input.value:null;
  input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
  resetStudioReview();attach();note('Revisando…');
  try{
-  if(action==='clarify'){
+  if(action==='tests'){
+   const tasks=message.includes('sintaxis')?['sintaxis']:message.includes('trazabilidad')?['trazabilidad']:['sintaxis','trazabilidad'];
+   const lines=[];
+   for(const task of tasks){
+    note('Ejecutando '+task+'…');const r=await api('/tests',{task});
+    if(turn!==thread)return true;
+    await follow(r.id);if(job.state!=='diagnosed')throw Error(job.events.at(-1)?.note||'Prueba detenida');
+    lines.push(...job.proposal.evidence);
+   }
+   say('Pasaron '+lines.length+' comprobaciones en Studio. Se probó el código desplegado. La experiencia completa del usuario requiere una prueba aparte.',lines.join('\n'));
+   note('Pruebas completadas · sin consultas de IA');
+  }else if(action==='clarify'){
    display(['Sin ejecución. El mensaje parece una respuesta copiada o una instrucción sin objetivo.']);
    $('state').textContent='Esperando aclaración';map([]);
    note('Sin ejecución · se conserva la tarea anterior.');
@@ -343,7 +382,7 @@ window.studioRoute=async function(t,explicit,visible=t){
    await submit(action,true);
   }
  }catch(e){watch=null;note(e.message);say(e.message)}
- finally{working=false;button.disabled=false;input.focus()}
+ finally{working=false;button.disabled=false;if(savedDraft&&!input.value)input.value=savedDraft;input.focus()}
  return true;
 };
 window.clearEngineering=()=>{thread++;watch=null;lastContext='';lastAudit=null;reset()};
@@ -355,6 +394,7 @@ document.getElementById('engineeringOpen').onclick=safe(async()=>{
  $('goal').value=input.value;render();$('goal').focus();await init()
 });
 $('atlas').onclick=()=>{if(lastAudit)showAtlas(lastAudit);else window.studioRoute('Audita el repositorio',false)};
+$('terminal').onclick=()=>window.studioRoute('Ejecuta las pruebas de Studio',false);
 $('logs').onclick=()=>window.studioRoute('Consulta los registros de Railway',false);
 box.onclick=()=>{};
 })();

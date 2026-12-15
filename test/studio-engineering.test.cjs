@@ -164,3 +164,25 @@ test('corrige una desviación y exige una segunda revisión antes de presentar',
 test('sin veredicto válido no permite aprobar ni supera el presupuesto',async()=>{
  let calls=0;await assert.rejects(trial(async()=>++calls===1?patch('return events.slice()'):'{}',2),/revisión válida/);assert.equal(calls,2)
 });
+test('la auditoría recibe todo el motor protegido y el resumen editable',async()=>{
+ const {engine,timeline}=require('../services/studio-runner'),{readable}=require('../services/studio-git');
+ const files=[timeline,auditPath],paths=[engine,...files],fs=require('node:fs');
+ const read=path=>fs.readFileSync(require('node:path').resolve(__dirname,'..',path),'utf8');
+ assert(readable(engine)&&!allowed(engine)&&allowed(timeline));
+ for(const p of ['.env','server.js','../services/a.js','secrets/config.js','credentials.json'])assert(!readable(p));
+ assert.throws(()=>apply({[engine]:read(engine)},[{path:engine,before:'runJob',after:'other'}],''));
+ let seen=false;
+ const result=await runJob({repo:{catalog:async()=>({files,readable:paths,sha:'abc'}),read},input:{paths:[],limit:2,goal:traceGoal,mode:'edit',verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
+  const p=JSON.parse(prompt.slice(prompt.indexOf('{"goal":')));
+  seen=p.readOnly.includes(engine)&&p.context[engine].blocks[0].code===read(engine)&&!!p.context[timeline];
+  return '{"diagnosis":"verificado"}'
+ }});
+ assert(seen&&result.report)
+});
+test('ejecutor de pruebas acepta únicamente tareas conocidas y detecta regresiones',async()=>{
+ const runner=require('../services/studio-runner');
+ assert.equal((await runner.run('trazabilidad')).length,3);
+ assert((await runner.run('sintaxis')).length>=4);
+ await assert.rejects(runner.run('comando libre'));
+ await assert.rejects(runner.verify({[runner.timeline]:'module.exports={summarize:()=>({})}'}));
+});
