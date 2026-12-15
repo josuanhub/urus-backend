@@ -49,16 +49,20 @@ async function build({ intent, context, emit, generate, saveTeam }) {
     const ids = {master:[1],arquitecto:[2,4],constructor:[3],verificador:[8]}[role];
     return parse(await generate(task+'\nResponde en español, sin prólogo ni Markdown. Devuelve exclusivamente JSON válido.\n'+JSON.stringify(data),tokens,ids));
   }
+  await emit('step_start',{agent:'master',title:'Coordinar equipo'});
   const team = await ask('Crea un equipo especializado para este proyecto. Devuelve {arquitecto,constructor,verificador}, cada valor una instrucción operativa específica de 1-3 frases para ese agente.', {intent,context}, 2000);
   if (!roles.every(role=>typeof team?.[role]==='string' && team[role].trim())) throw Error('Equipo incompleto.');
   await saveTeam(team);
+  await emit('step_done',{step:'master'});
   async function act(role, task, data, tokens) {
     await emit('step_start',{agent:role,title:team[role]});
-    const result = await ask(team[role]+'\n'+task,data,tokens,role);
+    let result;
+    try { result = await ask(team[role]+'\n'+task,data,tokens,role); }
+    catch(err){ await emit('step_failed',{step:role}); throw err; }
     await emit('step_done',{step:role});
     return result;
   }
-  const spec = await act('arquitecto','Define también el lenguaje visual dentro de screens. Diseña pantallas, modelo de datos y criterios de aceptación concretos. Devuelve {screens:string[], dataModel:string, acceptance:string[], limitations:string[]}. Máximo 5 elementos por lista, cada uno de hasta 120 caracteres. Resume el modelo en una frase. Máximo 300 palabras en total. Omite pseudocódigo y diagramas.',{intent,context,contract},4200);
+  const spec = await act('arquitecto','Vincula cada hallazgo confirmado con una acción que el usuario pueda completar y un criterio comprobable al recargar. Separa los datos de prueba de los datos reales. No copies la entrevista ni precios internos. Define también el lenguaje visual dentro de screens. Diseña pantallas, modelo de datos y criterios de aceptación concretos. Devuelve {screens:string[], dataModel:string, acceptance:string[], limitations:string[]}. Máximo 5 elementos por lista, cada uno de hasta 120 caracteres. Resume el modelo en una frase. Máximo 300 palabras en total. Omite pseudocódigo y diagramas.',{intent,context,contract},4200);
   if (!Array.isArray(spec.acceptance) || !spec.acceptance.length) throw Error('Faltan criterios de aceptación.');
   let issues = [], app;
   for (let attempt=0; attempt<2; attempt++) {

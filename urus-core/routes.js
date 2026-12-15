@@ -353,7 +353,7 @@ module.exports = function osRouter({ pool, openai }) {
       const intent='Crea una plataforma: '+brief.trim();
       const result=await pool.query(`WITH linked AS (
         INSERT INTO os_business_scans(id,rev,doc)
-        SELECT s.id,s.rev+1,s.doc || jsonb_build_object('factoryRun',$3::text)
+        SELECT s.id,s.rev+1,s.doc || jsonb_build_object('factoryRun',$3::text,'approvedBrief',$5::text,'approvedAt',now()::text)
         FROM os_business_scans s
         WHERE s.id=$1 AND s.rev=$2 AND s.doc->>'reviewed'='yes'
         AND NOT EXISTS(SELECT 1 FROM os_business_scans later WHERE later.id=s.id AND later.rev>s.rev)
@@ -365,6 +365,7 @@ module.exports = function osRouter({ pool, openai }) {
         [id,rev,runId,project.id,intent,retry===true]);
       if(!result.rowCount)return res.status(409).json({ok:false,error:'Reabre el expediente guardado. Comprueba su aprobación y si ya tiene una aplicación.'});
       started=true;
+      await makeEmitter(runId)('build_approved',{caseId:id,revision:rev,actor:'operator'});
       executeRun(runId,intent,project,Factory.plan(),null);
       res.status(202).json({ok:true,run_id:runId,rev:rev+1});
     }finally{if(!started)active--}

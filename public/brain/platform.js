@@ -10,6 +10,11 @@
     back.textContent='Volver al diagnóstico';
     document.querySelector('nav').append(back);
   }
+  const activity=document.createElement('a');
+  activity.href='business.html#run='+encodeURIComponent(id);
+  activity.target='_blank';
+  activity.textContent='Mapa de agentes';
+  document.querySelector('nav').append(activity);
   const password = sessionStorage.getItem('brain_pw');
   const editorURL = '/platforms/' + id + '/editor';
   const dataURL = '/platforms/' + id + '/data';
