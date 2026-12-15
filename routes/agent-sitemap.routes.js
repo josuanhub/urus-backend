@@ -8,6 +8,8 @@
  */
 const express = require("express");
 const router = express.Router();
+// This router is mounted at the root before the legacy dealer webhooks.
+require('./dealer-pause')(router, db);
 
 function db() {
   if (global.__URUS_DB__) return global.__URUS_DB__;
