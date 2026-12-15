@@ -32,7 +32,14 @@ async function check(files,cases=[]){
    try{JSON.parse(src)}catch{throw Error('JSON inválido en '+path)}
    checks.push(path+' · JSON');
   }else if(path.endsWith('.html')){
-   const ids=Array.from(src.matchAll(/\sid=["']([^"']+)["']/gi),m=>m[1]);
+   const markup=src.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,(tag,attrs,body)=>{
+    if(body.trim()&&!/\b(?:src|type)\s*=/i.test(attrs)){
+     try{new Script(body,{filename:path})}catch{throw Error('Sintaxis JS integrada inválida en '+path)}
+     checks.push(path+' · sintaxis de script integrado');
+    }
+    return '<script'+attrs+'></script>';
+   }).replace(/<!--[\s\S]*?-->/g,'');
+   const ids=Array.from(markup.matchAll(/\sid=["']([^"']+)["']/gi),m=>m[1]);
    if(new Set(ids).size!==ids.length)throw Error('ID HTML duplicado en '+path);
    checks.push(path+' · identificadores HTML');
   }

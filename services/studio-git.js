@@ -43,7 +43,8 @@ function git(env=process.env,request=fetch){
   const t=await api('git/trees',{base_tree:current.tree,tree});
   const c=await api('git/commits',{message:'Studio · revisión '+row.id,tree:t.sha,parents:[row.base]});
   const branch='studio/revision-'+row.id;
-  await api('git/refs',{ref:'refs/heads/'+branch,sha:c.sha});
+  const ref=await api('git/refs',{ref:'refs/heads/'+branch,sha:c.sha});
+  if(ref.object?.sha!==c.sha||ref.ref!=='refs/heads/'+branch)throw Error('GitHub no confirmó la referencia de revisión.');
   return {sha:c.sha,branch,url:'https://github.com/'+owner+'/urus-backend/compare/'+BASE+'...'+branch};
  }
  return {head,catalog,read,commit,inventorySupported:true};

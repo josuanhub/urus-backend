@@ -39,7 +39,7 @@ test('límite y cancelación',async()=>{
 });
 test('GitHub solo crea referencias de revisión tras verificar la base',async()=>{
  const calls=[],api=git({GITHUB_USERNAME:'owner',GITHUB_TOKEN:'fake'},async(url,opts)=>{
-  calls.push([url,opts.method,opts.body]);return {ok:true,json:async()=>({object:{sha:'base'},tree:{sha:'tree'},sha:'created'})}
+  calls.push([url,opts.method,opts.body]);return {ok:true,json:async()=>url.endsWith('git/refs')?{ref:JSON.parse(opts.body).ref,object:{sha:'created'}}:({object:{sha:'base'},tree:{sha:'tree'},sha:'created'})}
  });
  await assert.rejects(api.commit({base:'old'}));assert(!calls.some(c=>c[1]==='POST'));
  await api.commit({base:'base',files:source,id:'demo'});
@@ -82,4 +82,32 @@ test('Railway separa fuentes y descarta texto y credenciales',async()=>{
  const r=await read(env,async(url,o)=>{assert.equal(o.headers['Project-Access-Token'],'testkey');return {ok:true,json:async()=>({data:{deploymentLogs:[{message:'ETIMEDOUT secreto'},{message:'texto privado'}]}})}});
  assert.equal(r.events.length,1);assert.doesNotMatch(JSON.stringify(r),/secreto|privado|testkey/);
  assert.match((await read({})).origin,/local/);
+});
+test('Studio relee el HTML real en bloques literales y verifica dos archivos',async()=>{
+ const fs=require('node:fs'),html='public/studio/index.html',js='public/studio/engineering.js';
+ const files=[html,js],data=Object.fromEntries(files.map(f=>[f,fs.readFileSync(require('node:path').resolve(__dirname,'..',f),'utf8')]));
+ let calls=0;const events=[];
+ const result=await runJob({repo:{catalog:async()=>({files,sha:'a'.repeat(40)}),read:async p=>data[p]},input:{goal:'Mejora la interfaz de Studio',paths:[],limit:2},event:async(...e)=>events.push(e),guard:async()=>{},generate:async prompt=>{
+  calls++;
+  const {context}=JSON.parse(prompt.slice(prompt.indexOf('{"goal":')));
+  for(const f of files)for(const b of context[f].blocks)assert.equal(b.code,data[f].split('\n').slice(b.first-1,b.last).join('\n'));
+  if(calls===1)return JSON.stringify({read:{path:html,line:807}});
+  assert(context[html].blocks.some(b=>b.code.includes('engineeringOpen')));
+  return JSON.stringify({plan:'Ajustar etiquetas',edits:[{path:html,before:'◎ Herramientas',after:'◎ Herramientas de desarrollo'},{path:js,before:'Abrir versión anterior',after:'Ver versión previa'}],cases:[{path:html,contains:'◎ Herramientas de desarrollo'},{path:js,contains:'Ver versión previa'}]});
+ }});
+ assert.equal(calls,2);assert.equal(result.diff.length,2);assert(events.some(e=>e[1]==='Relectura'));
+});
+test('explicación con IA sin parche ni segunda consulta',async()=>{
+ let calls=0;
+ const r=await runJob({repo,input:{goal:'explica suma',paths:[path],limit:2,mode:'explain'},guard:async()=>{},event:async()=>{},generate:async p=>{calls++;assert(p.includes('a-b'));return 'La función resta.'}});
+ assert.equal(calls,1);assert(r.report);assert(!r.files);
+});
+test('un pedido de lectura no permite abrir archivos fuera del alcance',async()=>{
+ let calls=0;
+ await assert.rejects(runJob({repo,input:{goal:'suma',paths:[path],limit:2},guard:async()=>{},event:async()=>{},generate:async()=>{calls++;return '{"read":{"path":".env","line":1}}'}}));
+ assert.equal(calls,1)
+});
+test('rechaza IDs realmente duplicados y scripts rotos',async()=>{
+ await assert.rejects(check({'public/a.html':'<p id="a"></p><div id="a"></div>'}),/duplicado/);
+ await assert.rejects(check({'public/a.html':'<script>function a(</script>'}),/Sintaxis/);
 });
