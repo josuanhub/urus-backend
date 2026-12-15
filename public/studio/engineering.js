@@ -144,7 +144,7 @@ function render(){
    const audit=el(o,'details','');el(audit,'summary','GOVERN · permisos y auditoría');
    el(audit,'pre',events.filter(e=>e.role==='09').map(e=>e.action+' · '+e.note).join('\n')||'Sin decisiones en este tramo');
    el(audit,'button','AUDIT · Descargar registro').onclick=()=>{
-    const log={id:job.id,events,version:1};
+    const log={id:job.id,events,version:2};
     if(cursor===null)Object.assign(log,{state:job.state,summary:job.summary,base:p?.base,hash:p?.hash,checks:p?.checks,outcome:job.outcome});
     const url=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='studio-'+job.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -152,6 +152,7 @@ function render(){
    const bar=el(o,'div','','bar');
    for(const [label,val] of [['Inicio',0],['Anterior',Math.max(0,events.length-1)],['Siguiente',Math.min(job.events.length,events.length+1)],['En vivo',null]])el(bar,'button',label).onclick=()=>{cursor=val;render()};
    el(o,'small','REPLAY · '+events.length+' / '+job.events.length+' · sin llamadas a IA');
+   if(events.at(-1)?.annotation)el(o,'p',events.at(-1).annotation.reason);
    const team=el(o,'details','');el(team,'summary','Qué hizo el equipo');
    for(const [id,name] of Object.entries(roles)){
     const tasks=events.filter(e=>e.role===id);
@@ -161,7 +162,7 @@ function render(){
     el(team,'div',name+' · '+(last?last.action+' — '+last.note:'Participación en consulta compartida')+(shared&&last?' · Perfil compartido':''),'track')
    }
    const trace=el(o,'details','');el(trace,'summary','Historial técnico · '+events.length+' eventos');
-   for(const e of [...events].reverse())el(trace,'div',new Date(e.at).toLocaleTimeString('es-PR')+' · '+(roles[e.role]||e.role)+' · '+e.action+' · '+e.note,'track');
+   for(const e of [...events].reverse())el(trace,'div',new Date(e.at).toLocaleTimeString('es-PR')+' · '+(roles[e.role]||e.role)+' · '+e.action+' · '+e.note+(e.annotation?' · '+e.annotation.phase+' — '+e.annotation.reason:''),'track');
   }else{
    const intro=el(o,'div','','intro');el(intro,'h2','¿Qué vamos a construir?');
    el(intro,'p','Escribe una tarea. Studio puede inspeccionar el código, proponer un cambio y comprobarlo antes de que lo apruebes.');

@@ -181,8 +181,46 @@ test('la auditoría recibe todo el motor protegido y el resumen editable',async(
 });
 test('ejecutor de pruebas acepta únicamente tareas conocidas y detecta regresiones',async()=>{
  const runner=require('../services/studio-runner');
- assert.equal((await runner.run('trazabilidad')).length,3);
+ assert.equal((await runner.run('trazabilidad')).length,4);
  assert((await runner.run('sintaxis')).length>=4);
  await assert.rejects(runner.run('comando libre'));
  await assert.rejects(runner.verify({[runner.timeline]:'module.exports={summarize:()=>({})}'}));
+});
+test('la estrategia no obtiene herramientas ni puede cambiar la aprobación',async()=>{
+ const g=require('../services/studio-governance');
+ const inputs={goal:'trazabilidad',attempt:1,trace:true,design:false};
+ for(const key of ['process','require','fetch']){
+  await assert.rejects(g.decide(inputs,'module.exports.plan=()=>'+key+'.env'))
+ }
+ await assert.rejects(g.decide(inputs,'module.exports.plan=()=>({roles:[2],focus:"prueba",repair:"",checks:[],approved:true})'));
+ for(const name of ['governance','git','engineering','checks','runner','observability']){
+  const p='services/studio-'+name+'.js';
+  assert.equal(allowed(p),false);
+  assert.throws(()=>g.authorize({rationale:'ok',checks:['ok'],files:{[p]:'x'}}));
+ }
+ assert(allowed(g.strategy))
+});
+test('la clasificación conserva los campos protegidos y los eventos anteriores',async()=>{
+ const g=require('../services/studio-governance');
+ const old={seq:9,action:'Aprobado',at:'2026',role:'09',note:'huella'};
+ assert.deepEqual(g.unpack(old),old);
+ const row=g.unpack({...old,note:await g.encode('09','Aprobado',old.note)});
+ assert.equal(row.annotation.phase,'GOVERN');assert(row.annotation.reason.includes('autorización'));
+ delete row.annotation;assert.deepEqual(row,old);
+ await assert.rejects(g.annotations('module.exports.describe=()=>({phase:"GOVERN",reason:"ok",role:"09"})'));
+});
+test('Studio prepara un cambio en el emisor editable, comprueba la propuesta y no guarda en GitHub',async()=>{
+ const g=require('../services/studio-governance'),r=require('../services/studio-runner');
+ const files=[g.strategy,r.timeline,auditPath],readable=[r.engine,...files];
+ const repo={inventorySupported:true,catalog:async()=>({files,readable,sha:'abc'}),commit:assert.fail,read:p=>require('node:fs').readFileSync(require('node:path').resolve(__dirname,'..',p),'utf8')};
+ const after="Inicio:'Registrar el objetivo del evento y su presupuesto.',";
+ let calls=0;
+ const result=await runJob({repo,input:{goal:traceGoal,paths:[],limit:2,mode:'edit',verifyGoal:true},event:async()=>{},guard:async()=>{},generate:async prompt=>{
+  if(++calls===2)return JSON.stringify({ok:true,reason:'Clasifica el inicio del evento.'});
+  const ctx=JSON.parse(prompt.slice(prompt.indexOf('{"goal":')));
+  assert(ctx.readOnly.includes(r.engine)&&!ctx.readOnly.includes(g.strategy));
+  assert(ctx.context[g.strategy].blocks[0].code.includes('function describe'));
+  return JSON.stringify({plan:'Completar el registro de inicio',edits:[{path:g.strategy,before:"Inicio:'Conservar el límite de consultas del encargo.',",after}],cases:[{path:g.strategy,contains:after}]})
+ }});
+ assert(result.hash&&result.checks.some(t=>t.includes('clasificación')));assert.equal(calls,2);
 });

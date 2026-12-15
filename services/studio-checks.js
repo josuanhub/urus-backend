@@ -3,7 +3,7 @@ const {Worker}=require('node:worker_threads');
 const {Script}=require('node:vm');
 
 // Only QuickJS evaluates proposed code. No host bindings or module loader.
-function isolated(source){
+function isolated(source,json=false){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(`
     const {parentPort,workerData}=require('node:worker_threads');
@@ -12,12 +12,12 @@ function isolated(source){
       try{
         const ok=vm.evalCode(workerData,{memoryLimitBytes:8388608,maxStackSizeBytes:262144,
           shouldInterrupt:shouldInterruptAfterDeadline(Date.now()+400)});
-        parentPort.postMessage(ok===true)
+        parentPort.postMessage(typeof ok==="string"&&ok.length<=65000?ok:ok===true)
       }catch{parentPort.postMessage(false)}
     }).catch(()=>parentPort.postMessage(false))`,
     {eval:true,workerData:source,env:{},resourceLimits:{maxOldGenerationSizeMb:48}});
   const timer=setTimeout(()=>end(false),3000);
-  function end(ok){clearTimeout(timer);worker.terminate();ok?resolve():reject(Error('Prueba aislada fallida o tiempo agotado'))}
+  function end(ok){clearTimeout(timer);worker.terminate();(json?typeof ok==="string":ok===true)?resolve(ok):reject(Error('Prueba aislada fallida o tiempo agotado'))}
   worker.once('message',end);worker.once('error',()=>end(false));
  });
 }
