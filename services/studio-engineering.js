@@ -349,7 +349,7 @@ async function runJob({repo,input,generate,event,guard}){
    await guard();
    let rationale;
    if(review){
-    const material=JSON.stringify({objective,request:goal,diff:change.diff,checks});
+    const material=JSON.stringify({objective,request:goal,diff:change.diff,checks,previas:input.preflight,plan:spec.plan.slice(0,1500)});
     if(material.length>42000)throw Error('Cambio demasiado extenso para verificarlo. Reduce el alcance.');
     attempt++;
     await event('09','Coherencia','Consulta independiente · perfiles 8, 9 · comparar objetivo, cambios y pruebas');
@@ -376,18 +376,6 @@ async function runJob({repo,input,generate,event,guard}){
 function mount(router,pool,generate,repo=git()){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
- if(process.env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0'&&process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&process.env.STUDIO_EDIT_BRANCH===BASE){
-  setTimeout(async()=>{
-   const tag='STUDIO_VERIFY_11';
-   const goal='URUS, inspecciona tu nueva arquitectura de ingeniería y gobernanza. Identifica una mejora concreta que aumente tu autonomía utilizando tus componentes editables. Impleméntala en una propuesta, ejecuta las pruebas y explícame qué mejorarías y por qué. Espera mi aprobación antes de guardar.';
-   const guard=async()=>{};
-   const event=async(role,action,note)=>console.info(tag,role,action,action==='Bloqueo'?clean(Error(note)).slice(0,40):'');
-   try{
-    const result=await orchestrate({repo,input:{mode:'auto',goal,verifyGoal:true,limit:4,paths:[],atlas},generate,event,guard});
-    console.info(tag,'done',result.report?'report':'proposal',result.checks?.length||0);
-   }catch(e){console.warn(tag,'error',clean(e).slice(0,70))}
-  },3500);
- }
  Observability.capture();
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),
@@ -474,7 +462,7 @@ function mount(router,pool,generate,repo=git()){
    create=previous.proposal.create||previous.proposal.diff.find(d=>!d.before)?.path||'';
    paths=Object.keys(previous.proposal.files).filter(p=>p!==create);
   }
-  if(!['auto','edit','diagnose','explain'].includes(mode)||(!['edit','auto'].includes(mode)&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>2200||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
+  if(!['auto','edit','diagnose','explain'].includes(mode)||(!['edit','auto'].includes(mode)&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>2200||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4,5].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
   if(running)throw Error('Studio está trabajando. Espera a que termine.');
   running=true;
   const id=randomUUID();

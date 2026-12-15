@@ -25,7 +25,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 <small id=budget>Diagnóstico local sin IA · Proponer envía extractos al modelo · GitHub requiere aprobación.</small></footer></section>
 <article><div class=bar><button id=atlas>Arquitectura</button><button id=logs>Railway</button><button id=terminal>Probar Studio</button></div><h2>Actividad del equipo</h2><small>Roles y consultas compartidas</small><div id=map></div><div id=detail></div>
 <details open><summary>Configuración del encargo</summary><label for=create>Nuevo archivo · opcional</label><input id=create placeholder="services/ejemplo.js">
-<label for=limit>Máximo de consultas</label><select id=limit><option value=2>2 · Análisis o cambio directo</option><option value=3>3 · Coordinar y verificar</option><option value=4 selected>4 · Con reintento y revisión</option></select></details>
+<label for=limit>Máximo de consultas</label><select id=limit><option value=2>2 · Análisis o cambio directo</option><option value=3>3 · Coordinar y verificar</option><option value=4 selected>4 · Relectura y revisión</option><option value=5>5 · Corregir y volver a revisar</option></select></details>
 <button id=example>Probar con un ejemplo</button></article></main>
 `;
 const $=id=>ui.getElementById(id);ui.querySelector('main').prepend($('info'));

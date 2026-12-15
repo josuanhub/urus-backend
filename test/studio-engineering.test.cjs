@@ -248,3 +248,14 @@ test('instrucción compuesta recorre inspección, pruebas, propuesta y revisión
  }});
  assert.equal(calls,3);assert(out.hash);for(const label of ['Coordinación','Pruebas','Inspección','Resultado','Coherencia validada'])assert(events.some(e=>e[1]===label))
 });
+test('cinco consultas cubren coordinación y una corrección revisada sin aprobar',async()=>{
+ let n=0;
+ const out=await orchestrate({repo:{catalog:async()=>({files:[auditPath],sha:'abc'}),read:async()=>'function log(events){return events}',commit:assert.fail},input:{mode:'auto',goal:compound,limit:5,verifyGoal:true,paths:[]},guard:async()=>{},event:async()=>{},generate:async p=>{
+  n++;
+  if(n===1)return '{"action":"edit","subject":"Studio"}';
+  if(n===3||n===5)return JSON.stringify({ok:n===5,reason:n===3?'No conserva la hora':'Incluye la hora'});
+  if(n===4)assert(p.includes('No conserva la hora'));
+  return patch(n===2?'return events.slice()':'return events.map(e=>({...e,at:Date.now()}))')
+ }});
+ assert.equal(n,5);assert.equal(out.rationale,'Incluye la hora');
+});
