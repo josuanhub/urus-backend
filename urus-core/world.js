@@ -18,6 +18,7 @@ function clientView(s){
  if(['talk','review','confirm','report'].includes(s.step)){
   state.highlights=(s.research?.findings||[]).filter(f=>!s.research.sources?.[f.i]?.indirect&&s.sources?.[f.i]?.excerpt?.includes(f.quote))
    .slice(0,6).map(f=>({topic:f.topic,quote:f.quote,url:s.sources[f.i].url,question:f.question}));
+  if(s.answerSource)state.answerSource=s.answerSource;
   const op=s.research?.opportunity;
   if(op&&s.sources?.[op.i]?.excerpt?.includes(op.quote))state.opportunity={...op,url:s.sources[op.i].url};
   if(s.research?.canonical)state.displayName=s.research.canonical;
@@ -159,23 +160,30 @@ function mount(router,pool,tools,generate){
     if(guided){
      const previous=s.research||{sources:s.sources||[],findings:[]};
      const selected=s.sources?.[s.selected]?.url;
-     const focus=previous.findings?.find(f=>f.question===s.question)?.topic||previous.findings?.find(f=>f.i===s.selected)?.topic||'';
+     // Never send a private interview turn to a search provider.
+     const focus=previous.findings?.find(f=>f.question===s.question)?.question||s.lastPublicFocus||previous.findings?.find(f=>f.i===s.selected)?.question||'';
+     s.lastPublicFocus=focus;
      const report=await investigate({name:s.name,place:s.place||'',publicEntry:!!(s.publicEntry||s.practice),previous,focus:focus||s.name},tools,generate);
      const fresh=report.findings.filter(f=>!previous.findings?.some(old=>old.quote===f.quote));
-     s.passes=[...(s.passes||[]),{at:report.at,trace:report.trace,status:report.status}];
-     if(fresh.length||!previous.findings?.length&&report.findings.length){
+     s.passes=[...(s.passes||[]),{at:report.at,trace:report.trace,status:report.status,answer:report.answer,focus}];
+     if(!previous.findings?.length&&report.findings.length||report.answer&&fresh.length){
       s.history=[...(s.history||[]),previous];
       s.research=report;s.sources=report.sources.filter(x=>!x.indirect);
       s.selected=s.sources.findIndex(x=>x.url===selected);
      }
      const f=fresh.find(x=>!s.turns.some(t=>t.question===x.question));
      const completed=report.trace.filter(x=>x.target&&x.ok).length;
-     s.hint=f?'Encontré en '+report.sources[f.i].site+' · “'+f.quote+'”.':
-      completed?'La consulta no aportó una respuesta verificable nueva. Puedes revisar la evidencia disponible.':'No pude completar una consulta nueva. Conservé la evidencia anterior.';
-     s.question=f?.question||'Puedes cambiar el enfoque o abrir el resumen.';
+     delete s.answerSource;
+     if(report.answer){
+      const src=report.sources[report.answer.i];
+      s.answerSource={url:src.url,quote:report.answer.quote};
+      s.hint=report.answer.text+' · “'+report.answer.quote+'”';
+     }else s.hint=
+      completed?'No encontré evidencia pública suficiente para responder esa pregunta. Queda pendiente de confirmar con la empresa.':'No pude completar una consulta nueva. Conservé la evidencia anterior.';
+     s.question=(report.answer||!previous.findings?.length)&&f?f.question:'Puedes añadir contexto o abrir el resumen.';
      log('Consultas adicionales completadas · '+completed+' de '+report.spent);
     }else{
-     delete s.hint;delete s.pointers;
+     delete s.hint;delete s.pointers;delete s.answerSource;
      let a;
      try{
       const data=prepare({name:s.name,municipality:s.place,refs:s.refs,transcript:s.transcript,dialogue:JSON.stringify(s.turns)});
@@ -185,6 +193,7 @@ function mount(router,pool,tools,generate){
        return src&&!src.indirect&&src.excerpt.includes(f.quote)?[{url:src.url,quote:f.quote,topic:f.topic,confirmed:src.url===s.sources?.[s.selected]?.url}]:[];
       })).slice(-18);
       data.recommendation=s.research?.opportunity;
+      data.evidence.push(...(s.passes||[]).filter(p=>p.answer).map(p=>({topic:p.focus,quote:p.answer.quote})));
       a=await analyze(data,generate);
       if(!a.scope)throw Error('missing_scope');
      }catch(err){

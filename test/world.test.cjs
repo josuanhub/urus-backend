@@ -125,6 +125,7 @@ if(require.main===module)test('Recupera una entrevista anterior con siete intent
  assert.equal(next.state.step,'talk');assert.ok(!JSON.stringify(next).includes('Privado fundador'));
  const again=await q('world/session',a.token,{action:'answer',revision:1,text:'No sé'});
  assert.notEqual(again.state.question,next.state.question);
+ assert.match(again.state.hint,/No encontré evidencia pública/);
  const done=await q('world/session',a.token,{action:'answer',revision:2,text:'Repito medidas. 30 minutos'});
  assert.equal(done.state.step,'report');assert.equal(f.count(),1);
 });

@@ -191,7 +191,7 @@ function renderVisit(start=false,summary=false){
    (practice?'<p>Práctica sin envío.</p>':'<p>Puedes enviar la entrevista para revisión humana sin solicitar una implementación.</p>'+btn('Enviar a revisión',"turn('review')",true))+(s.atLimit?'':btn('Volver a conversar','renderVisit()'));
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
-  body=(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
+  body=(s.answerSource?'<p><a href="'+esc(s.answerSource.url)+'" target="_blank" rel="noopener noreferrer">Consultar fuente de la respuesta</a></p>':'')+(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
    (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
