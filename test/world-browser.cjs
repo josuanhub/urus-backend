@@ -32,6 +32,20 @@ const {fixture}=require('./world.test.cjs'),{chromium}=require('playwright'),ass
  await op.getByText('Respuesta 9',{exact:true}).waitFor();await click(op,'Guardar y abrir expediente');
  await op.waitForSelector('#transcript');assert.match(await op.inputValue('#transcript'),/Respuesta 9/);
  console.log('OK recuperación privada de diez respuestas en expediente');
+ await p.reload();await p.getByText('Ver mis respuestas').waitFor();await p.getByText('Simular cambio de responsable').click();
+ await p.getByText('Qué medir').waitFor();
+ await op.goto(url);await click(op,'Probar como cliente');await click(op,'Quiero hablar con URUS');
+ await op.fill('#person','Sara');await op.fill('#company','Norte');await op.fill('#place','PR');await click(op,'Ver descubrimientos');
+ await op.getByText('Ver oportunidad y piloto').click();await op.getByText('Simular cambio de responsable').click();
+ await op.getByText('Qué medir').waitFor();await op.getByText('Calcular tiempo dedicado').click();
+ await op.getByLabel('Casos por mes').fill('20');await op.getByLabel('Minutos de trabajo por caso').fill('15');
+ await op.getByText(/5 horas de trabajo al mes/).waitFor();await click(op,'Profundizar en este hallazgo');
+ await op.fill('#transcript','Repito medidas. 30 minutos');await click(op,'Enviar respuesta');await op.getByText('Propuesta de piloto').waitFor();
+ assert.doesNotMatch(await op.innerText('body'),/Solicitar implementación|Privado fundador/);
+ await click(op,'Salir de práctica');await click(op,'Solicitudes');await click(op,'Ver como cliente');
+ await op.getByText('VISTA DEL CLIENTE · INVESTIGACIÓN GUARDADA').waitFor();
+ assert.doesNotMatch(await op.innerText('dialog'),/Privado fundador/);
+ console.log('OK práctica con búsqueda, resultado tras revisión y vista sin repetir la investigación');
  await op.goto(url);await click(op,'Conversar en vivo');await click(op,'Quiero hablar con URUS');await op.fill('#company','Norte');await click(op,'Buscar mi empresa');await click(op,'Continuar sin referencia');await op.waitForSelector('#transcript');console.log('OK modo en vivo');
  const app={title:'Ensayo',html:'<main><button>Guardar</button></main>',css:'main{width:610px}button{height:44px}',js:'urus.load()'};
  await op.route('**/platforms/**',r=>r.fulfill({json:r.request().url().endsWith('/editor')?{app,turns:[]}:{data:null,version:0}}));
@@ -41,4 +55,4 @@ const {fixture}=require('./world.test.cjs'),{chromium}=require('playwright'),ass
  await p.goto(f.url+'/brain/pilot.html');await p.fill('#code','a'.repeat(64));await click(p,'Entrar');await p.frameLocator('iframe').getByText('Guardar').waitFor();assert.doesNotMatch(await p.innerText('body'),/Aplicar cambio|Publicar/);
  assert.deepEqual(errors,[]);console.log('OK piloto privado con datos simulados');
  }finally{await b.close();await f.close()}
-})()
+})().catch(e=>{console.error(e);process.exitCode=1})

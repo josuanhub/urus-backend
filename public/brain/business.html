@@ -18,7 +18,7 @@ dialog{padding:clamp(18px,4vw,38px);max-height:88dvh}dialog button{margin:6px 5p
 @media(max-width:720px){.interview .split aside #space small{font-size:9px}.interview .split aside #space{font-size:15px}}
 </style>
 <canvas id=sky></canvas><header><div><b>⬡ URUS WORLD</b>　 /　Business Scan</div><div><small>Sesión privada</small>　<button id=voice>Activar voz</button><button id=agents>◎ Agentes</button></div></header><div role="status" id="msg" style="text-align:center;color:#ffd884"></div><main id=view></main><footer><button id=back>← Atrás</button><span id=progress></span><a style="color:#ffdf98" href="./">Volver a Brain</a></footer><article id=paper></article><dialog id=modal></dialog>
-<script src="/brain/world-session.js?v=134"></script>
+<script src="/brain/world-session.js?v=135"></script>
 <script>
 const el=id=>document.getElementById(id),can=el('sky'),ctx=can.getContext('2d'),tau=Math.PI*2;
 let seed=77;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
@@ -165,7 +165,7 @@ function page(i){
  const next=(t='Continuar →')=>btn(t,'page('+(i+1)+')',true)
  let q=titles[i],x=''
  if(!i){q='Bienvenido. Soy URUS. Me gustaría conocer tu negocio. ¿A qué se dedican y qué les quita más tiempo?'
- x='<h1>'+titles[0]+'</h1><p>Una conversación para descubrir qué parte de tu negocio podemos mejorar.</p>'+btn('Investigar antes de la reunión','prepareMeeting()',true)+btn('Conversar en vivo','invite(false,true)')+'<nav class=worklinks aria-label=Operador>'+btn('Crear invitación','invite()')+btn('Solicitudes','inbox()')+btn('Expedientes','cases()')+btn('Ejecuciones','runs()')+btn('Entrevista manual','page(1)')+'</nav>'}
+ x='<h1>'+titles[0]+'</h1><p>Una conversación para descubrir qué parte de tu negocio podemos mejorar.</p>'+btn('Investigar antes de la reunión','prepareMeeting()',true)+btn('Probar como cliente',"location.assign('?practice=1')")+btn('Conversar en vivo','invite(false,true)')+'<nav class=worklinks aria-label=Operador>'+btn('Crear invitación','invite()')+btn('Solicitudes','inbox()')+btn('Expedientes','cases()')+btn('Ejecuciones','runs()')+btn('Entrevista manual','page(1)')+'</nav>'}
  if(i===1){q=d.question||(d.worldReview?'Revisión del fundador · ¿Qué queda por validar?':'¿A qué se dedican? Cuéntame la última vez que una tarea les tomó más tiempo del esperado.')
  x=(d.worldReview?'<small>EXPEDIENTE PRIVADO · SIN SOLICITUD DE IMPLEMENTACIÓN</small><p>Las respuestas están guardadas. Añade solo información confirmada antes de analizar.</p>':'')+'<h2>'+esc(q)+'</h2>'+input('name','Negocio')+input('transcript','Conversación · Solo información autorizada','area')+'<p id=hint></p>'+btn('Dictar','dictate()')+btn('Guardar','task(save)')+btn('Continuar · 1 consulta','analyze()',true)+'<p>El dictado puede usar servicios del navegador. Confirma el texto antes de analizar.</p><details><summary>Investigar fuentes públicas</summary>'+input('query','Solo nombre público, sector y municipio')+btn('Buscar en la web','research()')+input('refs','Referencias para el análisis','area')+'</details>'
  if(analysis)x+=btn('Ver diagnóstico provisional','page(2)')}

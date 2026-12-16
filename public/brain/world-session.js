@@ -1,6 +1,8 @@
 'use strict';
 // The invitation stays in the fragment; send it only to the scoped endpoint.
-const openWorld=!!document.documentElement.hasAttribute('data-world-open');
+const publicScreen=document.documentElement.hasAttribute('data-world-open');
+const practice=!publicScreen&&!location.hash&&new URLSearchParams(location.search).get('practice')==='1';
+const openWorld=publicScreen||practice;
 let openToken='';
 const invited=location.hash.startsWith('#visit=');
 let visit,revision=0,spoken='';
@@ -62,6 +64,48 @@ async function copyVisit(){
  try{await navigator.clipboard.writeText($('share').value);$('copied').textContent='Enlace copiado.'}
  catch{$('share').select();$('copied').textContent='Copia el enlace seleccionado.'}
 }
+// Render only client-safe citations. Examples never mutate a case or invoke Factory.
+function estimateTime(container){
+ const [count,minutes]=[...container.querySelectorAll('input')];
+ const out=container.querySelector('output');
+ if(!count.value||!minutes.value){out.textContent='';return}
+ if(!count.validity.valid||!minutes.validity.valid){
+  out.textContent='Usa cifras positivas y un número entero de casos.';return
+ }
+ const hours=Number(count.value)*Number(minutes.value)/60;
+ out.textContent=hours.toLocaleString('es-PR',{maximumFractionDigits:2})+' horas de trabajo al mes según tus cifras. Falta medir cuánto podría reducirse.';
+}
+function timePanel(){
+ return '<details class=strip><summary>Calcular tiempo dedicado</summary><p>Cuenta solo trabajo activo, sin incluir la espera. Estos números se quedan en esta pantalla.</p><label>Casos por mes<input type=number min=1 max=10000000 step=1 inputmode=numeric oninput="estimateTime(this.closest(&quot;details&quot;))"></label><label>Minutos de trabajo por caso<input type=number min=0.1 max=100000 step=any inputmode=decimal oninput="estimateTime(this.closest(&quot;details&quot;))"></label><p>Casos × minutos ÷ 60</p><output aria-live=polite></output></details>';
+}
+function clientResult(s){
+ const facts=s.highlights||[];
+ const evidence=facts.map(f=>f.topic+' '+f.quote).join(' ');
+ const delivery=/entrega|transporte|logística|delivery|shipping|envíos?/i.test(evidence);
+ const stores=/showroom|tiendas|sucursales|salas de exhibición|stores/i.test(evidence);
+ const booking=/reservas?|citas|appointment|booking/i.test(evidence);
+ const focus=delivery?'entrega|transporte|logística|delivery|shipping|envío':stores?'showroom|tiendas|sucursales|salas de exhibición|stores':booking?'reservas?|citas|appointment|booking':'';
+ const lead=facts.find(f=>new RegExp(focus,'i').test(f.topic+' '+f.quote));
+ const card=f=>'<article class=strip><b>'+esc(f.topic)+'</b><p>“'+esc(f.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(f.url)+'">Consultar fuente ↗</a></article>';
+ const validated=s.analysis?.processes?.find(p=>p.cite&&s.turns?.some(t=>t.answer.includes(p.cite)));
+ const business=esc(s.displayName||s.name||'tu empresa');
+ const example=delivery?['Coordinar ventas y entregas',stores?'Si una tienda promete una entrega que depende de otra sucursal, ¿quién confirma la fecha?':'Si cambia la fecha de una entrega, ¿cómo se enteran ventas y el cliente?', 'Pedido 014 · Entrega prevista para el martes','Simular un retraso','Transporte propone el jueves. Ventas recibe la nueva fecha y el pedido queda pendiente de confirmación del cliente.','Tiempo entre el cambio de fecha y la confirmación del cliente.']:
+ stores?['Consultar disponibilidad entre tiendas','¿Qué pasa si una tienda vende un producto disponible en otra ubicación?','Pedido 014 · Sin existencias en la tienda de origen','Simular una transferencia','La segunda tienda recibe la solicitud de reserva. Ventas espera la confirmación antes de prometer una fecha.','Minutos hasta confirmar disponibilidad en otra tienda.']:
+ booking?['Recuperar espacios cancelados','¿Cómo sabe el equipo qué espacio quedó libre?','Cita 014 · Martes, 10 a. m.','Simular cancelación','Recepción ve el espacio disponible y puede ofrecerlo a la siguiente persona en espera.','Tiempo hasta cubrir el espacio disponible.']:
+ ['Seguir un caso de principio a fin',lead?.question||'¿Qué paso requiere que alguien vuelva a preguntar por el estado de un caso?','Caso 014 · En espera de revisión','Simular cambio de responsable','El nuevo responsable recibe el estado, la tarea pendiente y la fecha de seguimiento.','Tiempo hasta que el siguiente responsable acepta el caso.'];
+ return '<section class=journey><small>OPORTUNIDAD POR VALIDAR</small><h3>'+esc(example[0])+'</h3>'+
+  (s.step==='confirm'?'':lead?'<p>Encontré esta referencia sobre '+business+'. Falta confirmar cómo opera el equipo.</p>'+card(lead):'<p>No encontré una cita verificable. Este ejemplo es general.</p>')+
+  (validated?'<p>Según tu entrevista · “'+esc(validated.cite)+'”</p><p>'+esc(validated.action)+'</p>':'')+
+  (s.question===example[1]?'':'<p>'+esc(example[1])+'</p>')+'<article class=strip><small>PILOTO ILUSTRATIVO · SIN CAMBIOS REALES</small><h3>'+esc(example[2])+'</h3>'+
+  '<details><summary>'+esc(example[3])+'</summary><p>'+esc(example[4])+'</p><b>Qué medir</b><p>'+esc(example[5])+'</p></details></article>'+
+  (s.step!=='confirm'&&facts.length>1?'<details><summary>Otros hallazgos · '+(facts.length-1)+'</summary>'+facts.filter(f=>f!==lead).map(card).join('')+'</details>':'')+
+  timePanel()+'<p><b>Primer paso</b> · Revisa los últimos cinco casos y mide cuánto tardó cada uno. Así podrás decidir si vale la pena probar el piloto.</p></section>';
+}
+function clientPreview(id){return task(async()=>{
+ const r=await api('/world/client-view/'+id);
+ dialog('<small>VISTA DEL CLIENTE · INVESTIGACIÓN GUARDADA</small><h2>'+esc(r.state.displayName||r.state.name)+'</h2>'+clientResult(r.state)+btn('Volver a solicitudes','inbox()'));
+ $('modal').scrollTop=0;
+})}
 function reviewInterview(id){return task(async()=>{
  const r=await api('/world/review/'+id);
  dialog('<small>SOLO FUNDADOR · ENTREVISTA PRIVADA</small><h2>'+esc(r.name)+'</h2><p>'+r.turns.length+' respuestas guardadas. No hay solicitud de implementación.</p>'+
@@ -80,7 +124,7 @@ function inbox(){return task(async()=>{
   const label=x.run?'Transferida a Factory':x.step==='review'?'Revisión sin implementación':x.step==='talk'&&x.turns>=10?'Lista para revisión':({start:'Sin iniciar',confirm:'Identificación',talk:'Entrevista',report:'Diagnóstico',sent:'Revisión pendiente'})[x.step];
   return '<div class=strip><strong>'+(x.origin_open==='true'?'World · ':'')+esc(x.name||'Invitación')+'</strong> · '+label+'<p>'+localTime(x.expires)+' · '+(x.revoked?'Revocada':x.expired?'Vencida':'Vence')+'</p>'+
    (x.turns&&['talk','report'].includes(x.step)?btn('Revisar entrevista · '+x.turns+' respuestas',"reviewInterview('"+x.id+"')",true):'')+
-   (x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(['sent','review'].includes(x.step)?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
+   (x.researched&&x.origin_open!=='true'?btn('Ver como cliente',"clientPreview('"+x.id+"')"):'')+(x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(['sent','review'].includes(x.step)?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
    (x.expired||x.revoked?'':btn('Revocar enlace',"revokeVisit('"+x.id+"')"))+timeline(x.events)+'</div>';
  }).join('')||'<p>Aún no has creado invitaciones.</p>'));
 })}
@@ -95,6 +139,10 @@ async function beginOpen(){
  const body={person:$('person').value.trim(),name:$('company').value.trim(),place:$('place').value.trim()};
  await task(async()=>{
   msg('Preparando tu sesión…');
+  if(practice){
+   const r=await api('/world/invite',{...body,practice:true});
+   openToken=r.token;visit.name=body.name;renderVisit(true);return;
+  }
   const response=await fetch('/v1/os-brain/world/open',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Acceso no disponible.');
@@ -110,7 +158,7 @@ async function turn(action,extra={}){
   window.speechSynthesis?.cancel();
   msg(({identify:'Buscando referencias públicas…',answer:extra.guide?'Contrastando pistas disponibles…':'Analizando tu respuesta…',request:'Enviando la solicitud…'})[action]||'Abriendo entrevista…');
   const response=await fetch('/v1/os-brain/world/session',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:openWorld?'same-origin':'no-referrer',
-   headers:{'Content-Type':'application/json','x-world-invite':openWorld?openToken:location.hash.slice(7),...(openWorld?{'x-world-channel':'open'}:{})},body:JSON.stringify({action,revision,...extra})});
+   headers:{'Content-Type':'application/json','x-world-invite':openWorld?openToken:location.hash.slice(7),...(publicScreen?{'x-world-channel':'open'}:{})},body:JSON.stringify({action,revision,...extra})});
   const r=await response.json();
   if(!response.ok)throw Error(r.error||'No se pudo abrir la sesión.');
   visit=r.state;revision=r.revision;
@@ -130,6 +178,7 @@ function renderVisit(start=false,summary=false){
   label='01 · Tu empresa';title='¿Qué empresa investigamos?';
   body=openToken?btn('Reintentar investigación',"turn('identify',{text:visit.name})",true):
    '<label>Tu nombre<input id=person maxlength=70 autocomplete=given-name></label><label>Empresa<input id=company maxlength=120 autocomplete=organization></label><label>País o municipio<input id=place maxlength=100 autocomplete=address-level2></label><p>Buscaré tu empresa y ubicación en fuentes públicas. Tu nombre queda en la sesión de URUS. Si solicitas implementación, el fundador recibirá tu nombre y entrevista. Al recargar perderás el acceso.</p>'+btn('Ver descubrimientos','beginOpen()',true);
+  if(practice)body=body.replace(/<p>Buscaré.*?<\/p>/,'<p>Práctica privada con búsquedas reales. No se enviará ninguna solicitud.</p>');
  }else if(s.step==='start'){
   label='01 · Identificación';title='¿Cómo se llama tu negocio?';
   body=identityForm()+'<p>Buscaré información pública antes de preguntarte por tu operación. Usa solo información autorizada.</p>'+btn('Buscar mi empresa',"turn('identify',{text:identity().name,...identity()})",true);
@@ -139,20 +188,20 @@ function renderVisit(start=false,summary=false){
   if(openWorld){
    title=s.evidence?.length?'Lo que encontré sobre '+s.name:'Aún no pude verificar tu empresa';
    label='02 · Primeros descubrimientos';
-   body=(s.evidence||[]).slice(0,4).map((f,j)=>'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
+   body=(s.highlights?.length?'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>':'')+(s.evidence||[]).slice(0,4).map((f,j)=>'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
   }else body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
  }else if(s.step==='review'){
-  label='04 · Revisión';title='Entrevista guardada para revisión';
-  body='<p>Se conservaron las respuestas. No se solicitó una implementación.</p>';
+  label='04 · Resultados';title=s.displayName||s.name;
+  body=clientResult(s)+'<p>Entrevista guardada para revisión. No se solicitó una implementación.</p><details><summary>Ver mis respuestas</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>';
  }else if(s.step==='talk'&&(s.atLimit||summary)){
   label='04 · Resumen';title='Lo que sabemos de '+s.name;
   body='<p>'+s.turns.length+' respuestas guardadas. '+(s.atLimit?'La entrevista alcanzó su límite.':'Puedes revisar lo conversado antes de continuar.')+'</p>'+
-   (s.highlights?.length?'<h3>Referencias públicas por validar</h3>'+s.highlights.map(f=>'<article class=strip><b>'+esc(f.topic)+'</b><p>“'+esc(f.quote)+'”</p>'+(f.url?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">Consultar fuente</a>':'')+'</article>').join(''):'<p>No hay citas verificadas para mostrar.</p>')+
+   clientResult(s)+
    '<details><summary>Respuestas guardadas</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>'+
-   '<p>Puedes enviar la entrevista para revisión humana sin solicitar una implementación.</p>'+btn('Enviar a revisión',"turn('review')",true)+(s.atLimit?'':btn('Volver a conversar','renderVisit()'));
+   (practice?'<p>Práctica sin envío.</p>':'<p>Puedes enviar la entrevista para revisión humana sin solicitar una implementación.</p>'+btn('Enviar a revisión',"turn('review')",true))+(s.atLimit?'':btn('Volver a conversar','renderVisit()'));
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
-  body=(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
+  body=(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
    (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
@@ -166,12 +215,19 @@ function renderVisit(start=false,summary=false){
 
  $('progress').textContent=label;
  $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
+ if(practice&&s.step==='report'){
+  const send=[...$('view').querySelectorAll('button')].find(b=>b.textContent==='Solicitar implementación');
+  if(send){send.previousElementSibling.textContent='Ejemplo ilustrativo. La práctica no envía solicitudes.';send.remove()}
+ }
  speak(spoken);scrollTo(0,0);
 }
 function openVisit(){
  document.body.classList.add('interview');$('agents').hidden=true;$('back').hidden=true;
  document.querySelector('footer a')?.remove();
- document.querySelector('header small').textContent=openWorld?'Acceso empresarial':'Entrevista privada';
+ if(practice){
+  $('back').hidden=false;$('back').textContent='Salir de práctica';$('back').onclick=()=>location.assign(location.pathname);
+ }
+ document.querySelector('header small').textContent=practice?'Práctica · sin envío':openWorld?'Acceso empresarial':'Entrevista privada';
  $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Silenciar':'Activar voz';speak(spoken)};
  if(openWorld){visit={step:'start',events:[]};renderVisit();return}
  turn('read');

@@ -204,3 +204,24 @@ if(require.main===module)test('Recupera diez turnos sin cobrar, duplicar ni soli
  }
  assert.equal(f.count(),0);
 });
+
+if(require.main===module)test('Práctica autenticada, vista del cliente sin notas privadas y sin solicitudes',async t=>{
+ const f=await fixture();t.after(f.close);
+ const q=f.request,data={practice:true,name:'Norte',place:'PR',person:'Sara'};
+ assert.equal((await q('world/invite','',data)).status,401);
+ const {id,token}=await q('world/invite','',data,true);
+ const turn=(action,revision,extra={})=>q('world/session',token,{action,revision,...extra});
+ const first=await turn('identify',0,{text:'Norte'});
+ assert.match(first.state.events[0].label,/3 de 3/);
+ assert.equal(first.state.highlights[0].quote,'Textiles del Norte');
+ await turn('confirm',1,{source:0,discovery:0});
+ await turn('answer',2,{text:'Repito medidas. 30 minutos'});
+ for(const action of ['review','request'])assert.equal((await turn(action,3)).status,403);
+ assert.equal((await q('world/inbox','',undefined,true)).items.length,0);
+ assert.equal((await q('scans','',undefined,true)).items.length,0);
+ const other=await q('world/invite','',{prepare:true,name:'Norte'},true);
+ const path='world/client-view/'+other.id;
+ assert.equal((await q(path,token)).status,401);
+ const r=await q(path,'',undefined,true);
+ assert.equal(r.state.highlights.length,1);assert.doesNotMatch(JSON.stringify(r),/Privado fundador|hipotesis|hypotheses|turns|lead/);
+});
