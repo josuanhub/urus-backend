@@ -209,6 +209,7 @@ async function web_search(input) {
       search_depth: input.depth === 'advanced' ? 'advanced' : 'basic',
       max_results: clamp(input.max_results, 1, 8, 5),
       include_answer: true,
+      ...(input.worldPages === true ? {include_raw_content:true} : {}),
       topic: input.topic === 'news' ? 'news' : 'general',
     }),
     signal: AbortSignal.timeout(20000),
@@ -218,7 +219,7 @@ async function web_search(input) {
   const results = Array.isArray(data.results) ? data.results : [];
   return {
     answer: data.answer ? cut(data.answer, 1200) : null,
-    results: results.map((x) => ({ title: cut(x.title, 160), url: x.url, content: cut(x.content, 900) })),
+    results: results.map((x) => ({ title: cut(x.title, 160), url: x.url, content: cut(x.content, 900), ...(input.worldPages === true && x.raw_content ? {page:cut(x.raw_content,18000)} : {}) })),
   };
 }
 

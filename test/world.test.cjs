@@ -105,7 +105,7 @@ test('Amplía la búsqueda usando el nombre corregido y la dirección, sin conve
   return {results:[{url:'https://casas.example/',title:'Casa Norte Design – Inicio',content:'Ana Montes es fundadora de Casa Norte Design.'},{url:'https://prensa.example/',title:'Casa Norte Design',content:'Casa Norte Design anunció sus planes.'}]};
  }}};
  const r=await investigate({name:'Casa Norte Desing',place:'PR',host:''},tools,async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:'Ana Montes es fundadora de Casa Norte Design.'}):JSON.stringify({vinculos:[{entidad:'Taller Uno',fuente:3,cita:'Ana Montes anunció una alianza con Taller Uno.',tipo:'propiedad'}]}));
- assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,7);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
+ assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,12);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
  assert.ok(queries.some(q=>q.includes('Ana Montes')));
 });
 if(require.main===module)test('Recupera una entrevista anterior con siete intentos fallidos al decir no lo sé',async t=>{
@@ -121,4 +121,61 @@ if(require.main===module)test('Recupera una entrevista anterior con siete intent
  assert.notEqual(again.state.question,next.state.question);
  const done=await q('world/session',a.token,{action:'answer',revision:2,text:'Repito medidas. 30 minutos'});
  assert.equal(done.state.step,'report');assert.equal(f.count(),1);
+});
+
+if(require.main===module)test('Entrada abierta cerrada por defecto, cuotas atómicas y aislamiento entre canales',async t=>{
+ const f=await fixture();t.after(f.close);
+ const origin='https://test.example';
+ delete process.env.WORLD_PUBLIC_ORIGIN;
+ const send=async(path,data,token='',channel='open',site=origin)=>{
+  const r=await fetch(f.url+'/v1/os-brain/world/'+path,{method:'POST',headers:{origin:site,'content-type':'application/json','x-world-invite':token,'x-world-channel':channel},body:JSON.stringify(data)});
+  return {status:r.status,...await r.json().catch(()=>({}))};
+ };
+ const data={name:'Norte',person:'Sara',place:'PR'};
+ assert.equal((await send('open',data)).status,404);
+ process.env.WORLD_PUBLIC_ORIGIN=origin;process.env.WORLD_PUBLIC_SECRET=randomUUID();
+ t.after(()=>{delete process.env.WORLD_PUBLIC_SECRET;delete process.env.WORLD_PUBLIC_ORIGIN});
+ assert.equal((await send('open',data,'','open','https://other.example')).status,403);
+ assert.equal((await send('open',{})).status,400);
+ const batch=await Promise.all([1,2,3].map(i=>send('open',{...data,name:i===1?'Norte':'Norte '+i})));
+ assert.deepEqual(batch.map(x=>x.status).sort(),[200,200,429]);
+ const [a,b]=batch.filter(x=>x.token);
+ assert.notEqual(a.token,b.token);
+ const read={action:'read'};
+ assert.equal((await send('session',read,a.token,'private')).status,403);
+ const inv=await f.request('world/invite','',{},true);
+ assert.equal((await send('session',read,inv.token)).status,403);
+ const name=(await send('session',read,a.token)).state.name;
+ const first=await send('session',{action:'identify',revision:0,text:name},a.token);
+ assert.equal(first.state.step,'confirm');
+ assert.match(first.state.events[0].label,/3 de 3/);
+ assert.doesNotMatch(JSON.stringify(first),/Privado fundador|Sara|research|budgetVersion/);
+ assert.equal((await send('session',read,b.token)).state.step,'start');
+ assert.equal((await send('session',{action:'identify',revision:0,text:name},a.token)).status,409);
+ assert.equal((await f.request('world/inbox',a.token)).status,401);
+ await f.db.query("UPDATE os_world_invites SET attempts=5 WHERE state->>'publicEntry'='true'");
+ assert.equal((await send('session',{action:'identify',revision:0,text:(await send('session',read,b.token)).state.name},b.token)).status,429);
+ await f.db.query("UPDATE os_world_budget SET clients='{}',total=10");
+ assert.equal((await send('open',data)).status,429);
+ delete process.env.WORLD_PUBLIC_ORIGIN;
+ assert.equal((await send('session',read,a.token)).status,403);
+});
+test('El pasaje de página respalda el cargo y las pistas indirectas quedan privadas',async()=>{
+ const {investigate,attach,visible}=require('../urus-core/world-research');
+ const queries=[],quote='Ana Montes es fundadora de Casa Norte.';
+ const r=await investigate({name:'Casa Norte'}, {IMPL:{web_search:async({query})=>{
+  queries.push(query);
+  return {results:query.includes('Ana Montes')?[{url:'https://grupo.example',title:'Ana Montes',content:'Ana Montes dirige Grupo Sur.'}]:[{url:'https://casa.example',title:'Casa Norte',content:'Inicio',page:quote},{url:'https://radio.example',title:'Casa Norte',content:'Casa Norte abre una tienda.'}]};
+ }}},async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:quote}):JSON.stringify({hallazgos:[{tema:'Privado',fuente:3,cita:'Ana Montes dirige Grupo Sur.',pregunta:'¿Quién?'}]}));
+ assert.equal(r.pages,1);assert.equal(r.lead.person,'Ana Montes');
+ assert.equal(queries.filter(x=>x.includes('site:')).length,3);
+ assert.equal(r.sources[2].indirect,true);
+ const s={events:[]};attach(s,r);assert.doesNotMatch(JSON.stringify(visible(s)),/Grupo Sur|grupo.example|Privado/);
+});
+test('El control de ráfagas frena antes de acceder al motor',()=>{
+ const limit=require('../urus-core/world-entry').throttle();
+ let accepted=0,refused=0;
+ const res={status(code){assert.equal(code,429);refused++;return this},set(){return this},json(){}};
+ for(let i=0;i<91;i++)limit({},res,()=>accepted++);
+ assert.equal(accepted,90);assert.equal(refused,1);
 });

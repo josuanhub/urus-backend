@@ -1,5 +1,7 @@
 'use strict';
 // The invitation stays in the fragment; send it only to the scoped endpoint.
+const openWorld=!!document.documentElement.hasAttribute('data-world-open');
+let openToken='';
 const invited=location.hash.startsWith('#visit=');
 let visit,revision=0,spoken='';
 const welcome='Bienvenido a URUS World.';
@@ -27,6 +29,7 @@ function meetingReport(r){
  const links=v.sources.map((x,i)=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+(i+1)+' · '+esc(x.title)+'</a></p>').join('');
  const bullets=rows=>rows.map(t=>'<li>'+esc(t)+'</li>').join('');
  return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de '+(v.total||2)+' búsquedas · '+(v.domains||new Set(v.sources.map(x=>x.site)).size)+' dominios · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
+ (v.pages!==undefined?'<p>'+v.pages+' referencias con pasajes de página · Redes con referencias seleccionadas · '+esc(v.channels.join(', ')||'ninguna')+'</p>':'')+
  (v.canonical&&v.canonical!==r.name?'<p>Nombre encontrado · '+esc(v.canonical)+'</p>':'')+
  (v.lead?'<h3>Dirección · referencia pública</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
  '<h3>Relaciones por verificar</h3><p>Una sucursal, un proveedor o una alianza no acreditan propiedad común.</p>'+
@@ -63,7 +66,7 @@ function inbox(){return task(async()=>{
  const {items}=await api('/world/inbox');
  dialog('<h2>Solicitudes e invitaciones</h2>'+(items.map(x=>{
   const label=x.run?'Transferida a Factory':({start:'Sin iniciar',confirm:'Identificación',talk:'Entrevista',report:'Diagnóstico',sent:'Revisión pendiente'})[x.step];
-  return '<div class=strip><strong>'+esc(x.name||'Invitación')+'</strong> · '+label+'<p>'+localTime(x.expires)+' · '+(x.revoked?'Revocada':x.expired?'Vencida':'Vence')+'</p>'+
+  return '<div class=strip><strong>'+(x.origin_open==='true'?'World · ':'')+esc(x.name||'Invitación')+'</strong> · '+label+'<p>'+localTime(x.expires)+' · '+(x.revoked?'Revocada':x.expired?'Vencida':'Vence')+'</p>'+
    (x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(x.step==='sent'?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
    (x.expired||x.revoked?'':btn('Revocar enlace',"revokeVisit('"+x.id+"')"))+timeline(x.events)+'</div>';
  }).join('')||'<p>Aún no has creado invitaciones.</p>'));
@@ -75,13 +78,26 @@ async function revokeVisit(id){
 function timeline(events){
  return '<details><summary>Actividad · '+events.length+'</summary>'+events.map(e=>'<p>'+localTime(e.at)+' · '+esc(e.label)+(e.roles.length?' · Perfiles '+e.roles.join(' / '):'')+'</p>').join('')+'</details>';
 }
+async function beginOpen(){
+ const body={person:$('person').value.trim(),name:$('company').value.trim(),place:$('place').value.trim()};
+ await task(async()=>{
+  msg('Preparando tu sesión…');
+  const response=await fetch('/v1/os-brain/world/open',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'Acceso no disponible.');
+  openToken=result.token;
+  visit.name=body.name;
+  renderVisit(true);
+ });
+ if(openToken)await turn('identify',{text:body.name});
+}
 async function turn(action,extra={}){
  return task(async()=>{
   rec?.abort();
   window.speechSynthesis?.cancel();
   msg(({identify:'Buscando referencias públicas…',answer:extra.guide?'Contrastando pistas disponibles…':'Analizando tu respuesta…',request:'Enviando la solicitud…'})[action]||'Abriendo entrevista…');
-  const response=await fetch('/v1/os-brain/world/session',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
-   headers:{'Content-Type':'application/json','x-world-invite':location.hash.slice(7)},body:JSON.stringify({action,revision,...extra})});
+  const response=await fetch('/v1/os-brain/world/session',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:openWorld?'same-origin':'no-referrer',
+   headers:{'Content-Type':'application/json','x-world-invite':openWorld?openToken:location.hash.slice(7),...(openWorld?{'x-world-channel':'open'}:{})},body:JSON.stringify({action,revision,...extra})});
   const r=await response.json();
   if(!response.ok)throw Error(r.error||'No se pudo abrir la sesión.');
   visit=r.state;revision=r.revision;renderVisit();
@@ -96,13 +112,21 @@ function renderVisit(start=false){
   $('view').innerHTML='<section class=home>'+globe+'<h1>'+welcome+'</h1><p>'+intro+'</p>'+btn('Quiero hablar con URUS','renderVisit(true)',true)+'</section>';
   speak(spoken);return;
  }
- if(s.step==='start'){
+ if(s.step==='start'&&openWorld){
+  label='01 · Tu empresa';title='¿Qué empresa investigamos?';
+  body=openToken?btn('Reintentar investigación',"turn('identify',{text:visit.name})",true):
+   '<label>Tu nombre<input id=person maxlength=70 autocomplete=given-name></label><label>Empresa<input id=company maxlength=120 autocomplete=organization></label><label>País o municipio<input id=place maxlength=100 autocomplete=address-level2></label><p>Buscaré tu empresa y ubicación en fuentes públicas. Tu nombre queda en la sesión de URUS. Si solicitas implementación, el fundador recibirá tu nombre y entrevista. Al recargar perderás el acceso.</p>'+btn('Ver descubrimientos','beginOpen()',true);
+ }else if(s.step==='start'){
   label='01 · Identificación';title='¿Cómo se llama tu negocio?';
   body=identityForm()+'<p>Buscaré información pública antes de preguntarte por tu operación. Usa solo información autorizada.</p>'+btn('Buscar mi empresa',"turn('identify',{text:identity().name,...identity()})",true);
  }else if(s.step==='confirm'){
   label='02 · Identidad';title='¿Qué referencia corresponde a '+s.name+'?';
   const choices=s.sources.map((r,i)=>({r,i,f:s.evidence?.find(f=>f.i===i)})).sort((a,b)=>Number(!!b.f)-Number(!!a.f)||(a.f&&b.f?s.evidence.indexOf(a.f)-s.evidence.indexOf(b.f):0));
-  body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
+  if(openWorld){
+   title=s.evidence?.length?'Lo que encontré sobre '+s.name:'Aún no pude verificar tu empresa';
+   label='02 · Primeros descubrimientos';
+   body=(s.evidence||[]).slice(0,4).map((f,j)=>'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
+  }else body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
   body=(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
@@ -123,8 +147,9 @@ function renderVisit(start=false){
 }
 function openVisit(){
  document.body.classList.add('interview');$('agents').hidden=true;$('back').hidden=true;
- document.querySelector('footer a').remove();
- document.querySelector('header small').textContent='Entrevista privada';
+ document.querySelector('footer a')?.remove();
+ document.querySelector('header small').textContent=openWorld?'Acceso empresarial':'Entrevista privada';
  $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Silenciar':'Activar voz';speak(spoken)};
+ if(openWorld){visit={step:'start',events:[]};renderVisit();return}
  turn('read');
 }

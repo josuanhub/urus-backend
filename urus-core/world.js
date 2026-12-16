@@ -1,5 +1,5 @@
 'use strict';
-// Access by expiring invitation only. Operator actions always require Studio.
+const entry=require('./world-entry'); // Expiring capabilities for both visitor channels. Operator actions always require Studio.
 const {randomUUID,randomBytes,createHash}=require('node:crypto');
 const auth=require('./studio-auth');
 const {ensureScans}=require('./scan');
@@ -25,6 +25,7 @@ function mount(router,pool,tools,generate){
    res.status(e.publicError?e.status:503).json({ok:false,error:e.publicError?e.message:'No se pudo completar este paso. Conserva tu respuesta y reintenta.'});
   }
  };
+ entry.entry(router,pool,route,hash,reject);
  router.post('/world/invite',auth,route(async(req,res)=>{
   const token=randomBytes(32).toString('hex'),id=randomUUID();
   const state={step:'start',events:[]};
@@ -43,7 +44,7 @@ function mount(router,pool,tools,generate){
  }));
  router.get('/world/inbox',auth,route(async(req,res)=>{
   const {rows}=await pool.query(`SELECT w.id,w.state ? 'research' AS researched,w.expires,w.revoked,w.expires<=now() AS expired,w.state->>'step' AS step,
-    w.state->>'name' AS name,w.state->'events' AS events,
+    w.state->>'name' AS name,w.state->>'publicEntry' AS origin_open,w.state->'events' AS events,
     (SELECT doc->>'factoryRun' FROM os_business_scans WHERE id=w.id ORDER BY rev DESC LIMIT 1) AS run
     FROM os_world_invites w ORDER BY w.expires DESC LIMIT 100`);
   res.json({ok:true,items:rows});
@@ -52,7 +53,8 @@ function mount(router,pool,tools,generate){
   const r=await pool.query('UPDATE os_world_invites SET revoked=true WHERE id::text=$1',[trim(req.body?.id,36)]);
   res.json({ok:!!r.rowCount});
  }));
- router.post('/world/session',route(async(req,res)=>{
+ const limitOpen=entry.throttle();
+ router.post('/world/session',(req,res,next)=>req.get('x-world-channel')==='open'?limitOpen(req,res,next):next(),route(async(req,res)=>{
   const token=req.get('x-world-invite')||'';
   const denied=()=>reject(403,'La invitación venció o no está disponible.');
   if(!/^[a-f0-9]{64}$/.test(token))denied();
@@ -62,6 +64,9 @@ function mount(router,pool,tools,generate){
   const {rows:[row]}=await pool.query('SELECT id,revision,state FROM os_world_invites WHERE '+valid,[digest]);
   if(!row)denied();
   const s=row.state;
+  if(s.publicEntry&&(!entry.allowed(req)||req.get('x-world-channel')!=='open'))denied();
+  if(!s.publicEntry&&req.get('x-world-channel')==='open')denied();
+  if(s.publicEntry&&action==='identify'&&text!==s.name)denied();
   const send=rev=>res.json({ok:true,revision:rev,state:visible(s)});
   if(action==='read')return send(row.revision);
   const intended={start:'identify',confirm:'confirm',talk:'answer',report:'request'};
@@ -70,28 +75,30 @@ function mount(router,pool,tools,generate){
   if(action==='identify'&&(!value||value.length>120||value.includes('@')||trim(place,100).includes('@')))reject(400,'Indica el nombre público sin correo.');
   if(action==='answer'&&(!value||value.length>2000))reject(400,'Responde en 1 a 2000 caracteres.');
   if(action==='confirm'&&(source!==-1&&(!Number.isInteger(source)||!s.sources[source])))reject(400,'Confirma una referencia o continúa sin ella.');
+  if(s.publicEntry&&action==='confirm'&&source!==-1&&!s.research.findings.slice(0,4).some(f=>f.i===source))reject(400,'Elige un descubrimiento disponible.');
   const guided=action==='answer'&&(/^(?:pues )?(?:no (?:lo )?s[eé]|ni idea|aver[ií]gua(?:lo)?|invest[ií]ga(?:lo)?|no tengo idea|no tengo ese dato|dime t[uú])(?:[ .,!?¿¡]|$)/i.test(value)&&value.length<95||req.body.guide===true);
   if(action==='answer'&&s.turns.length>=10)reject(409,'Se guardaron los diez turnos. Pide al fundador revisar el expediente antes de continuar.');
   const legacy=action==='answer'&&!s.budgetVersion;
   const lease=randomUUID(),metered=!guided&&['identify','answer'].includes(action);
   const lock=await pool.query(`UPDATE os_world_invites SET lease=$3,until_at=now()+interval '210 seconds',attempts=(CASE WHEN $5 THEN 0 ELSE attempts END)+$4
-    WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND ($5 OR attempts+$4<=7)`,[digest,revision,lease,metered?1:0,legacy]);
+    WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND ($5 OR attempts+$4<=$6)`,[digest,revision,lease,metered?1:0,legacy,s.publicEntry?5:7]);
   if(!lock.rowCount)reject(429,'Hay un turno en curso o se alcanzó el límite de consultas. Consulta al operador.');
   s.budgetVersion=2;
   const log=(label,roles=[])=>s.events.push({label,roles,at:new Date().toISOString()});
   try{
    let doc=null;
    if(action==='identify'){
-    s.name=value;s.place=trim(place,100);
-    attach(s,await investigate({...s,host:domain(req.body.host)},tools,generate));
+    if(!s.publicEntry){s.name=value;s.place=trim(place,100)}
+    attach(s,await investigate({...s,host:s.publicEntry?'':domain(req.body.host)},tools,generate));
    }else if(action==='confirm'){
     s.selected=source;
     const ref=s.sources[source];
     s.refs=ref?[ref.title,ref.url,ref.excerpt].join(' '):'';
     log(ref?'Referencia confirmada por el cliente':'Sin referencia confirmada');
-    const finding=s.research?.findings.find(x=>x.i===source);
+    const selectedFinding=s.publicEntry?s.research?.findings[req.body.discovery]:null;
+    const finding=selectedFinding?.i===source?selectedFinding:s.research?.findings.find(x=>x.i===source);
     if(finding)s.refs=[ref.title,ref.url,finding.quote].join(' ');
-    s.question=finding?.question||'En '+s.name+', ¿qué tarea se repite más de lo que quisieras? Cuéntame el último caso.';
+    s.question=finding?.question||(s.publicEntry?'¿Qué debería poder resolver tu equipo sin tener que llamarte?':'En '+s.name+', ¿qué tarea se repite más de lo que quisieras? Cuéntame el último caso.');
     s.turns=[];s.step='talk';
    }else if(action==='answer'){
     s.turns.push({question:s.question,answer:value});
@@ -99,7 +106,7 @@ function mount(router,pool,tools,generate){
     s.transcript=s.turns.map(t=>'URUS · '+t.question+'\nCliente · '+t.answer).join('\n');
     if(guided){
      // Older invites get a single deeper pass even if previous failed calls exhausted their budget.
-     if(!s.research?.version){
+     if(!s.publicEntry&&!s.research?.version){
       const previous=s.sources?.[s.selected];
       const report=await investigate({name:s.name,place:s.place||'',host:domain(previous?.url)},tools,generate);
       if(report.sources.length||!s.sources?.length){
@@ -147,7 +154,7 @@ function mount(router,pool,tools,generate){
     }
    }else{
     s.step='sent';log('Implementación solicitada · pendiente de revisión');
-    doc={name:s.name,municipality:s.place,transcript:s.transcript,analyzedText:s.transcript,refs:s.refs,
+    doc={...(s.publicEntry?{worldOrigin:'public',visitor:s.person}:{}),name:s.name,municipality:s.place,transcript:s.transcript,analyzedText:s.transcript,refs:s.refs,
      analysis:JSON.stringify(s.analysis),worldRequest:'yes',worldEvents:JSON.stringify(s.events),pending:s.pending||''};
    }
    // A stale lease, expired link or repeated submission cannot create a case.
