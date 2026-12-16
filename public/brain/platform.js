@@ -58,10 +58,38 @@
       });
     }
     window.urus = Object.freeze({load: () => call('load'), save: (data, version) => call('save', data, version)});
+    // Layout observations only. No text or document data leave the frame.
+    let scheduled;
+    function audit(){
+      clearTimeout(scheduled);
+      scheduled=setTimeout(()=>{
+        const root=document.documentElement;
+        const controls=[...document.querySelectorAll('button,input:not([type=hidden]),select,textarea,a[href]')].slice(0,250);
+        let small=0,clipped=0,unnamed=0;
+        for(const el of controls){
+          const box=el.getBoundingClientRect();
+          if(!box.width||!box.height||getComputedStyle(el).visibility==='hidden')continue;
+          if(box.height<32&&el.matches('button,input:not([type=checkbox]):not([type=radio]),select'))small++;
+          if(box.right>innerWidth+2||box.left< -2||el.matches('button')&&el.scrollWidth>el.clientWidth+2)clipped++;
+          if(!el.labels?.length&&!el.textContent.trim()&&!el.getAttribute('aria-label')&&!el.getAttribute('aria-labelledby')&&!el.title&&!el.matches('input[type=submit],input[type=button]'))unnamed++;
+        }
+        channel.port1.postMessage({op:'layout',width:innerWidth,overflow:Math.max(0,root.scrollWidth-innerWidth),small,clipped,unnamed});
+      },160);
+    }
+    addEventListener('resize',audit);
+    addEventListener('load',audit);
+    new MutationObserver(audit).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class']});
+    audit();
     parent.postMessage('urus-platform-ready', '*', [channel.port2]);
   }
 
+  $('compact').onclick=()=>{
+    const small=$('compact').getAttribute('aria-pressed')!=='true';
+    $('compact').setAttribute('aria-pressed',String(small));
+    $('preview').classList.toggle('compact',small);
+  };
   function renderPreview() {
+    $('layout').textContent='Midiendo vista…';
     const inProposal = mode === 'proposal';
     const source = inProposal ? draft.app : app;
     if (port) {
@@ -89,7 +117,15 @@
     port = bound;
     let snapshot;
     bound.onmessage = async ({data: msg}) => {
-      if (bound !== port || !msg || !['load','save'].includes(msg.op)) return;
+      if(bound!==port||!msg)return;
+      if(msg.op==='layout'){
+        const keys=['width','overflow','small','clipped','unnamed'];
+        if(!keys.every(k=>Number.isSafeInteger(msg[k])&&msg[k]>=0&&msg[k]<100000))return;
+        const flags=[msg.overflow>1&&('desborde '+msg.overflow+' px'),msg.clipped&&('recortes posibles '+msg.clipped),msg.small&&('controles pequeños '+msg.small),msg.unnamed&&('revisar etiquetas '+msg.unnamed)].filter(Boolean);
+        $('layout').textContent=msg.width+' px · '+(flags.join(' · ')||'Sin alertas de ancho, tamaño o etiquetas');
+        return;
+      }
+      if(!['load','save'].includes(msg.op))return;
       try {
         let value;
         if (inProposal) {

@@ -10,11 +10,47 @@ function dialog(content){
  m.innerHTML=content+btn('Cerrar',"$('modal').close()");
  if(!m.open)m.showModal();
 }
-function invite(){return task(async()=>{
- const r=await api('/world/invite',{});
- const link=location.origin+location.pathname+'#visit='+r.token;
- dialog('<h2>Invitación privada</h2><p>Un enlace por empresa. Quien lo tenga podrá leer y continuar esta entrevista hasta '+localTime(r.expires)+'.</p><input readonly id=share aria-label="Enlace privado" value="'+esc(link)+'">'+btn('Copiar enlace','copyVisit()')+'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Abrir entrevista</a><p id=copied></p>');
+function identityForm(){
+ return '<label>Nombre público<input id=company maxlength=120 autocomplete=organization placeholder="Nombre de la empresa"></label><details><summary>Afinar búsqueda · opcional</summary><label>Municipio, país o sector<input id=place maxlength=100></label><label>Web o correo corporativo<input id=domain maxlength=240 autocomplete=off></label><small>Solo se utiliza el dominio del correo.</small></details>';
+}
+function identity(){
+ const name=$('company').value.trim(),place=$('place').value.trim();
+ const host=$('domain').value.split('@').pop().replace(/^https?:\/\//i,'').split(/[/?#]/)[0];
+ return {name,place,host};
+}
+function prepareMeeting(){
+ dialog('<small>URUS ENTERPRISE　 /　 FUNDADOR</small><h2>Preparar una reunión</h2><p>Contrastaré la actividad pública y prepararé preguntas para validar en privado.</p>'+identityForm()+btn('Investigar empresa','invite(true)',true)+'<p role=status id=meetingStatus></p>');
+}
+function meetingReport(r){
+ const v=r.report;
+ if(!v)return '';
+ const links=v.sources.map((x,i)=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+(i+1)+' · '+esc(x.title)+'</a></p>').join('');
+ const bullets=rows=>rows.map(t=>'<li>'+esc(t)+'</li>').join('');
+ return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de 2 búsquedas · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
+ (v.findings.length?'<h3>Evidencia pública · identidad por confirmar</h3>'+v.findings.map(f=>'<article class=strip><small>FUENTE '+(f.i+1)+' · '+esc(v.sources[f.i].site)+'</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><b>Para la reunión</b><p>'+esc(f.question)+'</p></article>').join(''):'<p>'+(v.status==='unavailable'?'El análisis de las fuentes no se completó.':'No hay evidencia suficiente para atribuir actividad.')+' Confirma la identidad o precisa el dominio antes de continuar.</p>')+
+ (v.hypotheses.length?'<h3>Hipótesis privadas</h3><ul>'+bullets(v.hypotheses)+'</ul>':'')+(v.gaps.length?'<h3>Por aclarar</h3><ul>'+bullets(v.gaps)+'</ul>':'')+
+ (links?'<details><summary>Consultar fuentes</summary>'+links+'</details>':'');
+}
+function seeResearch(id){return task(async()=>{
+ try{dialog(meetingReport(await api('/world/research/'+id)))}catch(e){dialog('<p>'+esc(e.message)+'</p>')}
 })}
+function invite(prepare=false,live=false){return task(async()=>{
+ const data=prepare?{prepare,...identity()}:{};
+ if(prepare){
+  if(!data.name||data.name.includes('@')){$('meetingStatus').textContent='Indica el nombre público sin correo.';return}
+  $('meetingStatus').textContent='Consultando fuentes y contrastando citas…';
+  $('modal').querySelectorAll('button').forEach(b=>b.disabled=true);
+ }
+ let r;
+ try{r=await api('/world/invite',data)}catch(e){dialog('<p>'+esc(e.message)+'</p>');return}
+ const link=location.origin+location.pathname+'#visit='+r.token;
+ if(live){location.replace(location.pathname+'?live=1#visit='+r.token);return}
+ dialog(meetingReport(r)+'<h3>Entrevista privada</h3><p>Quien tenga este enlace podrá continuar la entrevista hasta '+localTime(r.expires)+'. Las notas privadas quedan en Brain.</p><input readonly id=share aria-label="Enlace privado" value="'+esc(link)+'">'+btn('Copiar enlace','copyVisit()')+'<a class=launch target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Abrir entrevista →</a><p id=copied></p>');
+ $('modal').scrollTop=0;
+})}
+function processMap(a){
+ return '<section class=journey><small>MAPA DEL PROCESO · POR VALIDAR</small>'+a.processes.map(p=>'<h3>'+esc(p.name)+'</h3>'+[['Flujo declarado',p.flow],['Fricción',p.pain],['Causa posible',p.reason],['Intervención',p.action]].filter(x=>x[1]).map(([k,v])=>'<div><b>'+k+'</b><br>'+esc(v)+'</div>').join('')).join('')+'</section>';
+}
 async function copyVisit(){
  try{await navigator.clipboard.writeText($('share').value);$('copied').textContent='Enlace copiado.'}
  catch{$('share').select();$('copied').textContent='Copia el enlace seleccionado.'}
@@ -24,7 +60,7 @@ function inbox(){return task(async()=>{
  dialog('<h2>Solicitudes e invitaciones</h2>'+(items.map(x=>{
   const label=x.run?'Transferida a Factory':({start:'Sin iniciar',confirm:'Identificación',talk:'Entrevista',report:'Diagnóstico',sent:'Revisión pendiente'})[x.step];
   return '<div class=strip><strong>'+esc(x.name||'Invitación')+'</strong> · '+label+'<p>'+localTime(x.expires)+' · '+(x.revoked?'Revocada':x.expired?'Vencida':'Vence')+'</p>'+
-   (x.step==='sent'?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
+   (x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(x.step==='sent'?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
    (x.expired||x.revoked?'':btn('Revocar enlace',"revokeVisit('"+x.id+"')"))+timeline(x.events)+'</div>';
  }).join('')||'<p>Aún no has creado invitaciones.</p>'));
 })}
@@ -38,6 +74,7 @@ function timeline(events){
 async function turn(action,extra={}){
  return task(async()=>{
   rec?.abort();
+  window.speechSynthesis?.cancel();
   msg(({identify:'Buscando referencias públicas…',answer:'Analizando tu respuesta…',request:'Enviando la solicitud…'})[action]||'Abriendo entrevista…');
   const response=await fetch('/v1/os-brain/world/session',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
    headers:{'Content-Type':'application/json','x-world-invite':location.hash.slice(7)},body:JSON.stringify({action,revision,...extra})});
@@ -57,10 +94,11 @@ function renderVisit(start=false){
  }
  if(s.step==='start'){
   label='01 · Identificación';title='¿Cómo se llama tu negocio?';
-  body='<label>Nombre público<input id=company maxlength=120 autocomplete=organization></label><label>Municipio y sector<input id=place maxlength=100 placeholder="Arecibo · Textiles"></label><p>Buscaré solo estos datos en la web. Usa información autorizada. Este enlace da acceso a la entrevista durante 24 horas desde su emisión.</p>'+btn('Buscar mi empresa',"turn('identify',{text:$('company').value,place:$('place').value})",true);
+  body=identityForm()+'<p>Buscaré información pública antes de preguntarte por tu operación. Usa solo información autorizada.</p>'+btn('Buscar mi empresa',"turn('identify',{text:identity().name,...identity()})",true);
  }else if(s.step==='confirm'){
   label='02 · Identidad';title='¿Qué referencia corresponde a '+s.name+'?';
-  body=(s.sources.map((r,i)=>'<article class=strip><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(r.title)+'</a><p>'+esc(r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})")+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",true);
+  const choices=s.sources.map((r,i)=>({r,i,f:s.evidence?.find(f=>f.i===i)})).sort((a,b)=>Number(!!b.f)-Number(!!a.f));
+  body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
   body=(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
@@ -68,18 +106,19 @@ function renderVisit(start=false){
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
   body=analysis.processes.map((p,i)=>'<article class=strip><small>0'+(i+1)+' · '+esc(p.name)+'</small><h3>'+esc(p.pain)+'</h3><p>'+esc(p.cite?'Tu relato · “'+p.cite+'”':'Sin cita literal · por validar')+'</p><p>Hipótesis · '+esc(p.reason)+'</p><strong>'+esc(p.action)+'</strong></article>').join('')+
-   (s.refs?'<p>Referencia confirmada · '+esc(s.refs)+'</p>':'')+(s.pending?'<p>Por validar · '+esc(s.pending)+'</p>':'')+
+   processMap(analysis)+(baseline(d)?'<p>'+esc(impact(d))+'</p>':'')+(s.refs?'<p>Referencia confirmada · '+esc(s.refs)+'</p>':'')+(s.pending?'<p>Por validar · '+esc(s.pending)+'</p>':'')+
    '<h2>Propuesta de piloto</h2><p>'+esc(analysis.scope)+'</p>'+analysis.modules.map(m=>'<div class=strip>'+esc(m)+'</div>').join('')+'<div id=sample>'+preview()+'</div><p>El ejemplo es ilustrativo. La solicitud envía tu entrevista al fundador para revisión, sin cargo ni construcción automática.</p>'+btn('Solicitar implementación',"turn('request')",true);
  }else{
   label='05 · Solicitud enviada';title='Tu solicitud está en revisión.';body='<p>'+esc(s.name)+' · El fundador revisará el diagnóstico y el alcance antes de autorizar una construcción.</p>';
  }
- spoken=title;
+ spoken=(s.step==='talk'&&s.analysis?.reflection?s.analysis.reflection+' ':'')+title;
+
  $('progress').textContent=label;
- $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><small>'+label+'</small><h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
- speak(title);scrollTo(0,0);
+ $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(s.step==='talk'&&s.analysis?.reflection?'<p class=reflection>'+esc(s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
+ speak(spoken);scrollTo(0,0);
 }
 function openVisit(){
- $('agents').hidden=true;$('back').hidden=true;
+ document.body.classList.add('interview');$('agents').hidden=true;$('back').hidden=true;
  document.querySelector('footer a').remove();
  document.querySelector('header small').textContent='Entrevista privada';
  $('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Silenciar':'Activar voz';speak(spoken)};

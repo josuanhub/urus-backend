@@ -12,6 +12,7 @@ async function fixture(){
  const tools={IMPL:{web_search:async({query})=>({results:[{url:'javascript:bad'},{url:'https://example.org/',title:query,content:'Textiles del Norte'}]})}};
  let calls=0;
  const generate=async prompt=>{
+  if(prompt.startsWith('Investiga'))return JSON.stringify({hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
   calls++;
   return JSON.stringify({resumen_ejecutivo:'La revisión se repite.',procesos:[{nombre:'Medidas',friccion:'Doble captura',cita:'Repito medidas',hipotesis:'Falta un registro',intervencion:'Agrupar por pedido'}],preguntas_faltantes:prompt.includes('30 minutos')?[]:['¿Cuánto tarda?'],propuesta:'Registrar medidas',modulos_sugeridos:['Pedidos'],ejemplo:{registro:'Tela',inicial:'Abierto',accion:'Validar medidas',final:'Validado'}});
  };
@@ -58,4 +59,28 @@ if(require.main===module)test('World: aislamiento, evidencia, control de coste y
  assert.equal((await turn('read',5)).status,403);
  await f.db.query("UPDATE os_world_invites SET expires=now()-interval '1 day'");
  assert.equal((await turn('read',0,{},b.token)).status,403);
+});
+if(require.main===module)test('Investigación antes de la reunión, privacidad y primera pregunta',async t=>{
+ try{require.resolve('@electric-sql/pglite')}catch{return t.skip('requiere PGlite')}
+ const f=await fixture();t.after(f.close);
+ const q=f.request,prep=await q('world/invite','',{prepare:true,name:'Norte',host:'ana@example.org'},true);
+ assert.equal(prep.report.findings.length,1);
+ assert.ok(!JSON.stringify(prep.report).includes('ana@'));
+ const path='world/research/'+prep.id;
+ assert.equal((await q(path,prep.token)).status,401);
+ assert.equal((await q(path,'',undefined,true)).report.hypotheses[0],'Privado fundador');
+ const read=await q('world/session',prep.token,{action:'read'});
+ assert.equal(read.state.step,'confirm');assert.ok(!JSON.stringify(read).includes('Privado fundador'));
+ const confirmed=await q('world/session',prep.token,{action:'confirm',source:0,revision:0});
+ assert.equal(confirmed.state.question,'¿Cómo reciben un pedido de telas?');
+ const other=await q('world/invite','',{prepare:true,name:'Norte'},true);
+ const fallback=await q('world/session',other.token,{action:'confirm',source:-1,revision:0});
+ assert.equal(fallback.state.refs,'');assert.ok(!fallback.state.question.includes('telas'));
+});
+test('Sin fuente fiable no se inventa evidencia ni se llama al modelo',async()=>{
+ const {domain,investigate}=require('../urus-core/world-research');
+ assert.equal(domain('ana@empresa.pr'),'empresa.pr');assert.equal(domain('ana@gmail.com'),'');
+ let calls=0;
+ const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},{IMPL:{web_search:async()=>({results:[{url:'https://example.com',title:'Mapa de PR'}]})}},()=>calls++);
+ assert.equal(r.sources.length,0);assert.equal(calls,0);
 });

@@ -35,6 +35,8 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
 #assist small{color:#acbcb7}#assist a{overflow-wrap:anywhere}#assist>div{max-height:140px;overflow:auto}
 #assist button{font-size:13px}#assist label{font-size:13px}#publication a{color:#86e4d1}
 .titlebar{flex-wrap:wrap}#messages{max-height:calc(100dvh - 450px)}
+#preview.compact iframe{width:min(100%,375px);margin-inline:auto}#preview .pane-header,.preview-actions{flex-wrap:wrap}
+.visual-review{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}.visual-review button{font-size:13px;flex-shrink:0}.visual-review button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 </style>
 </head>
 <body>
@@ -72,10 +74,11 @@ iframe{display:block;flex:1;width:100%;min-height:440px;border:0;background:whit
           <button id="discard" hidden>Descartar</button>
         </div>
       </div>
+      <div class="visual-review"><button id="compact" aria-pressed="false">Vista móvil</button><span id="layout" role="status"></span></div>
       <p id="previewNote" hidden>Los cambios de datos que hagas en la propuesta son temporales.</p>
     </section>
   </main>
 </div>
-<script src="factory-assist.js?v=1"></script><script src="platform.js?v=7"></script>
+<script src="factory-assist.js?v=1"></script><script src="platform.js?v=8"></script>
 </body>
 </html>
