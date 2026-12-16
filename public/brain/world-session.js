@@ -26,7 +26,11 @@ function meetingReport(r){
  if(!v)return '';
  const links=v.sources.map((x,i)=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+(i+1)+' · '+esc(x.title)+'</a></p>').join('');
  const bullets=rows=>rows.map(t=>'<li>'+esc(t)+'</li>').join('');
- return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de 2 búsquedas · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
+ return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de '+(v.total||2)+' búsquedas · '+(v.domains||new Set(v.sources.map(x=>x.site)).size)+' dominios · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
+ (v.canonical&&v.canonical!==r.name?'<p>Nombre encontrado · '+esc(v.canonical)+'</p>':'')+
+ (v.lead?'<h3>Dirección · referencia pública</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
+ '<h3>Relaciones por verificar</h3><p>Una sucursal, un proveedor o una alianza no acreditan propiedad común.</p>'+
+ (v.links?.length?v.links.map(x=>'<article class=strip><small>'+esc(x.type)+' · Fuente '+(x.i+1)+'</small><h3>'+esc(x.entity)+'</h3><p>“'+esc(x.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(v.sources[x.i].url)+'">'+esc(v.sources[x.i].site)+'</a></article>').join(''):'<p>Sin vínculos documentados en los extractos.</p>')+
  (v.findings.length?'<h3>Evidencia pública · identidad por confirmar</h3>'+v.findings.map(f=>'<article class=strip><small>FUENTE '+(f.i+1)+' · '+esc(v.sources[f.i].site)+'</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><b>Para la reunión</b><p>'+esc(f.question)+'</p></article>').join(''):'<p>'+(v.status==='unavailable'?'El análisis de las fuentes no se completó.':'No hay evidencia suficiente para atribuir actividad.')+' Confirma la identidad o precisa el dominio antes de continuar.</p>')+
  (v.hypotheses.length?'<h3>Hipótesis privadas</h3><ul>'+bullets(v.hypotheses)+'</ul>':'')+(v.gaps.length?'<h3>Por aclarar</h3><ul>'+bullets(v.gaps)+'</ul>':'')+
  (links?'<details><summary>Consultar fuentes</summary>'+links+'</details>':'');
@@ -75,7 +79,7 @@ async function turn(action,extra={}){
  return task(async()=>{
   rec?.abort();
   window.speechSynthesis?.cancel();
-  msg(({identify:'Buscando referencias públicas…',answer:'Analizando tu respuesta…',request:'Enviando la solicitud…'})[action]||'Abriendo entrevista…');
+  msg(({identify:'Buscando referencias públicas…',answer:extra.guide?'Contrastando pistas disponibles…':'Analizando tu respuesta…',request:'Enviando la solicitud…'})[action]||'Abriendo entrevista…');
   const response=await fetch('/v1/os-brain/world/session',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
    headers:{'Content-Type':'application/json','x-world-invite':location.hash.slice(7)},body:JSON.stringify({action,revision,...extra})});
   const r=await response.json();
@@ -102,7 +106,7 @@ function renderVisit(start=false){
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
   body=(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
-   '<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true);
+   (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
   body=analysis.processes.map((p,i)=>'<article class=strip><small>0'+(i+1)+' · '+esc(p.name)+'</small><h3>'+esc(p.pain)+'</h3><p>'+esc(p.cite?'Tu relato · “'+p.cite+'”':'Sin cita literal · por validar')+'</p><p>Hipótesis · '+esc(p.reason)+'</p><strong>'+esc(p.action)+'</strong></article>').join('')+
@@ -111,10 +115,10 @@ function renderVisit(start=false){
  }else{
   label='05 · Solicitud enviada';title='Tu solicitud está en revisión.';body='<p>'+esc(s.name)+' · El fundador revisará el diagnóstico y el alcance antes de autorizar una construcción.</p>';
  }
- spoken=(s.step==='talk'&&s.analysis?.reflection?s.analysis.reflection+' ':'')+title;
+ spoken=(s.step==='talk'&&(s.hint||s.analysis?.reflection)?(s.hint||s.analysis.reflection)+' ':'')+title;
 
  $('progress').textContent=label;
- $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(s.step==='talk'&&s.analysis?.reflection?'<p class=reflection>'+esc(s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
+ $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(s.step==='talk'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
  speak(spoken);scrollTo(0,0);
 }
 function openVisit(){

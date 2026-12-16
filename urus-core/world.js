@@ -70,10 +70,14 @@ function mount(router,pool,tools,generate){
   if(action==='identify'&&(!value||value.length>120||value.includes('@')||trim(place,100).includes('@')))reject(400,'Indica el nombre público sin correo.');
   if(action==='answer'&&(!value||value.length>2000))reject(400,'Responde en 1 a 2000 caracteres.');
   if(action==='confirm'&&(source!==-1&&(!Number.isInteger(source)||!s.sources[source])))reject(400,'Confirma una referencia o continúa sin ella.');
-  const lease=randomUUID(),metered=['identify','answer'].includes(action);
-  const lock=await pool.query(`UPDATE os_world_invites SET lease=$3,until_at=now()+interval '120 seconds',attempts=attempts+$4
-    WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND attempts+$4<=7`,[digest,revision,lease,metered?1:0]);
+  const guided=action==='answer'&&(/^(?:pues )?(?:no (?:lo )?s[eé]|ni idea|aver[ií]gua(?:lo)?|invest[ií]ga(?:lo)?|no tengo idea|no tengo ese dato|dime t[uú])(?:[ .,!?¿¡]|$)/i.test(value)&&value.length<95||req.body.guide===true);
+  if(action==='answer'&&s.turns.length>=10)reject(409,'Se guardaron los diez turnos. Pide al fundador revisar el expediente antes de continuar.');
+  const legacy=action==='answer'&&!s.budgetVersion;
+  const lease=randomUUID(),metered=!guided&&['identify','answer'].includes(action);
+  const lock=await pool.query(`UPDATE os_world_invites SET lease=$3,until_at=now()+interval '210 seconds',attempts=(CASE WHEN $5 THEN 0 ELSE attempts END)+$4
+    WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND ($5 OR attempts+$4<=7)`,[digest,revision,lease,metered?1:0,legacy]);
   if(!lock.rowCount)reject(429,'Hay un turno en curso o se alcanzó el límite de consultas. Consulta al operador.');
+  s.budgetVersion=2;
   const log=(label,roles=[])=>s.events.push({label,roles,at:new Date().toISOString()});
   try{
    let doc=null;
@@ -91,10 +95,42 @@ function mount(router,pool,tools,generate){
     s.turns=[];s.step='talk';
    }else if(action==='answer'){
     s.turns.push({question:s.question,answer:value});
+    if(s.turns.reduce((n,t)=>n+t.answer.length+t.question.length+22,0)>11800)reject(400,'Acorta la respuesta para conservar el historial.');
     s.transcript=s.turns.map(t=>'URUS · '+t.question+'\nCliente · '+t.answer).join('\n');
-    const a=await analyze(prepare({name:s.name,municipality:s.place,refs:s.refs,transcript:s.transcript,dialogue:JSON.stringify(s.turns)}),generate);
+    if(guided){
+     // Older invites get a single deeper pass even if previous failed calls exhausted their budget.
+     if(!s.research?.version){
+      const previous=s.sources?.[s.selected];
+      const report=await investigate({name:s.name,place:s.place||'',host:domain(previous?.url)},tools,generate);
+      if(report.sources.length||!s.sources?.length){
+       attach(s,report);s.step='talk';
+       s.selected=previous?report.sources.findIndex(r=>r.url===previous.url):-1;
+      }else s.research={...s.research,version:2};
+     }
+     const used=s.guidance||0,findings=s.research?.findings||[];
+     const candidates=findings.filter(f=>!s.turns.some(t=>t.question===f.question));
+     const f=candidates.find(f=>f.i===s.selected)||candidates[0];
+     s.guidance=used+1;
+     s.hint=f?'Encontré esta pista en '+s.sources[f.i].site+' · “'+f.quote+'”. Falta confirmar si aplica a tu empresa.':'No tengo evidencia suficiente para afirmar cómo trabajan por dentro. Vamos a reconstruir un caso.';
+     s.question=f?.question||['Cuando llega un pedido, ¿quién confirma que hay disponibilidad antes de prometer una entrega?','Si un pedido cambia de fecha, ¿cómo se entera la persona encargada de entregarlo?','¿Qué necesitarías poder ver de un vistazo para saber si un pedido va a tiempo?'][used%3];
+     s.pointers=candidates.filter(x=>x!==f).slice(0,3).map(x=>x.topic);
+     log('Orientación con evidencia disponible · sin diagnóstico automático');
+    }else{
+     delete s.hint;delete s.pointers;
+     let a;
+     try{
+      a=await analyze(prepare({name:s.name,municipality:s.place,refs:s.refs,transcript:s.transcript,dialogue:JSON.stringify(s.turns)}),generate);
+      if(!a.scope)throw Error('missing_scope');
+     }catch(err){
+      const cause=err instanceof SyntaxError?'json':err.message==='incomplete'||err.message==='missing_scope'?'incomplete':'provider';
+      console.warn('[world] analysis',cause);
+      s.hint='Tu respuesta quedó guardada. El análisis no se completó. Puedes añadir un ejemplo o pedir que investigue.';
+      s.question=s.turns.length%2?'¿Qué ocurre después y quién recibe el trabajo?':'¿Dónde queda anotado que el trabajo terminó?';
+      log('Análisis pendiente · respuesta conservada');
+     }
+     if(a){
     if(a.measurement&&!a.measurement.quotes.every(q=>s.turns.some(t=>t.answer.includes(q))))a.measurement=null;
-    if(!a.scope)reject(502,'Falta el alcance del piloto. Conserva tu respuesta y reintenta.');
+
     for(const p of a.processes)if(!s.turns.some(t=>t.answer.includes(p.cite)))p.cite='';
     const status=pack.status();
     if(status.loaded)a.profiles={version:status.version,ids:['05','06'],at:new Date().toISOString()};
@@ -104,8 +140,10 @@ function mount(router,pool,tools,generate){
     if(a.clarify)s.question=a.clarify;
     if(!s.question&&!a.processes.some(p=>p.cite)&&s.turns.length===1)s.question='¿Qué pasó la última vez? Basta con un ejemplo, sin nombres ni datos sensibles.';
     if(req.body.finish===true&&!a.clarify)s.question='';
-    if(s.turns.length>=4||s.turns.some(t=>t.question===s.question)||!s.question){
+    if(s.turns.length-(s.guidance||0)>=4||s.turns.some(t=>t.question===s.question)||!s.question){
      s.step='report';s.pending=s.question;s.question='';
+    }
+     }
     }
    }else{
     s.step='sent';log('Implementación solicitada · pendiente de revisión');

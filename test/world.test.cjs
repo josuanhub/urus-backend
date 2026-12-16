@@ -12,7 +12,7 @@ async function fixture(){
  const tools={IMPL:{web_search:async({query})=>({results:[{url:'javascript:bad'},{url:'https://example.org/',title:query,content:'Textiles del Norte'}]})}};
  let calls=0;
  const generate=async prompt=>{
-  if(prompt.startsWith('Investiga'))return JSON.stringify({hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
+  if(prompt.startsWith('Eres analista'))return JSON.stringify({hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
   calls++;
   return JSON.stringify({resumen_ejecutivo:'La revisión se repite.',procesos:[{nombre:'Medidas',friccion:'Doble captura',cita:'Repito medidas',hipotesis:'Falta un registro',intervencion:'Agrupar por pedido'}],preguntas_faltantes:prompt.includes('30 minutos')?[]:['¿Cuánto tarda?'],propuesta:'Registrar medidas',modulos_sugeridos:['Pedidos'],ejemplo:{registro:'Tela',inicial:'Abierto',accion:'Validar medidas',final:'Validado'}});
  };
@@ -95,4 +95,30 @@ test('Factory incorpora base adaptable sin sustituir el estilo propio',()=>{
  const output=validate({title:'Ensayo',html:'<button>Listo</button>',css:'button{color:green}',js:'async function act(){await urus.load();await urus.save({},0)}'});
  assert.match(output.css,/min-height:44px/);assert.ok(output.css.endsWith('button{color:green}'));
  assert.equal(validate(output).css,output.css);
+});
+test('Amplía la búsqueda usando el nombre corregido y la dirección, sin convertir alianzas en propiedad',async()=>{
+ const {investigate}=require('../urus-core/world-research');
+ const queries=[];
+ const tools={IMPL:{web_search:async({query})=>{
+  queries.push(query);
+  if(query.includes('Ana Montes'))return {results:[{url:'https://alianza.example/',title:'Ana Montes',content:'Ana Montes anunció una alianza con Taller Uno.'}]};
+  return {results:[{url:'https://casas.example/',title:'Casa Norte Design – Inicio',content:'Ana Montes es fundadora de Casa Norte Design.'},{url:'https://prensa.example/',title:'Casa Norte Design',content:'Casa Norte Design anunció sus planes.'}]};
+ }}};
+ const r=await investigate({name:'Casa Norte Desing',place:'PR',host:''},tools,async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:'Ana Montes es fundadora de Casa Norte Design.'}):JSON.stringify({vinculos:[{entidad:'Taller Uno',fuente:3,cita:'Ana Montes anunció una alianza con Taller Uno.',tipo:'propiedad'}]}));
+ assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,7);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
+ assert.ok(queries.some(q=>q.includes('Ana Montes')));
+});
+if(require.main===module)test('Recupera una entrevista anterior con siete intentos fallidos al decir no lo sé',async t=>{
+ try{require.resolve('@electric-sql/pglite')}catch{return t.skip('requiere PGlite')}
+ const f=await fixture();t.after(f.close);
+ const q=f.request,a=await q('world/invite','',{},true);
+ const state={step:'talk',name:'Norte',place:'PR',question:'¿Qué tarea se repite?',sources:[],turns:[],events:[]};
+ await f.db.query('UPDATE os_world_invites SET attempts=7,state=$1::jsonb WHERE id=$2',[JSON.stringify(state),a.id]);
+ const next=await q('world/session',a.token,{action:'answer',revision:0,text:'No lo sé Averígualo tú'});
+ assert.equal(next.status,200);assert.equal(next.state.question,'¿Cómo reciben un pedido de telas?');assert.equal(f.count(),0);
+ assert.equal(next.state.step,'talk');assert.ok(!JSON.stringify(next).includes('Privado fundador'));
+ const again=await q('world/session',a.token,{action:'answer',revision:1,text:'No sé'});
+ assert.notEqual(again.state.question,next.state.question);
+ const done=await q('world/session',a.token,{action:'answer',revision:2,text:'Repito medidas. 30 minutos'});
+ assert.equal(done.state.step,'report');assert.equal(f.count(),1);
 });
