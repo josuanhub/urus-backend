@@ -212,10 +212,14 @@ async function investigate({name,place='',host='',publicEntry=false,focus='',pre
   if(report.findings.length)report.hypotheses=list(v.hipotesis);
   report.gaps=list(v.pendientes);
   report.findings.sort((a,b)=>Number(a.temporary)-Number(b.temporary));
-  const handoff={empresa:corrected,ubicacion:place,hallazgos:report.findings,vinculos:report.links,pendientes:report.gaps};
+  const handoff={empresa:corrected,ubicacion:place,hallazgos:report.findings.map((f,j)=>({...f,id:"H"+(j+1)})),vinculos:report.links,pendientes:report.gaps};
   const shared=JSON.stringify(handoff);
-  const propose=async feedback=>model(feedback?'corrección de propuesta':'prescripción',
-   'Propón una intervención para esta organización. '+policy+'Devuelve {"oportunidad":{"fuente":1,"cita":"copiar quote íntegra","diagnostico":"hipótesis condicional","accion":"qué recibe el equipo y cómo cambia su trabajo","impacto":"indicador sin promesas","prueba":"primer experimento reversible y criterio de descarte"}}. Usa solo los hallazgos aceptados como candidatos. fuente = i+1. Conecta datos, decisiones, responsables y excepciones. Nunca deduzcas un fallo de la ausencia de evidencia. Si no hay base devuelve {"oportunidad":null}. '+shared+JSON.stringify({feedback}),840,[6]);
+  const propose=async feedback=>{const result=await model(feedback?'corrección de propuesta':'prescripción',
+   'Propón una intervención para esta organización. '+policy+'Devuelve {"oportunidad":{"id":"H1","diagnostico":"hipótesis condicional","accion":"qué recibe el equipo y cómo cambia su trabajo","impacto":"indicador sin promesas","prueba":"primer experimento reversible y criterio de descarte"}}. Usa solo los hallazgos aceptados como candidatos. Elige el id exacto del hallazgo que fundamenta la hipótesis. Formula una hipótesis condicional específica, un cambio reversible con un solo responsable, datos mínimos, autorización y una prueba sin suponer cifras previas. Conecta datos, decisiones, responsables y excepciones. Nunca deduzcas un fallo de la ausencia de evidencia. Si no hay base devuelve {"oportunidad":null}. '+shared+JSON.stringify({feedback}),840,[6]);
+   const anchor=handoff.hallazgos.find(f=>f.id===result.oportunidad?.id);
+   if(anchor)Object.assign(result.oportunidad,{fuente:anchor.i+1,cita:anchor.quote});
+   return result;
+  };
   delete v.oportunidad;
   if(report.findings.length&&!follow){
    const proposal=await propose('');
