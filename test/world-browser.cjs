@@ -23,6 +23,15 @@ const {fixture}=require('./world.test.cjs'),{chromium}=require('playwright'),ass
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),375);
  await click(p,'Solicitar implementación');await p.getByText('Tu solicitud está en revisión.').waitFor();
  await click(op,'Solicitudes');await op.getByText('Revisar expediente →').click();await click(op,'Medir impacto');await click(op,'Revisar recomendación en privado');await op.getByText('Aprobar alcance y construir').waitFor();console.log('OK entrevista, reanudación, mapa y revisión');
+ const old=await f.request('world/invite','',{},true);
+ const state={step:'talk',name:'Taller',turns:Array.from({length:10},(_,i)=>({question:'Pregunta '+i,answer:'Respuesta '+i})),events:[]};
+ await f.db.query('UPDATE os_world_invites SET state=$1::jsonb WHERE id=$2',[JSON.stringify(state),old.id]);
+ await p.goto(url+'#visit='+old.token);await p.reload();await p.getByText('Lo que sabemos de Taller').waitFor();
+ assert.equal(await p.locator('#transcript').count(),0);
+ await op.goto(url+'#reviews');await op.reload();await click(op,'Revisar entrevista · 10 respuestas');
+ await op.getByText('Respuesta 9',{exact:true}).waitFor();await click(op,'Guardar y abrir expediente');
+ await op.waitForSelector('#transcript');assert.match(await op.inputValue('#transcript'),/Respuesta 9/);
+ console.log('OK recuperación privada de diez respuestas en expediente');
  await op.goto(url);await click(op,'Conversar en vivo');await click(op,'Quiero hablar con URUS');await op.fill('#company','Norte');await click(op,'Buscar mi empresa');await click(op,'Continuar sin referencia');await op.waitForSelector('#transcript');console.log('OK modo en vivo');
  const app={title:'Ensayo',html:'<main><button>Guardar</button></main>',css:'main{width:610px}button{height:44px}',js:'urus.load()'};
  await op.route('**/platforms/**',r=>r.fulfill({json:r.request().url().endsWith('/editor')?{app,turns:[]}:{data:null,version:0}}));

@@ -9,6 +9,9 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const trim=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
 const reject=(status,error)=>{throw Object.assign(new Error(error),{status,publicError:true})};
 const {domain,investigate,attach,visible}=require('./world-research');
+// Older invitations stopped at ten turns without a scan. Project a summary on read.
+const exhausted=(s,attempts)=>s.step==='talk'&&(s.turns.length>=10||(s.budgetVersion&&attempts>=(s.publicEntry?5:7)));
+const reviewDoc=s=>({name:s.name,municipality:s.place||'',refs:s.refs||'',transcript:s.transcript||s.turns.map(t=>'URUS · '+t.question+'\nCliente · '+t.answer).join('\n'),worldReview:'yes',worldEvents:JSON.stringify(s.events),...(s.publicEntry?{worldOrigin:'public',visitor:s.person}:{})});
 function mount(router,pool,tools,generate){
  let ready;
  const route=fn=>async(req,res)=>{
@@ -42,11 +45,31 @@ function mount(router,pool,tools,generate){
   if(!row?.report)reject(404,'Sin informe previo.');
   res.json({ok:true,...row});
  }));
+ router.get('/world/review/:id',auth,route(async(req,res)=>{
+  const {rows:[row]}=await pool.query('SELECT state,revision,attempts FROM os_world_invites WHERE id::text=$1',[req.params.id]);
+  if(!row||row.state.publicEntry||!row.state.turns?.length)reject(404,'Sin entrevista privada.');
+  const s=row.state;
+  res.json({ok:true,name:s.name,turns:s.turns,report:s.research,revision:row.revision,canFile:!!exhausted(s,row.attempts)});
+ }));
+ router.post('/world/file',auth,route(async(req,res)=>{
+  const {id,revision}=req.body||{};
+  const {rows:[row]}=await pool.query('SELECT state,revision,attempts FROM os_world_invites WHERE id::text=$1',[id]);
+  if(!row||row.state.publicEntry||row.revision!==revision||!exhausted(row.state,row.attempts))reject(409,'Revisa la versión actual en la bandeja.');
+  const s=row.state;
+  s.step='review';s.events.push({at:new Date().toISOString(),roles:[],label:'Entrevista archivada para revisión'});
+  const saved=await pool.query(`WITH closed AS (
+    UPDATE os_world_invites SET state=$3::jsonb,revision=revision+1,lease=NULL,until_at=NULL
+    WHERE id::text=$1 AND revision=$2 AND (lease IS NULL OR until_at<now()) RETURNING id
+   ) INSERT INTO os_business_scans(id,rev,doc) SELECT id,1,$4::jsonb FROM closed RETURNING id`,[id,revision,JSON.stringify(s),JSON.stringify(reviewDoc(s))]);
+  if(!saved.rowCount)reject(409,'Hay una actualización en curso. Vuelve a la bandeja.');
+  res.json({ok:true,id});
+ }));
  router.get('/world/inbox',auth,route(async(req,res)=>{
   const {rows}=await pool.query(`SELECT w.id,w.state ? 'research' AS researched,w.expires,w.revoked,w.expires<=now() AS expired,w.state->>'step' AS step,
+    CASE WHEN w.state->>'publicEntry'='true' THEN 0 ELSE coalesce(jsonb_array_length(w.state->'turns'),0) END AS turns,
     w.state->>'name' AS name,w.state->>'publicEntry' AS origin_open,w.state->'events' AS events,
     (SELECT doc->>'factoryRun' FROM os_business_scans WHERE id=w.id ORDER BY rev DESC LIMIT 1) AS run
-    FROM os_world_invites w ORDER BY w.expires DESC LIMIT 100`);
+    FROM os_world_invites w ORDER BY (CASE WHEN w.state->>'step'='talk' AND coalesce(jsonb_array_length(w.state->'turns'),0)>=10 AND w.state->>'publicEntry' IS DISTINCT FROM 'true' THEN 0 ELSE 1 END),w.expires DESC LIMIT 100`);
   res.json({ok:true,items:rows});
  }));
  router.post('/world/revoke',auth,route(async(req,res)=>{
@@ -61,28 +84,37 @@ function mount(router,pool,tools,generate){
   const valid='digest=$1 AND NOT revoked AND expires>now()';
   const digest=hash(token);
   const {action,revision,text,place,source}=req.body||{};
-  const {rows:[row]}=await pool.query('SELECT id,revision,state FROM os_world_invites WHERE '+valid,[digest]);
+  const {rows:[row]}=await pool.query('SELECT id,revision,state,attempts FROM os_world_invites WHERE '+valid,[digest]);
   if(!row)denied();
   const s=row.state;
   if(s.publicEntry&&(!entry.allowed(req)||req.get('x-world-channel')!=='open'))denied();
   if(!s.publicEntry&&req.get('x-world-channel')==='open')denied();
   if(s.publicEntry&&action==='identify'&&text!==s.name)denied();
-  const send=rev=>res.json({ok:true,revision:rev,state:visible(s)});
+  const send=rev=>{
+   const state=visible(s);
+   if(s.step==='talk'){
+    state.atLimit=!!exhausted(s,row.attempts);
+    state.highlights=(s.research?.findings||[]).slice(0,4).map(f=>({topic:f.topic,quote:f.quote,url:s.sources[f.i]?.url||''}));
+   }
+   res.json({ok:true,revision:rev,state});
+  };
   if(action==='read')return send(row.revision);
   const intended={start:'identify',confirm:'confirm',talk:'answer',report:'request'};
-  if(!Object.hasOwn(intended,s.step)||intended[s.step]!==action||revision!==row.revision)reject(409,'La sesión cambió. Recarga la página.');
+  const reviewing=action==='review'&&s.step==='talk'&&s.turns.length>0;
+  if(!Object.hasOwn(intended,s.step)||(!reviewing&&intended[s.step]!==action)||revision!==row.revision)reject(409,'La sesión cambió. Recarga la página.');
   const value=trim(text,2001);
   if(action==='identify'&&(!value||value.length>120||value.includes('@')||trim(place,100).includes('@')))reject(400,'Indica el nombre público sin correo.');
   if(action==='answer'&&(!value||value.length>2000))reject(400,'Responde en 1 a 2000 caracteres.');
   if(action==='confirm'&&(source!==-1&&(!Number.isInteger(source)||!s.sources[source])))reject(400,'Confirma una referencia o continúa sin ella.');
   if(s.publicEntry&&action==='confirm'&&source!==-1&&!s.research.findings.slice(0,4).some(f=>f.i===source))reject(400,'Elige un descubrimiento disponible.');
-  const guided=action==='answer'&&(/^(?:pues )?(?:no (?:lo )?s[eé]|ni idea|aver[ií]gua(?:lo)?|invest[ií]ga(?:lo)?|no tengo idea|no tengo ese dato|dime t[uú])(?:[ .,!?¿¡]|$)/i.test(value)&&value.length<95||req.body.guide===true);
-  if(action==='answer'&&s.turns.length>=10)reject(409,'Se guardaron los diez turnos. Pide al fundador revisar el expediente antes de continuar.');
+  const guided=action==='answer'&&(/^(?:pues )?(?:no (?:lo )?s[eé]|ni idea|tampoco|aver[ií]gua(?:lo)?|invest[ií]ga(?:lo)?|no tengo idea|no tengo ese dato|dime t[uú])(?:[ .,!?¿¡]|$)/i.test(value)&&value.length<95||req.body.guide===true);
+  if(action==='answer'&&exhausted(s,row.attempts))return send(row.revision);
   const legacy=action==='answer'&&!s.budgetVersion;
   const lease=randomUUID(),metered=!guided&&['identify','answer'].includes(action);
   const lock=await pool.query(`UPDATE os_world_invites SET lease=$3,until_at=now()+interval '210 seconds',attempts=(CASE WHEN $5 THEN 0 ELSE attempts END)+$4
     WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND ($5 OR attempts+$4<=$6)`,[digest,revision,lease,metered?1:0,legacy,s.publicEntry?5:7]);
   if(!lock.rowCount)reject(429,'Hay un turno en curso o se alcanzó el límite de consultas. Consulta al operador.');
+  row.attempts=(legacy?0:row.attempts)+(metered?1:0);
   s.budgetVersion=2;
   const log=(label,roles=[])=>s.events.push({label,roles,at:new Date().toISOString()});
   try{
@@ -152,6 +184,9 @@ function mount(router,pool,tools,generate){
     }
      }
     }
+   }else if(reviewing){
+    s.step='review';log('Resumen enviado a revisión');
+    doc=reviewDoc(s);
    }else{
     s.step='sent';log('Implementación solicitada · pendiente de revisión');
     doc={...(s.publicEntry?{worldOrigin:'public',visitor:s.person}:{}),name:s.name,municipality:s.place,transcript:s.transcript,analyzedText:s.transcript,refs:s.refs,

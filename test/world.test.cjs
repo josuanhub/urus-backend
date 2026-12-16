@@ -179,3 +179,28 @@ test('El control de ráfagas frena antes de acceder al motor',()=>{
  for(let i=0;i<91;i++)limit({},res,()=>accepted++);
  assert.equal(accepted,90);assert.equal(refused,1);
 });
+
+if(require.main===module)test('Recupera diez turnos sin cobrar, duplicar ni solicitar una construcción',async t=>{
+ const f=await fixture();t.after(f.close);
+ const q=f.request;
+ const state={step:'talk',name:'Taller',turns:Array.from({length:10},(_,i)=>({question:'Pregunta '+i,answer:'Respuesta '+i})),events:[],budgetVersion:2};
+ for(const actor of ['founder','visitor']){
+  const {token,id}=await q('world/invite','',{},true);
+  await f.db.query('UPDATE os_world_invites SET state=$1::jsonb,attempts=7 WHERE id=$2',[JSON.stringify(state),id]);
+  const read=await q('world/session',token,{action:'read'});
+  assert.equal(read.state.atLimit,true);
+  const path='world/review/'+id;
+  assert.equal((await q(path,token)).status,401);
+  assert.equal((await q('world/file',token,{id,revision:0})).status,401);
+  const op=await q(path,'',undefined,true);
+  assert.equal(op.canFile,true);assert.equal(op.turns.length,10);
+  const file=()=>q('world/file','',{id,revision:0},true);
+  const review=()=>q('world/session',token,{action:'review',revision:0});
+  assert.equal((await (actor==='founder'?file():review())).status,200);
+  assert.equal((await file()).status,409);assert.equal((await review()).status,409);
+  const {doc}=await q('scans/'+id,'',undefined,true);
+  assert.match(doc.transcript,/Respuesta 9/);assert.equal(doc.worldReview,'yes');
+  assert.equal(doc.worldRequest,undefined);assert.equal(doc.factoryRun,undefined);
+ }
+ assert.equal(f.count(),0);
+});

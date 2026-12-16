@@ -52,7 +52,7 @@ function invite(prepare=false,live=false){return task(async()=>{
  try{r=await api('/world/invite',data)}catch(e){dialog('<p>'+esc(e.message)+'</p>');return}
  const link=location.origin+location.pathname+'#visit='+r.token;
  if(live){location.replace(location.pathname+'?live=1#visit='+r.token);return}
- dialog(meetingReport(r)+'<h3>Entrevista privada</h3><p>Quien tenga este enlace podrá continuar la entrevista hasta '+localTime(r.expires)+'. Las notas privadas quedan en Brain.</p><input readonly id=share aria-label="Enlace privado" value="'+esc(link)+'">'+btn('Copiar enlace','copyVisit()')+'<a class=launch target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Abrir entrevista →</a><p id=copied></p>');
+ dialog(meetingReport(r)+'<h3>Entrevista privada</h3><p>Quien tenga este enlace podrá continuar la entrevista hasta '+localTime(r.expires)+'. Las notas privadas quedan en Brain.</p><input readonly id=share aria-label="Enlace privado" value="'+esc(link)+'">'+btn('Copiar enlace','copyVisit()')+'<a class=launch target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Abrir como entrevistado →</a><p id=copied></p>');
  $('modal').scrollTop=0;
 })}
 function processMap(a){
@@ -62,12 +62,25 @@ async function copyVisit(){
  try{await navigator.clipboard.writeText($('share').value);$('copied').textContent='Enlace copiado.'}
  catch{$('share').select();$('copied').textContent='Copia el enlace seleccionado.'}
 }
+function reviewInterview(id){return task(async()=>{
+ const r=await api('/world/review/'+id);
+ dialog('<small>SOLO FUNDADOR · ENTREVISTA PRIVADA</small><h2>'+esc(r.name)+'</h2><p>'+r.turns.length+' respuestas guardadas. No hay solicitud de implementación.</p>'+
+  (r.canFile?btn('Guardar y abrir expediente',"fileInterview('"+id+"',"+r.revision+")",true)+'<p>Cierra la entrevista y conserva sus respuestas sin consumir consultas ni iniciar una construcción.</p>':'')+
+  btn('Volver a solicitudes','inbox()')+
+  r.turns.map((t,i)=>'<article class=strip><b>'+(i+1)+' · '+esc(t.question)+'</b><p>'+esc(t.answer)+'</p></article>').join('')+meetingReport(r));
+ $('modal').scrollTop=0;
+})}
+function fileInterview(id,revision){return task(async()=>{
+ try{await api('/world/file',{id,revision});location.assign('?case='+id)}
+ catch(e){dialog('<p>'+esc(e.message)+'</p>'+btn('Volver a solicitudes','inbox()'))}
+})}
 function inbox(){return task(async()=>{
  const {items}=await api('/world/inbox');
  dialog('<h2>Solicitudes e invitaciones</h2>'+(items.map(x=>{
-  const label=x.run?'Transferida a Factory':({start:'Sin iniciar',confirm:'Identificación',talk:'Entrevista',report:'Diagnóstico',sent:'Revisión pendiente'})[x.step];
+  const label=x.run?'Transferida a Factory':x.step==='review'?'Revisión sin implementación':x.step==='talk'&&x.turns>=10?'Lista para revisión':({start:'Sin iniciar',confirm:'Identificación',talk:'Entrevista',report:'Diagnóstico',sent:'Revisión pendiente'})[x.step];
   return '<div class=strip><strong>'+(x.origin_open==='true'?'World · ':'')+esc(x.name||'Invitación')+'</strong> · '+label+'<p>'+localTime(x.expires)+' · '+(x.revoked?'Revocada':x.expired?'Vencida':'Vence')+'</p>'+
-   (x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(x.step==='sent'?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
+   (x.turns&&['talk','report'].includes(x.step)?btn('Revisar entrevista · '+x.turns+' respuestas',"reviewInterview('"+x.id+"')",true):'')+
+   (x.researched?btn('Informe previo',"seeResearch('"+x.id+"')"):'')+(['sent','review'].includes(x.step)?'<a href="?case='+x.id+'">Revisar expediente →</a> ':'')+
    (x.expired||x.revoked?'':btn('Revocar enlace',"revokeVisit('"+x.id+"')"))+timeline(x.events)+'</div>';
  }).join('')||'<p>Aún no has creado invitaciones.</p>'));
 })}
@@ -100,10 +113,11 @@ async function turn(action,extra={}){
    headers:{'Content-Type':'application/json','x-world-invite':openWorld?openToken:location.hash.slice(7),...(openWorld?{'x-world-channel':'open'}:{})},body:JSON.stringify({action,revision,...extra})});
   const r=await response.json();
   if(!response.ok)throw Error(r.error||'No se pudo abrir la sesión.');
-  visit=r.state;revision=r.revision;renderVisit();
+  visit=r.state;revision=r.revision;
+  renderVisit(false,action==='answer'&&visit.step==='talk'&&visit.turns.length>=2&&visit.turns.slice(-2).every(t=>/^(?:no (?:lo )?s[eé]|tampoco|ni idea|aver[ií]gua|invest[ií]ga)/i.test(t.answer)));
  });
 }
-function renderVisit(start=false){
+function renderVisit(start=false,summary=false){
  const s=visit;
  active=start||s.step!=='start';
  let body='',label='',title='';
@@ -127,9 +141,18 @@ function renderVisit(start=false){
    label='02 · Primeros descubrimientos';
    body=(s.evidence||[]).slice(0,4).map((f,j)=>'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
   }else body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
+ }else if(s.step==='review'){
+  label='04 · Revisión';title='Entrevista guardada para revisión';
+  body='<p>Se conservaron las respuestas. No se solicitó una implementación.</p>';
+ }else if(s.step==='talk'&&(s.atLimit||summary)){
+  label='04 · Resumen';title='Lo que sabemos de '+s.name;
+  body='<p>'+s.turns.length+' respuestas guardadas. '+(s.atLimit?'La entrevista alcanzó su límite.':'Puedes revisar lo conversado antes de continuar.')+'</p>'+
+   (s.highlights?.length?'<h3>Referencias públicas por validar</h3>'+s.highlights.map(f=>'<article class=strip><b>'+esc(f.topic)+'</b><p>“'+esc(f.quote)+'”</p>'+(f.url?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">Consultar fuente</a>':'')+'</article>').join(''):'<p>No hay citas verificadas para mostrar.</p>')+
+   '<details><summary>Respuestas guardadas</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>'+
+   '<p>Puedes enviar la entrevista para revisión humana sin solicitar una implementación.</p>'+btn('Enviar a revisión',"turn('review')",true)+(s.atLimit?'':btn('Volver a conversar','renderVisit()'));
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
-  body=(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
+  body=(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
    (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
@@ -139,10 +162,10 @@ function renderVisit(start=false){
  }else{
   label='05 · Solicitud enviada';title='Tu solicitud está en revisión.';body='<p>'+esc(s.name)+' · El fundador revisará el diagnóstico y el alcance antes de autorizar una construcción.</p>';
  }
- spoken=(s.step==='talk'&&(s.hint||s.analysis?.reflection)?(s.hint||s.analysis.reflection)+' ':'')+title;
+ spoken=(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?(s.hint||s.analysis.reflection)+' ':'')+title;
 
  $('progress').textContent=label;
- $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(s.step==='talk'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
+ $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
  speak(spoken);scrollTo(0,0);
 }
 function openVisit(){
