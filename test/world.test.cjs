@@ -255,3 +255,17 @@ test('Plan adaptativo sigue enlaces de Core, contrasta el PDF y descarta propues
  assert.equal(roles.size,9);assert.equal(r.findings.length,1);assert.equal(r.opportunity,undefined);
  const s={events:[]};attach(s,r);assert.doesNotMatch(JSON.stringify(visible(s)),/No mostrar|archive|trace|profiles/);
 });
+test('Un JSON parcial se recupera con las fuentes ya disponibles y sin consultas adicionales',async()=>{
+ const {investigate}=require('../urus-core/world-research');
+ let calls=0,search=0;
+ const r=await investigate({name:'Bosque Norte'},adapter(async()=>{
+  search++;return {results:[{title:'Bosque Norte',url:'https://bosque.example',content:'Bosque Norte vende plantas.'}]};
+ }),async p=>{
+  if(p.startsWith('Planifica'))return '{"acciones":[]}';
+  if(p.startsWith('Verifica'))return verify;
+  calls++;
+  return calls===1?'{"hallazgos":':JSON.stringify({hallazgos:[{fuente:1,tema:'Plantas',cita:'Bosque Norte vende plantas.',pregunta:'¿Qué cultivan?'}]});
+ });
+ assert.equal(search,1);assert.equal(calls,2);assert.equal(r.findings.length,1);
+ assert.equal(r.trace.find(t=>t.stage==='diagnóstico').reason,'JSON');
+});
