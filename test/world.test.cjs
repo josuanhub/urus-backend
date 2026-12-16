@@ -102,10 +102,10 @@ test('Amplía la búsqueda usando el nombre corregido y la dirección, sin conve
  const tools={IMPL:{web_search:async({query})=>{
   queries.push(query);
   if(query.includes('Ana Montes'))return {results:[{url:'https://alianza.example/',title:'Ana Montes',content:'Ana Montes anunció una alianza con Taller Uno.'}]};
-  return {results:[{url:'https://casas.example/',title:'Casa Norte Design – Inicio',content:'Ana Montes es fundadora de Casa Norte Design.'},{url:'https://prensa.example/',title:'Casa Norte Design',content:'Casa Norte Design anunció sus planes.'}]};
+  return {results:[{url:'https://casas.example/',title:'Casa Norte Design – Inicio',content:'Ana Montes es fundadora de Casa Norte Design.',page:'Casa Norte Design pertenece a una red de distribución regional.'},{url:'https://prensa.example/',title:'Casa Norte Design',content:'Casa Norte Design anunció sus planes.'}]};
  }}};
  const r=await investigate({name:'Casa Norte Desing',place:'PR',host:''},tools,async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:'Ana Montes es fundadora de Casa Norte Design.'}):JSON.stringify({vinculos:[{entidad:'Taller Uno',fuente:3,cita:'Ana Montes anunció una alianza con Taller Uno.',tipo:'propiedad'}]}));
- assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,12);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
+ assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,13);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
  assert.ok(queries.some(q=>q.includes('Ana Montes')));
 });
 if(require.main===module)test('Recupera una entrevista anterior con siete intentos fallidos al decir no lo sé',async t=>{
