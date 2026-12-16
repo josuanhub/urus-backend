@@ -8,7 +8,7 @@ const {randomUUID}=require('node:crypto');
 function adapter(search){
  return {run:async(kind,input)=>kind==='web_search'?{ok:true,data:await search(input)}:{ok:false}};
 }
-const verify=JSON.stringify({validos:[1,2],vinculos:[1],viable:true,modelo:true});
+const verify=JSON.stringify({cargo:true,validos:[1,2],vinculos:[1],viable:true,modelo:true});
 async function fixture(){
  const {PGlite}=require('@electric-sql/pglite');
  const db=new PGlite(),app=express(),router=express.Router();
@@ -268,4 +268,14 @@ test('Un JSON parcial se recupera con las fuentes ya disponibles y sin consultas
  });
  assert.equal(search,1);assert.equal(calls,2);assert.equal(r.findings.length,1);
  assert.equal(r.trace.find(t=>t.stage==='diagnóstico').reason,'JSON');
+});
+
+test('No asigna a la empresa el ejecutivo de otra organización aunque el modelo lo proponga',async()=>{
+ const {investigate}=require('../urus-core/world-research');
+ const cita='Ana López es presidenta de Grupo Sur.';
+ const r=await investigate({name:'Bosque Norte'},adapter(async()=>({results:[{title:'Bosque Norte',url:'https://bosque.example',content:cita}]})),async p=>{
+  if(p.startsWith('Planifica'))return JSON.stringify({acciones:[],direccion:{nombre:'Ana López',fuente:1,cita}});
+  return p.startsWith('Verifica')?verify:'{"hallazgos":[]}';
+ });
+ assert.equal(r.lead,undefined);
 });
