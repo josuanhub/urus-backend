@@ -16,9 +16,19 @@ dialog{padding:clamp(18px,4vw,38px);max-height:88dvh}dialog button{margin:6px 5p
 @media(max-width:720px){.interview header{padding:10px 0;gap:4px}.interview header small{display:none}.interview aside{display:flex;align-items:center;justify-content:center;gap:16px}.interview aside .wave{display:none}.interview .split aside #space{height:110px;font-size:18px;min-width:115px}.interview aside b{max-width:48%;font-size:14px}.interview .split{display:block}.interview .box{padding:20px}.interview .box button,.home button{width:100%;margin:5px 0}.home p{margin:10px auto 14px}.home #space{height:28vh}header{overflow-wrap:anywhere}}
 .home .worklinks{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;border-top:1px solid #65938d40;padding:10px 0;margin-top:24px}.home .worklinks button{background:transparent;color:#b0cecb;border-color:transparent;font-size:14px;padding:6px 10px;margin:0;width:auto}.home .worklinks button:hover{color:white;border-color:#64dfca}
 @media(max-width:720px){.interview .split aside #space small{font-size:9px}.interview .split aside #space{font-size:15px}}
+
+.interview .meter{display:none}
+.interview #space{position:relative}
+.orbit{position:absolute;inset:6% 3%;border:1px solid #eed19055;border-radius:50%;pointer-events:none;transform:rotate(-18deg)}
+.orbit button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%) rotate(18deg);width:42px;height:42px;padding:0;margin:0;border-radius:50%;background:#062a2a;color:#95fce7;border:1px solid #55cebb;font:600 15px system-ui}
+.orbit [aria-pressed=true]{background:#ffdf92;color:#062021;box-shadow:0 0 26px #ffdd9188}
+.interview .box input:is(#person,#company,#place){border:0;border-bottom:1px solid #5e9c91;border-radius:0;background:transparent;font-size:19px;padding:8px 0}
+.interview #transcript{border-radius:22px;padding:16px;background:#02191b}
+.reply{margin:8px 0 18px auto;background:#164844;border-radius:22px 22px 4px 22px;padding:12px 18px;width:fit-content;max-width:94%;overflow-wrap:anywhere}
+@media(max-width:700px){.interview .split aside #space:has(.orbit){height:174px;width:190px}.orbit button{width:36px;height:36px}}
 </style>
 <canvas id=sky></canvas><header><div><b>⬡ URUS WORLD</b>　 /　Business Scan</div><div><small>Sesión privada</small>　<button id=voice>Activar voz</button><button id=agents>◎ Agentes</button></div></header><div role="status" id="msg" style="text-align:center;color:#ffd884"></div><main id=view></main><footer><button id=back>← Atrás</button><span id=progress></span><a style="color:#ffdf98" href="./">Volver a Brain</a></footer><article id=paper></article><dialog id=modal></dialog>
-<script src="/brain/world-session.js?v=138"></script>
+<script src="/brain/world-session.js?v=139"></script>
 <script>
 const el=id=>document.getElementById(id),can=el('sky'),ctx=can.getContext('2d'),tau=Math.PI*2;
 let seed=77;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
@@ -105,14 +115,7 @@ function legacyImpact(o){
  return s
 }
 function speak(t){window.speechSynthesis?.cancel();if(voice&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(t);u.lang='es-PR';speechSynthesis.speak(u)}}
-function reflect(){
- const line=(d.transcript||'').split('Cliente ·').pop()
- let clue=''
- if(/contab|recibo|factura|conciliaci/i.test(line)){
-  clue=/recibo|factura/i.test(line)?'¿Dónde recibes esos comprobantes y qué haces con ellos antes de enviarlos al contador?':'Piensa en el último cierre. ¿Qué te llevó más tiempo, reunir comprobantes, registrar gastos o cuadrar las cuentas?'
- }else if(/cotiz|seguimiento/i.test(line))clue='En la última solicitud, ¿en qué momento dejó de estar claro quién debía responder?'
- if($('hint'))$('hint').textContent=d.question?'':clue
-}
+function reflect(){if($('hint'))$('hint').textContent=d.analysis?.reflection||''}
 function dictate(){
  const R=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!R)return msg('Dictado no disponible. Puedes escribir.')
@@ -165,7 +168,7 @@ function page(i){
  const next=(t='Continuar →')=>btn(t,'page('+(i+1)+')',true)
  let q=titles[i],x=''
  if(!i){q='Bienvenido. Soy URUS. Me gustaría conocer tu negocio. ¿A qué se dedican y qué les quita más tiempo?'
- x='<h1>'+titles[0]+'</h1><p>Una conversación para descubrir qué parte de tu negocio podemos mejorar.</p>'+btn('Investigar antes de la reunión','prepareMeeting()',true)+btn('Probar como cliente',"location.assign('?practice=1')")+btn('Conversar en vivo','invite(false,true)')+'<nav class=worklinks aria-label=Operador>'+btn('Crear invitación','invite()')+btn('Solicitudes','inbox()')+btn('Expedientes','cases()')+btn('Ejecuciones','runs()')+btn('Entrevista manual','page(1)')+'</nav>'}
+ x='<h1>'+titles[0]+'</h1><p>Una conversación para descubrir qué parte de tu negocio podemos mejorar.</p>'+btn('Investigar antes de la reunión','prepareMeeting()',true)+btn('Probar como cliente',"location.assign('?practice=1')")+btn('Conversar en vivo','invite(false,true)')+'<nav class=worklinks aria-label=Operador>'+btn('Crear invitación','invite()')+btn('Solicitudes','inbox()')+btn('Expedientes','cases()')+btn('Ejecuciones','runs()')+btn('Auditar perfiles','auditProfiles()')+btn('Entrevista manual','page(1)')+'</nav>'}
  if(i===1){q=d.question||(d.worldReview?'Revisión del fundador · ¿Qué queda por validar?':'¿A qué se dedican? Cuéntame la última vez que una tarea les tomó más tiempo del esperado.')
  x=(d.worldReview?'<small>EXPEDIENTE PRIVADO · SIN SOLICITUD DE IMPLEMENTACIÓN</small><p>Las respuestas están guardadas. Añade solo información confirmada antes de analizar.</p>':'')+'<h2>'+esc(q)+'</h2>'+input('name','Negocio')+input('transcript','Conversación · Solo información autorizada','area')+'<p id=hint></p>'+btn('Dictar','dictate()')+btn('Guardar','task(save)')+btn('Continuar · 1 consulta','analyze()',true)+'<p>El dictado puede usar servicios del navegador. Confirma el texto antes de analizar.</p><details><summary>Investigar fuentes públicas</summary>'+input('query','Solo nombre público, sector y municipio')+btn('Buscar en la web','research()')+input('refs','Referencias para el análisis','area')+'</details>'
  if(analysis)x+=btn('Ver diagnóstico provisional','page(2)')}

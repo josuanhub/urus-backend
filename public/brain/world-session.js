@@ -5,7 +5,7 @@ const practice=!publicScreen&&!location.hash&&new URLSearchParams(location.searc
 const openWorld=publicScreen||practice;
 let openToken='';
 const invited=location.hash.startsWith('#visit=');
-let visit,revision=0,spoken='';
+let picked=0,visit,revision=0,spoken='';
 const welcome='Bienvenido a URUS World.';
 const intro='Una conversación para descubrir qué parte de tu negocio podemos mejorar.';
 const localTime=t=>new Date(t).toLocaleString('es-PR');
@@ -36,7 +36,7 @@ function meetingReport(r){
  (v.lead?'<h3>Dirección ejecutiva · por verificar</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
  (v.model?'<h3>Lectura empresarial · por verificar</h3><p>'+esc(v.model)+'</p>':'')+
  (v.opportunity?opportunity({...v.opportunity,url:v.sources[v.opportunity.i].url}):'')+
- (v.trace?'<details><summary>Registro de investigación · '+v.spent+' de '+v.limit+' acciones externas</summary>'+v.trace.map(e=>'<p>'+esc(e.stage)+' · '+(e.ok?'completado':'incompleto')+' '+esc(e.target||'')+'</p>').join('')+'</details>':'')+
+ (v.trace?auditTrace(v):'')+
  '<h3>Relaciones por verificar</h3><p>Una sucursal, un proveedor o una alianza no acreditan propiedad común.</p>'+
  (v.links?.length?v.links.map(x=>'<article class=strip><small>'+esc(x.type)+' · Fuente '+(x.i+1)+'</small><h3>'+esc(x.entity)+'</h3><p>“'+esc(x.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(v.sources[x.i].url)+'">'+esc(v.sources[x.i].site)+'</a></article>').join(''):'<p>Sin vínculos documentados en los extractos.</p>')+
  (v.findings.length?'<h3>Evidencia pública · identidad por confirmar</h3>'+v.findings.map(f=>'<article class=strip><small>FUENTE '+(f.i+1)+' · '+esc(v.sources[f.i].site)+'</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><b>Para la reunión</b><p>'+esc(f.question)+'</p></article>').join(''):'<p>'+(v.status==='unavailable'?'El análisis de las fuentes no se completó.':'No hay evidencia suficiente para atribuir actividad.')+' Confirma la identidad o precisa el dominio antes de continuar.</p>')+
@@ -155,10 +155,18 @@ async function turn(action,extra={}){
   renderVisit(false);
  });
 }
+function auditTrace(v){
+ const c=v.correction;
+ return '<details><summary>Registro de investigación · '+v.spent+' de '+v.limit+' acciones externas</summary><p>'+esc(costLabel(v.trace))+'</p>'+v.trace.map(e=>{
+ const u=e.usage;
+ return '<article class=strip><b>'+esc((e.agent?'0'+e.agent+' · ':'')+e.stage)+'</b> · '+esc(e.ok?'completado':e.reason||'incompleto')+'<p>'+esc([e.target,e.shared,e.result].filter(Boolean).join(' · '))+'</p>'+(u?'<small>'+esc(e.model)+' · '+u.input+' entrada · '+u.output+' salida · '+(u.reasoning??'—')+' razonamiento · USD '+(u.estimatedUSD?.toFixed(6)??'sin medición')+'</small>':'')+'</article>';
+ }).join('')+(c?'<h3>Revisión de propuesta</h3>'+[c.before,c.reason,c.after].map(x=>'<p>'+esc(x||'Sin detalle')+'</p>').join(''):'')+'</details>';
+}
+function explore(i){picked=i;renderVisit(true);$('space').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}
 function renderVisit(start=false,summary=false){
  const s=visit;
  active=start||s.step!=='start';
- let body='',label='',title='';
+ let body='',label='',title='',planet=globe;
  if(!active){
   spoken=welcome+' '+intro;
   $('view').innerHTML='<section class=home>'+globe+'<h1>'+welcome+'</h1><p>'+intro+'</p>'+btn('Quiero hablar con URUS','renderVisit(true)',true)+'</section>';
@@ -178,7 +186,16 @@ function renderVisit(start=false,summary=false){
   if(openWorld){
    title=s.evidence?.length?'Lo que encontré sobre '+s.name:'Aún no pude verificar tu empresa';
    label='02 · Primeros descubrimientos';
-   body=(s.highlights?.length?'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>':'')+(s.evidence||[]).slice(0,4).map((f,j)=>'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
+   const nodes=(s.evidence||[]).slice(0,4);
+   if(!nodes[picked])picked=0;
+   if(nodes.length){
+    planet=globe.replace('</div>','<nav class=orbit aria-label="Descubrimientos">'+nodes.map((f,i)=>{
+     const a=i*2*Math.PI/nodes.length-.78;
+     return '<button aria-label="Explorar '+esc(f.topic)+'" aria-pressed="'+(i===picked)+'" style="left:'+(50+50*Math.cos(a))+'%;top:'+(50+50*Math.sin(a))+'%" onclick="explore('+i+')">'+(i+1)+'</button>';
+    }).join('')+'</nav></div>');
+    label='02 · Descubrimiento '+(picked+1)+' de '+nodes.length;
+   }
+   body=(s.highlights?.length?'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>':'')+nodes.map((f,j)=>j!==picked?'':'<article class=strip><small>POR CONFIRMAR</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><a rel="noopener noreferrer" target="_blank" href="'+esc(s.sources[f.i].url)+'">'+esc(s.sources[f.i].site)+'</a><div>'+btn('Profundizar en este hallazgo',"turn('confirm',{source:"+f.i+",discovery:"+j+"})",true)+'</div></article>').join('')+(nodes.length>1?btn('Siguiente descubrimiento','explore('+((picked+1)%nodes.length)+')'):'')+'<p>Puedes detenerte aquí o continuar la conversación.</p>'+btn('Continuar sin referencia',"turn('confirm',{source:-1})");
   }else body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
  }else if(s.step==='review'){
   label='04 · Resultados';title=s.displayName||s.name;
@@ -192,7 +209,7 @@ function renderVisit(start=false,summary=false){
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
   body=(s.answerSource?'<p><a href="'+esc(s.answerSource.url)+'" target="_blank" rel="noopener noreferrer">Consultar fuente de la respuesta</a></p>':'')+(s.turns.length?btn('Ver resumen','renderVisit(false,true)'):'<details><summary>Ver oportunidad y piloto</summary>'+clientResult(s)+'</details>')+(s.turns.length?'<details><summary>Respuestas anteriores</summary>'+s.turns.map(t=>'<p>'+esc(t.question)+'</p>'+esc(t.answer)).join('')+'</details>':'')+
-   (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=4 maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
+   (s.pointers?.length?'<p>Otras pistas para explorar · '+s.pointers.map(esc).join(' / ')+'</p>':'')+'<label>Tu respuesta<textarea id=transcript rows=2 placeholder="Escribe o pregunta lo que quieras…" maxlength=2000 oninput="msg(\'\')"></textarea></label><p>Evita datos personales o sensibles. El dictado puede enviar audio al proveedor del navegador. Revisa el texto antes de enviarlo.</p>'+btn('Dictar','dictate()')+btn('Enviar respuesta',"turn('answer',{text:$('transcript').value})",true)+btn('Investiga tú',"turn('answer',{text:'No lo sé. Averígualo tú',guide:true})");
  }else if(s.step==='report'){
   label='04 · Descubrimientos';analysis=s.analysis;d.name=s.name;title=analysis.summary;
   body=analysis.processes.map((p,i)=>'<article class=strip><small>0'+(i+1)+' · '+esc(p.name)+'</small><h3>'+esc(p.pain)+'</h3><p>'+esc(p.cite?'Tu relato · “'+p.cite+'”':'Sin cita literal · por validar')+'</p><p>Hipótesis · '+esc(p.reason)+'</p><strong>'+esc(p.action)+'</strong></article>').join('')+
@@ -204,7 +221,7 @@ function renderVisit(start=false,summary=false){
  spoken=(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?(s.hint||s.analysis.reflection)+' ':'')+title;
 
  $('progress').textContent=label;
- $('view').innerHTML='<section class=split><aside>'+globe+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
+ $('view').innerHTML='<section class=split><aside>'+planet+'<b>'+esc(s.name||'Business Scan')+'</b></aside><section class=box><div class=meter><i style="width:'+(20*Number(label.slice(0,2)))+'%"></i></div><small>'+label+'</small>'+(label==='03 · Conversación'&&s.turns.length?'<div class=reply>'+esc(s.turns.at(-1).answer)+'</div>':'')+(label==='03 · Conversación'&&(s.hint||s.analysis?.reflection)?'<p class=reflection>'+esc(s.hint||s.analysis.reflection)+'</p>':'')+'<h2>'+esc(title)+'</h2>'+body+timeline(s.events)+'</section></section>';
  if(practice&&s.step==='report'){
   const send=[...$('view').querySelectorAll('button')].find(b=>b.textContent==='Solicitar implementación');
   if(send){send.previousElementSibling.textContent='Ejemplo ilustrativo. La práctica no envía solicitudes.';send.remove()}
@@ -222,3 +239,13 @@ function openVisit(){
  if(openWorld){visit={step:'start',events:[]};renderVisit();return}
  turn('read');
 }
+function costLabel(rows){
+ const calls=rows.filter(r=>r.agent||r.profiles);
+ const known=calls.filter(r=>r.usage?.estimatedUSD!=null);
+ const total=known.reduce((n,r)=>n+r.usage.estimatedUSD,0);
+ return (known.length?'Modelo · USD '+total.toFixed(6)+' estimados':'Consumo sin medición')+' · '+known.length+'/'+calls.length+' llamadas medidas · '+rows.filter(r=>r.stage==='web_search'&&r.ok).length+' búsquedas básicas completadas. Tarifas externas y alojamiento aparte.';
+}
+function auditProfiles(){return task(async()=>{
+ const {profiles}=await api('/world/profile-audit',{});
+ dialog('<h2>Auditoría privada de perfiles</h2><p>'+esc(costLabel(profiles))+'</p>'+profiles.map(r=>'<article class=strip><b>0'+r.id+' · '+esc(r.funcion||'Revisión incompleta')+'</b><p>'+esc([r.entrada,r.salida,r.limite].join(' · '))+'</p><small>'+r.chars+' caracteres · '+esc(r.hash)+'</small></article>').join(''));
+})}

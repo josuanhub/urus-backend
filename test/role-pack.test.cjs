@@ -22,10 +22,10 @@ test('Factory passes profiles without saving private prompts',async()=>{
  assert.equal(out.status,'completed');
  assert.ok(!JSON.stringify(out).includes('[SYSTEM_HEADER]'));
 });
-test('Business Scan uses BI and solutions',async()=>{
+test('Business Scan delegates initial diagnosis only to BI',async()=>{
  let keys;
  await require('../urus-core/scan-factory').analyze({name:'Demo',notes:'Solicitud de protocolo'},async(p,t,ids)=>{
  keys=ids;return JSON.stringify({resumen_ejecutivo:'Caso',procesos:[{nombre:'Protocolos',cita:'Solicitud de protocolo'}]});
  });
- assert.deepEqual(keys,[5,6]);
+ assert.deepEqual(keys,[5]);
 });

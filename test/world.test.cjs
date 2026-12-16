@@ -15,7 +15,11 @@ async function fixture(){
  const pool={query:async(...args)=>{const r=await db.query(...args);return {...r,rowCount:r.affectedRows||r.rows.length}}};
  const tools=adapter(async({query})=>({results:[{url:'javascript:bad'},{url:'https://example.org/',title:query,content:'Textiles del Norte'}]}));
  let calls=0;
- const generate=async prompt=>{
+ const generate=async (prompt,n,ids)=>{
+  assert.equal(ids.length,1);
+  if(prompt.startsWith('Propón una intervención'))return JSON.stringify({oportunidad:{fuente:1,cita:'Textiles del Norte',diagnostico:'Medidas por validar',accion:'Comparar medidas',impacto:'Errores',prueba:'Revisar lotes'}});
+  if(prompt.startsWith('Diseña una intervención'))return '{"propuesta":"Registrar medidas","modulos_sugeridos":["Pedidos"],"ejemplo":{"registro":"Tela","inicial":"Abierto","accion":"Validar medidas","final":"Validado"}}';
+  if([1,2,3,4,9].includes(ids[0]))return '{}';
   if(prompt.startsWith('Planifica'))return JSON.stringify({acciones:prompt.includes('"attempts":[]')?[{buscar:'Norte telas'}]:[]});
   if(prompt.startsWith('Verifica'))return verify;
   if(prompt.startsWith('Eres analista'))return JSON.stringify({oportunidad:{fuente:1,cita:'Textiles del Norte',diagnostico:'Medidas por validar',accion:'Comparar medidas',impacto:'Errores',prueba:'Revisar lotes'},hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
@@ -87,7 +91,7 @@ test('Sin fuente fiable no se inventa evidencia ni se genera diagnóstico',async
  const {domain,investigate}=require('../urus-core/world-research');
  assert.equal(domain('ana@empresa.pr'),'empresa.pr');assert.equal(domain('ana@gmail.com'),'');
  let calls=0;
- const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},adapter(async()=>({results:[]})),p=>{if(!p.startsWith('Planifica'))calls++;return '{}'});
+ const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},adapter(async()=>({results:[]})),p=>{if(p.startsWith('Eres analista'))calls++;return '{}'});
  assert.equal(r.sources.length,0);assert.equal(calls,0);
 });
 test('Descarta políticas y comprueba vigencia antes de asumir una promoción',async()=>{
@@ -244,7 +248,7 @@ test('Plan adaptativo sigue enlaces de Core, contrasta el PDF y descarta propues
  }};
  let k=0;
  const generate=async(p,n,ids)=>{
-  ids.forEach(id=>roles.add(id));
+  assert.equal(ids.length,1);ids.forEach(id=>roles.add(id));
   if(p.startsWith('Planifica'))return JSON.stringify({acciones:[[{leer:1},{leer:999}],[{documento:2}],[]][k++]});
   if(p.startsWith('Verifica'))return JSON.stringify({validos:[1],viable:false});
   const proof={fuente:2,cita:'Bosque Norte produce semillas.'};
@@ -263,6 +267,7 @@ test('Un JSON parcial se recupera con las fuentes ya disponibles y sin consultas
  }),async p=>{
   if(p.startsWith('Planifica'))return '{"acciones":[]}';
   if(p.startsWith('Verifica'))return verify;
+  if(!p.startsWith('Eres analista'))return '{}';
   calls++;
   return calls===1?'{"hallazgos":':JSON.stringify({hallazgos:[{fuente:1,tema:'Plantas',cita:'Bosque Norte vende plantas.',pregunta:'¿Qué cultivan?'}]});
  });
