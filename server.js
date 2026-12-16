@@ -376,6 +376,7 @@ app.post(
 
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: false }));
+app.use("/v1/entrevista", require("./routes/urus-entrevista"));
 app.use("/v1/moltbook", moltbookRoutes);
 app.use("/v1/decision", decisionRoutes);
 app.use("/v1/jarvis", require("./routes/jarvis.routes"));
