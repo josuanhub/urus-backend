@@ -33,7 +33,7 @@ function meetingReport(r){
  return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de '+(v.total??0)+' búsquedas · '+(v.domains||new Set(v.sources.map(x=>x.site)).size)+' dominios · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
  (v.pages!==undefined?'<p>'+v.pages+' referencias con pasajes de página · Redes con referencias seleccionadas · '+esc(v.channels.join(', ')||'ninguna')+'</p>':'')+
  (v.canonical&&v.canonical!==r.name?'<p>Nombre encontrado · '+esc(v.canonical)+'</p>':'')+
- (v.lead?'<h3>Dirección · referencia pública</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
+ (v.lead?'<h3>Dirección ejecutiva · por verificar</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
  (v.model?'<h3>Lectura empresarial · por verificar</h3><p>'+esc(v.model)+'</p>':'')+
  (v.opportunity?opportunity({...v.opportunity,url:v.sources[v.opportunity.i].url}):'')+
  (v.trace?'<details><summary>Registro de investigación · '+v.spent+' de '+v.limit+' acciones externas</summary>'+v.trace.map(e=>'<p>'+esc(e.stage)+' · '+(e.ok?'completado':'incompleto')+' '+esc(e.target||'')+'</p>').join('')+'</details>':'')+
@@ -83,7 +83,7 @@ function timePanel(){
 }
 function opportunity(o){
  if(!o)return '';
- return '<article class=strip><small>OPORTUNIDAD POR VALIDAR</small><h3>'+esc(o.diagnosis)+'</h3><p>'+esc(o.action)+'</p><b>Qué medir</b><p>'+esc(o.impact)+'</p><b>Cómo comprobarlo</b><p>'+esc(o.check)+'</p><p>“'+esc(o.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(o.url)+'">Consultar evidencia</a></article>';
+ return '<article class=strip><small>HIPÓTESIS OPERATIVA · POR VALIDAR</small><h3>'+esc(o.diagnosis)+'</h3><p>'+esc(o.action)+'</p><b>Qué medir</b><p>'+esc(o.impact)+'</p><b>Cómo comprobarlo</b><p>'+esc(o.check)+'</p><p>“'+esc(o.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(o.url)+'">Consultar evidencia</a></article>';
 }
 function clientResult(s){
  const facts=s.highlights||[];

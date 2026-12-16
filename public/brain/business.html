@@ -18,7 +18,7 @@ dialog{padding:clamp(18px,4vw,38px);max-height:88dvh}dialog button{margin:6px 5p
 @media(max-width:720px){.interview .split aside #space small{font-size:9px}.interview .split aside #space{font-size:15px}}
 </style>
 <canvas id=sky></canvas><header><div><b>⬡ URUS WORLD</b>　 /　Business Scan</div><div><small>Sesión privada</small>　<button id=voice>Activar voz</button><button id=agents>◎ Agentes</button></div></header><div role="status" id="msg" style="text-align:center;color:#ffd884"></div><main id=view></main><footer><button id=back>← Atrás</button><span id=progress></span><a style="color:#ffdf98" href="./">Volver a Brain</a></footer><article id=paper></article><dialog id=modal></dialog>
-<script src="/brain/world-session.js?v=136"></script>
+<script src="/brain/world-session.js?v=137"></script>
 <script>
 const el=id=>document.getElementById(id),can=el('sky'),ctx=can.getContext('2d'),tau=Math.PI*2;
 let seed=77;function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
