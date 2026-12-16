@@ -84,3 +84,15 @@ test('Sin fuente fiable no se inventa evidencia ni se llama al modelo',async()=>
  const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},{IMPL:{web_search:async()=>({results:[{url:'https://example.com',title:'Mapa de PR'}]})}},()=>calls++);
  assert.equal(r.sources.length,0);assert.equal(calls,0);
 });
+test('Descarta políticas y comprueba vigencia antes de asumir una promoción',async()=>{
+ const {investigate}=require('../urus-core/world-research');
+ const results=[{url:'https://norte.pr/es/legal/politica-de-cookies',content:'Cita para tu cocina'},{url:'https://norte.pr/tienda',content:'Ahorra un 10% en cocinas.'}];
+ const r=await investigate({name:'Norte',place:'PR',host:'norte.pr'},{IMPL:{web_search:async()=>({results})}},async()=>JSON.stringify({hallazgos:[{fuente:1,tema:'Cocinas',cita:'Ahorra un 10% en cocinas.',pregunta:'¿Cómo funciona?'}]}));
+ assert.equal(r.sources.length,1);assert.equal(r.sources[0].url,results[1].url);assert.match(r.findings[0].question,/Sigue vigente/);
+});
+test('Factory incorpora base adaptable sin sustituir el estilo propio',()=>{
+ const {validate}=require('../services/brain-factory');
+ const output=validate({title:'Ensayo',html:'<button>Listo</button>',css:'button{color:green}',js:'async function act(){await urus.load();await urus.save({},0)}'});
+ assert.match(output.css,/min-height:44px/);assert.ok(output.css.endsWith('button{color:green}'));
+ assert.equal(validate(output).css,output.css);
+});

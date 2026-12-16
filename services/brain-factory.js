@@ -47,7 +47,9 @@ function validate(app) {
   if (/<\/style/i.test(app.css) || /<\/script/i.test(app.js)) throw Error('Delimitador no permitido.');
   if (!/urus\.load\s*\(/.test(app.js) || !/urus\.save\s*\(/.test(app.js)) throw Error('Falta cargar o guardar datos con el contrato del proyecto.');
   new Script(app.js);
-  return {title:app.title.trim().slice(0,120),html:app.html,css:app.css,js:app.js};
+  // Specific application styles take precedence over these low-specificity defaults.
+  const foundation = ':where(*, *::before, *::after){box-sizing:border-box}:where(body){margin:0;line-height:1.5;overflow-wrap:anywhere}:where(img,video,svg,input,select,textarea){max-width:100%}:where(button,input,select,textarea){font:inherit}:where(button,select,input:not([type=checkbox]):not([type=radio])){min-height:44px}:where(button){cursor:pointer}:where(button:disabled){cursor:wait}:where(button,a,input,select,textarea):focus-visible{outline:2px solid currentColor;outline-offset:3px}@media(max-width:600px){:where(input,select,textarea){font-size:16px}}';
+  return {title:app.title.trim().slice(0,120),html:app.html,css:app.css.includes(foundation)?app.css:foundation+'\n'+app.css,js:app.js};
 }
 
 async function build({ intent, context, emit, generate, saveTeam }) {

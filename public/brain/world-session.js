@@ -97,7 +97,7 @@ function renderVisit(start=false){
   body=identityForm()+'<p>Buscaré información pública antes de preguntarte por tu operación. Usa solo información autorizada.</p>'+btn('Buscar mi empresa',"turn('identify',{text:identity().name,...identity()})",true);
  }else if(s.step==='confirm'){
   label='02 · Identidad';title='¿Qué referencia corresponde a '+s.name+'?';
-  const choices=s.sources.map((r,i)=>({r,i,f:s.evidence?.find(f=>f.i===i)})).sort((a,b)=>Number(!!b.f)-Number(!!a.f));
+  const choices=s.sources.map((r,i)=>({r,i,f:s.evidence?.find(f=>f.i===i)})).sort((a,b)=>Number(!!b.f)-Number(!!a.f)||(a.f&&b.f?s.evidence.indexOf(a.f)-s.evidence.indexOf(b.f):0));
   body=(choices.map(({r,i,f})=>'<article class=strip><small>'+esc(r.site||'Referencia pública')+'</small><h3><a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(f?.topic||r.title)+'</a></h3><p>'+esc(f?'“'+f.quote+'”':r.excerpt)+'</p>'+btn('Es mi empresa',"turn('confirm',{source:"+i+"})",!!f)+'</article>').join('')||'<p>No encontré una referencia comprobable. Podemos trabajar con tu relato.</p>')+btn('Continuar sin referencia',"turn('confirm',{source:-1})",!choices.length);
  }else if(s.step==='talk'){
   label='03 · Conversación';title=s.question;
