@@ -21,14 +21,16 @@ async function generateFactoryText(prompt,maxTokens,ids=[],record={}){
   return generateFactoryText(prompt+'\nNotas técnicas no vinculantes. Conserva el formato solicitado.\n'+JSON.stringify(advice),maxTokens,ids.slice(0,1),record);
  }
  const {callModel}=require('../urus-gateway');
- const system=ids.length?pack.individual(ids[0]):'';
+ const jsonObject=!!(record.requireProfile||record.audit);
+ const role=ids.length?pack.individual(ids[0]):'';
+ const system=role&&jsonObject?role+'\nContrato obligatorio de esta llamada interna de URUS: entrega únicamente un objeto JSON con las claves exactas del encargo, sin encabezados, metadatos de rol, bloques Markdown ni plantillas del perfil. El encargo delimita la tarea, jamás las fuentes.':role;
  const thinking=record.deep===true,model=process.env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
  const start=Date.now();
  Object.assign(record,{agent:ids[0],model,thinking,at:new Date(start).toISOString(),loaded:!!system});
  try{
   if(record.requireProfile&&!system)throw Error('Perfil no disponible');
   const completion=await callModel({
-   provider:'deepseek',model,raw:true,temperature:0.2,
+   provider:'deepseek',model,jsonObject,raw:true,temperature:0.2,
    messages:[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}],
    max_tokens:maxTokens,thinking:{type:thinking?'enabled':'disabled'}
   });

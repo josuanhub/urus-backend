@@ -8,7 +8,7 @@ const {randomUUID}=require('node:crypto');
 function adapter(search){
  return {run:async(kind,input)=>kind==='web_search'?{ok:true,data:await search(input)}:{ok:false}};
 }
-const verify=JSON.stringify({cargo:true,validos:[1,2],vinculos:[1],viable:true,modelo:true});
+const verify=JSON.stringify({cargo:true,validos:['H1','H2'],vinculos:['V1'],viable:true,modelo:true});
 async function fixture(){
  const {PGlite}=require('@electric-sql/pglite');
  const db=new PGlite(),app=express(),router=express.Router();
@@ -250,7 +250,7 @@ test('Plan adaptativo sigue enlaces de Core, contrasta el PDF y descarta propues
  const generate=async(p,n,ids)=>{
   assert.equal(ids.length,1);ids.forEach(id=>roles.add(id));
   if(p.startsWith('Planifica'))return JSON.stringify({acciones:[[{leer:1},{leer:999}],[{documento:2}],[]][k++]});
-  if(p.startsWith('Verifica'))return JSON.stringify({validos:[1],viable:false});
+  if(p.startsWith('Verifica'))return JSON.stringify({validos:['H1'],viable:false});
   const proof={fuente:2,cita:'Bosque Norte produce semillas.'};
   return JSON.stringify({hallazgos:[{...proof,tema:'Cultivo',pregunta:'¿Cómo validan los lotes?'}],oportunidad:{...proof,accion:'No mostrar',impacto:'x',diagnostico:'y',prueba:'z'}});
  };

@@ -129,6 +129,7 @@ async function callModel({
   max_tokens = 4000,
   raw = false,
   thinking,
+  jsonObject = false,
 } = {}) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("URUS_GATEWAY: 'messages' es requerido y debe ser un array no vacío");
@@ -151,7 +152,7 @@ async function callModel({
         messages,
         temperature,
         top_p,
-        ...(provider === "deepseek" ? { max_tokens, ...(thinking ? { thinking } : {}) } : {}),
+        ...(provider === "deepseek" ? { max_tokens, ...(jsonObject ? { response_format: { type: "json_object" } } : {}), ...(thinking ? { thinking } : {}) } : {}),
       });
 
       if (raw) return completion;

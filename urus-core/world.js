@@ -74,7 +74,9 @@ function mount(router,pool,tools,generate){
   const {rows:[row]}=await pool.query('SELECT state,revision,attempts FROM os_world_invites WHERE id::text=$1',[req.params.id]);
   if(!row||row.state.publicEntry||!row.state.turns?.length)reject(404,'Sin entrevista privada.');
   const s=row.state;
-  res.json({ok:true,name:s.name,turns:s.turns,report:s.research?{...s.research,trace:[...(s.research.trace||[]),...(s.passes||[]).filter(p=>p.at!==s.research.at).flatMap(p=>p.trace),...(s.dialogTrace||[])]}:undefined,revision:row.revision,canFile:!!exhausted(s,row.attempts)});
+  const traces=new Map([...(s.history||[]),...(s.passes||[]),s.research].filter(Boolean).map(p=>[p.at,p.trace||[]]));
+  const trace=[...[...traces.values()].flat(),...(s.dialogTrace||[])].sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  res.json({ok:true,name:s.name,turns:s.turns,report:s.research?{...s.research,trace}:undefined,revision:row.revision,canFile:!!exhausted(s,row.attempts)});
  }));
  router.post('/world/file',auth,route(async(req,res)=>{
   const {id,revision}=req.body||{};
