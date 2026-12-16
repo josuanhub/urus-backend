@@ -32,11 +32,11 @@ const {fixture}=require('./world.test.cjs'),{chromium}=require('playwright'),ass
  await op.getByText('Respuesta 9',{exact:true}).waitFor();await click(op,'Guardar y abrir expediente');
  await op.waitForSelector('#transcript');assert.match(await op.inputValue('#transcript'),/Respuesta 9/);
  console.log('OK recuperación privada de diez respuestas en expediente');
- await p.reload();await p.getByText('Ver mis respuestas').waitFor();await p.getByText('Simular cambio de responsable').click();
- await p.getByText('Qué medir').waitFor();
+ await p.reload();await p.getByText('Ver mis respuestas').waitFor();
+ await p.getByText(/Aún no hay base suficiente/).waitFor();
  await op.goto(url);await click(op,'Probar como cliente');await click(op,'Quiero hablar con URUS');
  await op.fill('#person','Sara');await op.fill('#company','Norte');await op.fill('#place','PR');await click(op,'Ver descubrimientos');
- await op.getByText('Ver oportunidad y piloto').click();await op.getByText('Simular cambio de responsable').click();
+ await op.getByText('Ver oportunidad y piloto').click();
  await op.getByText('Qué medir').waitFor();await op.getByText('Calcular tiempo dedicado').click();
  await op.getByLabel('Casos por mes').fill('20');await op.getByLabel('Minutos de trabajo por caso').fill('15');
  await op.getByText(/5 horas de trabajo al mes/).waitFor();await click(op,'Profundizar en este hallazgo');

@@ -30,10 +30,13 @@ function meetingReport(r){
  if(!v)return '';
  const links=v.sources.map((x,i)=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+(i+1)+' · '+esc(x.title)+'</a></p>').join('');
  const bullets=rows=>rows.map(t=>'<li>'+esc(t)+'</li>').join('');
- return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de '+(v.total||2)+' búsquedas · '+(v.domains||new Set(v.sources.map(x=>x.site)).size)+' dominios · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
+ return '<small>SOLO FUNDADOR　 /　 '+localTime(v.at)+'</small><h2>'+esc(r.name)+'</h2><p>'+v.searches+' de '+(v.total??0)+' búsquedas · '+(v.domains||new Set(v.sources.map(x=>x.site)).size)+' dominios · '+v.sources.length+' referencias · '+v.findings.length+' citas literales</p>'+
  (v.pages!==undefined?'<p>'+v.pages+' referencias con pasajes de página · Redes con referencias seleccionadas · '+esc(v.channels.join(', ')||'ninguna')+'</p>':'')+
  (v.canonical&&v.canonical!==r.name?'<p>Nombre encontrado · '+esc(v.canonical)+'</p>':'')+
  (v.lead?'<h3>Dirección · referencia pública</h3><a target="_blank" rel="noopener noreferrer" href="'+esc(v.lead.url)+'">'+esc(v.lead.person)+'</a><p>“'+esc(v.lead.quote)+'”</p>':'')+
+ (v.model?'<h3>Lectura empresarial · por verificar</h3><p>'+esc(v.model)+'</p>':'')+
+ (v.opportunity?opportunity({...v.opportunity,url:v.sources[v.opportunity.i].url}):'')+
+ (v.trace?'<details><summary>Registro de investigación · '+v.spent+' de '+v.limit+' acciones externas</summary>'+v.trace.map(e=>'<p>'+esc(e.stage)+' · '+(e.ok?'completado':'incompleto')+' '+esc(e.target||'')+'</p>').join('')+'</details>':'')+
  '<h3>Relaciones por verificar</h3><p>Una sucursal, un proveedor o una alianza no acreditan propiedad común.</p>'+
  (v.links?.length?v.links.map(x=>'<article class=strip><small>'+esc(x.type)+' · Fuente '+(x.i+1)+'</small><h3>'+esc(x.entity)+'</h3><p>“'+esc(x.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(v.sources[x.i].url)+'">'+esc(v.sources[x.i].site)+'</a></article>').join(''):'<p>Sin vínculos documentados en los extractos.</p>')+
  (v.findings.length?'<h3>Evidencia pública · identidad por confirmar</h3>'+v.findings.map(f=>'<article class=strip><small>FUENTE '+(f.i+1)+' · '+esc(v.sources[f.i].site)+'</small><h3>'+esc(f.topic)+'</h3><p>“'+esc(f.quote)+'”</p><b>Para la reunión</b><p>'+esc(f.question)+'</p></article>').join(''):'<p>'+(v.status==='unavailable'?'El análisis de las fuentes no se completó.':'No hay evidencia suficiente para atribuir actividad.')+' Confirma la identidad o precisa el dominio antes de continuar.</p>')+
@@ -78,28 +81,15 @@ function estimateTime(container){
 function timePanel(){
  return '<details class=strip><summary>Calcular tiempo dedicado</summary><p>Cuenta solo trabajo activo, sin incluir la espera. Estos números se quedan en esta pantalla.</p><label>Casos por mes<input type=number min=1 max=10000000 step=1 inputmode=numeric oninput="estimateTime(this.closest(&quot;details&quot;))"></label><label>Minutos de trabajo por caso<input type=number min=0.1 max=100000 step=any inputmode=decimal oninput="estimateTime(this.closest(&quot;details&quot;))"></label><p>Casos × minutos ÷ 60</p><output aria-live=polite></output></details>';
 }
+function opportunity(o){
+ if(!o)return '';
+ return '<article class=strip><small>OPORTUNIDAD POR VALIDAR</small><h3>'+esc(o.diagnosis)+'</h3><p>'+esc(o.action)+'</p><b>Qué medir</b><p>'+esc(o.impact)+'</p><b>Cómo comprobarlo</b><p>'+esc(o.check)+'</p><p>“'+esc(o.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(o.url)+'">Consultar evidencia</a></article>';
+}
 function clientResult(s){
  const facts=s.highlights||[];
- const evidence=facts.map(f=>f.topic+' '+f.quote).join(' ');
- const delivery=/entrega|transporte|logística|delivery|shipping|envíos?/i.test(evidence);
- const stores=/showroom|tiendas|sucursales|salas de exhibición|stores/i.test(evidence);
- const booking=/reservas?|citas|appointment|booking/i.test(evidence);
- const focus=delivery?'entrega|transporte|logística|delivery|shipping|envío':stores?'showroom|tiendas|sucursales|salas de exhibición|stores':booking?'reservas?|citas|appointment|booking':'';
- const lead=facts.find(f=>new RegExp(focus,'i').test(f.topic+' '+f.quote));
- const card=f=>'<article class=strip><b>'+esc(f.topic)+'</b><p>“'+esc(f.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(f.url)+'">Consultar fuente ↗</a></article>';
- const validated=s.analysis?.processes?.find(p=>p.cite&&s.turns?.some(t=>t.answer.includes(p.cite)));
- const business=esc(s.displayName||s.name||'tu empresa');
- const example=delivery?['Coordinar ventas y entregas',stores?'Si una tienda promete una entrega que depende de otra sucursal, ¿quién confirma la fecha?':'Si cambia la fecha de una entrega, ¿cómo se enteran ventas y el cliente?', 'Pedido 014 · Entrega prevista para el martes','Simular un retraso','Transporte propone el jueves. Ventas recibe la nueva fecha y el pedido queda pendiente de confirmación del cliente.','Tiempo entre el cambio de fecha y la confirmación del cliente.']:
- stores?['Consultar disponibilidad entre tiendas','¿Qué pasa si una tienda vende un producto disponible en otra ubicación?','Pedido 014 · Sin existencias en la tienda de origen','Simular una transferencia','La segunda tienda recibe la solicitud de reserva. Ventas espera la confirmación antes de prometer una fecha.','Minutos hasta confirmar disponibilidad en otra tienda.']:
- booking?['Recuperar espacios cancelados','¿Cómo sabe el equipo qué espacio quedó libre?','Cita 014 · Martes, 10 a. m.','Simular cancelación','Recepción ve el espacio disponible y puede ofrecerlo a la siguiente persona en espera.','Tiempo hasta cubrir el espacio disponible.']:
- ['Seguir un caso de principio a fin',lead?.question||'¿Qué paso requiere que alguien vuelva a preguntar por el estado de un caso?','Caso 014 · En espera de revisión','Simular cambio de responsable','El nuevo responsable recibe el estado, la tarea pendiente y la fecha de seguimiento.','Tiempo hasta que el siguiente responsable acepta el caso.'];
- return '<section class=journey><small>OPORTUNIDAD POR VALIDAR</small><h3>'+esc(example[0])+'</h3>'+
-  (s.step==='confirm'?'':lead?'<p>Encontré esta referencia sobre '+business+'. Falta confirmar cómo opera el equipo.</p>'+card(lead):'<p>No encontré una cita verificable. Este ejemplo es general.</p>')+
-  (validated?'<p>Según tu entrevista · “'+esc(validated.cite)+'”</p><p>'+esc(validated.action)+'</p>':'')+
-  (s.question===example[1]?'':'<p>'+esc(example[1])+'</p>')+'<article class=strip><small>PILOTO ILUSTRATIVO · SIN CAMBIOS REALES</small><h3>'+esc(example[2])+'</h3>'+
-  '<details><summary>'+esc(example[3])+'</summary><p>'+esc(example[4])+'</p><b>Qué medir</b><p>'+esc(example[5])+'</p></details></article>'+
-  (s.step!=='confirm'&&facts.length>1?'<details><summary>Otros hallazgos · '+(facts.length-1)+'</summary>'+facts.filter(f=>f!==lead).map(card).join('')+'</details>':'')+
-  timePanel()+'<p><b>Primer paso</b> · Revisa los últimos cinco casos y mide cuánto tardó cada uno. Así podrás decidir si vale la pena probar el piloto.</p></section>';
+ return '<section class=journey>'+(s.analysis?.scope?'<h3>Propuesta por validar</h3><p>'+esc(s.analysis.scope)+'</p>':opportunity(s.opportunity))+
+ (!s.opportunity&&!s.analysis?.scope?'<p>Aún no hay base suficiente para una propuesta verificada.</p>':'')+
+ (s.step==='confirm'?'':facts.map(f=>'<article class=strip><b>'+esc(f.topic)+'</b><p>“'+esc(f.quote)+'”</p><a target="_blank" rel="noopener noreferrer" href="'+esc(f.url)+'">Consultar fuente</a></article>').join(''))+timePanel()+'</section>';
 }
 function clientPreview(id){return task(async()=>{
  const r=await api('/world/client-view/'+id);
@@ -162,7 +152,7 @@ async function turn(action,extra={}){
   const r=await response.json();
   if(!response.ok)throw Error(r.error||'No se pudo abrir la sesión.');
   visit=r.state;revision=r.revision;
-  renderVisit(false,action==='answer'&&visit.step==='talk'&&visit.turns.length>=2&&visit.turns.slice(-2).every(t=>/^(?:no (?:lo )?s[eé]|tampoco|ni idea|aver[ií]gua|invest[ií]ga)/i.test(t.answer)));
+  renderVisit(false);
  });
 }
 function renderVisit(start=false,summary=false){

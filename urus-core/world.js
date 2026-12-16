@@ -18,6 +18,8 @@ function clientView(s){
  if(['talk','review','confirm','report'].includes(s.step)){
   state.highlights=(s.research?.findings||[]).filter(f=>!s.research.sources?.[f.i]?.indirect&&s.sources?.[f.i]?.excerpt?.includes(f.quote))
    .slice(0,6).map(f=>({topic:f.topic,quote:f.quote,url:s.sources[f.i].url,question:f.question}));
+  const op=s.research?.opportunity;
+  if(op&&s.sources?.[op.i]?.excerpt?.includes(op.quote))state.opportunity={...op,url:s.sources[op.i].url};
   if(s.research?.canonical)state.displayName=s.research.canonical;
  }
  return state;
@@ -57,8 +59,8 @@ function mount(router,pool,tools,generate){
  router.get('/world/client-view/:id',auth,route(async(req,res)=>{
   const {rows:[row]}=await pool.query('SELECT state FROM os_world_invites WHERE id::text=$1',[req.params.id]);
   if(!row||row.state.publicEntry||!row.state.research)reject(404,'Sin investigación privada disponible.');
-  const {name,highlights,displayName}=clientView({...row.state,step:'review'});
-  res.json({ok:true,state:{name,highlights,displayName,step:'review',events:[]}});
+  const {name,highlights,displayName,opportunity}=clientView({...row.state,step:'review'});
+  res.json({ok:true,state:{name,highlights,displayName,opportunity,step:'review',events:[]}});
  }));
  router.get('/world/research/:id',auth,route(async(req,res)=>{
   const {rows:[row]}=await pool.query("SELECT state->>'name' AS name,state->'research' AS report FROM os_world_invites WHERE id::text=$1",[req.params.id]);
@@ -128,7 +130,7 @@ function mount(router,pool,tools,generate){
   const guided=action==='answer'&&(/^(?:pues )?(?:no (?:lo )?s[eé]|ni idea|tampoco|aver[ií]gua(?:lo)?|invest[ií]ga(?:lo)?|no tengo idea|no tengo ese dato|dime t[uú])(?:[ .,!?¿¡]|$)/i.test(value)&&value.length<95||req.body.guide===true);
   if(action==='answer'&&exhausted(s,row.attempts))return send(row.revision);
   const legacy=action==='answer'&&!s.budgetVersion;
-  const lease=randomUUID(),metered=!guided&&['identify','answer'].includes(action);
+  const lease=randomUUID(),metered=['identify','answer'].includes(action);
   const lock=await pool.query(`UPDATE os_world_invites SET lease=$3,until_at=now()+interval '210 seconds',attempts=(CASE WHEN $5 THEN 0 ELSE attempts END)+$4
     WHERE ${valid} AND revision=$2 AND (lease IS NULL OR until_at<now()) AND ($5 OR attempts+$4<=$6)`,[digest,revision,lease,metered?1:0,legacy,(s.publicEntry||s.practice)?5:7]);
   if(!lock.rowCount)reject(429,'Hay un turno en curso o se alcanzó el límite de consultas. Consulta al operador.');
@@ -148,41 +150,48 @@ function mount(router,pool,tools,generate){
     const selectedFinding=s.publicEntry||s.practice?s.research?.findings[req.body.discovery]:null;
     const finding=selectedFinding?.i===source?selectedFinding:s.research?.findings.find(x=>x.i===source);
     if(finding)s.refs=[ref.title,ref.url,finding.quote].join(' ');
-    s.question=finding?.question||(s.publicEntry||s.practice?'¿Qué debería poder resolver tu equipo sin tener que llamarte?':'En '+s.name+', ¿qué tarea se repite más de lo que quisieras? Cuéntame el último caso.');
+    s.question=finding?.question||'Puedes contarme qué quieres entender o pedirme que investigue más sobre '+s.name+'.';
     s.turns=[];s.step='talk';
    }else if(action==='answer'){
     s.turns.push({question:s.question,answer:value});
     if(s.turns.reduce((n,t)=>n+t.answer.length+t.question.length+22,0)>11800)reject(400,'Acorta la respuesta para conservar el historial.');
     s.transcript=s.turns.map(t=>'URUS · '+t.question+'\nCliente · '+t.answer).join('\n');
     if(guided){
-     // Older invites get a single deeper pass even if previous failed calls exhausted their budget.
-     if(!s.publicEntry&&!s.research?.version){
-      const previous=s.sources?.[s.selected];
-      const report=await investigate({name:s.name,place:s.place||'',host:domain(previous?.url)},tools,generate);
-      if(report.sources.length||!s.sources?.length){
-       attach(s,report);s.step='talk';
-       s.selected=previous?report.sources.findIndex(r=>r.url===previous.url):-1;
-      }else s.research={...s.research,version:2};
+     const previous=s.research||{sources:s.sources||[],findings:[]};
+     const selected=s.sources?.[s.selected]?.url;
+     const focus=previous.findings?.find(f=>f.question===s.question)?.topic||previous.findings?.find(f=>f.i===s.selected)?.topic||'';
+     const report=await investigate({name:s.name,place:s.place||'',publicEntry:!!(s.publicEntry||s.practice),previous,focus:focus||s.name},tools,generate);
+     const fresh=report.findings.filter(f=>!previous.findings?.some(old=>old.quote===f.quote));
+     s.passes=[...(s.passes||[]),{at:report.at,trace:report.trace,status:report.status}];
+     if(fresh.length||!previous.findings?.length&&report.findings.length){
+      s.history=[...(s.history||[]),previous];
+      s.research=report;s.sources=report.sources.filter(x=>!x.indirect);
+      s.selected=s.sources.findIndex(x=>x.url===selected);
      }
-     const used=s.guidance||0,findings=s.research?.findings||[];
-     const candidates=findings.filter(f=>!s.turns.some(t=>t.question===f.question));
-     const f=candidates.find(f=>f.i===s.selected)||candidates[0];
-     s.guidance=used+1;
-     s.hint=f?'Encontré esta pista en '+s.sources[f.i].site+' · “'+f.quote+'”. Falta confirmar si aplica a tu empresa.':'No tengo evidencia suficiente para afirmar cómo trabajan por dentro. Vamos a reconstruir un caso.';
-     s.question=f?.question||['Cuando llega un pedido, ¿quién confirma que hay disponibilidad antes de prometer una entrega?','Si un pedido cambia de fecha, ¿cómo se entera la persona encargada de entregarlo?','¿Qué necesitarías poder ver de un vistazo para saber si un pedido va a tiempo?'][used%3];
-     s.pointers=candidates.filter(x=>x!==f).slice(0,3).map(x=>x.topic);
-     log('Orientación con evidencia disponible · sin diagnóstico automático');
+     const f=fresh.find(x=>!s.turns.some(t=>t.question===x.question));
+     const completed=report.trace.filter(x=>x.target&&x.ok).length;
+     s.hint=f?'Encontré en '+report.sources[f.i].site+' · “'+f.quote+'”.':
+      completed?'La consulta no aportó una respuesta verificable nueva. Puedes revisar la evidencia disponible.':'No pude completar una consulta nueva. Conservé la evidencia anterior.';
+     s.question=f?.question||'Puedes cambiar el enfoque o abrir el resumen.';
+     log('Consultas adicionales completadas · '+completed+' de '+report.spent);
     }else{
      delete s.hint;delete s.pointers;
      let a;
      try{
-      a=await analyze(prepare({name:s.name,municipality:s.place,refs:s.refs,transcript:s.transcript,dialogue:JSON.stringify(s.turns)}),generate);
+      const data=prepare({name:s.name,municipality:s.place,refs:s.refs,transcript:s.transcript,dialogue:JSON.stringify(s.turns)});
+      // Only direct, checked public evidence goes into visitor reasoning.
+      data.evidence=[...(s.history||[]),s.research].filter(Boolean).flatMap(r=>(r.findings||[]).flatMap(f=>{
+       const src=r.sources[f.i];
+       return src&&!src.indirect&&src.excerpt.includes(f.quote)?[{url:src.url,quote:f.quote,topic:f.topic,confirmed:src.url===s.sources?.[s.selected]?.url}]:[];
+      })).slice(-18);
+      data.recommendation=s.research?.opportunity;
+      a=await analyze(data,generate);
       if(!a.scope)throw Error('missing_scope');
      }catch(err){
       const cause=err instanceof SyntaxError?'json':err.message==='incomplete'||err.message==='missing_scope'?'incomplete':'provider';
       console.warn('[world] analysis',cause);
       s.hint='Tu respuesta quedó guardada. El análisis no se completó. Puedes añadir un ejemplo o pedir que investigue.';
-      s.question=s.turns.length%2?'¿Qué ocurre después y quién recibe el trabajo?':'¿Dónde queda anotado que el trabajo terminó?';
+      s.question='Análisis pendiente. Puedes añadir contexto o consultar el resumen.';
       log('Análisis pendiente · respuesta conservada');
      }
      if(a){
@@ -195,9 +204,9 @@ function mount(router,pool,tools,generate){
     s.analysis=a;
     s.question=a.questions[0]||'';
     if(a.clarify)s.question=a.clarify;
-    if(!s.question&&!a.processes.some(p=>p.cite)&&s.turns.length===1)s.question='¿Qué pasó la última vez? Basta con un ejemplo, sin nombres ni datos sensibles.';
+
     if(req.body.finish===true&&!a.clarify)s.question='';
-    if(s.turns.length-(s.guidance||0)>=4||s.turns.some(t=>t.question===s.question)||!s.question){
+    if(s.turns.some(t=>t.question===s.question)||!s.question){
      s.step='report';s.pending=s.question;s.question='';
     }
      }

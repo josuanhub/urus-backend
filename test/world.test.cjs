@@ -5,14 +5,20 @@ const {mount}=require('../urus-core/world');
 const {randomUUID}=require('node:crypto');
 // Integration fixture uses an ephemeral PostgreSQL engine, never DATABASE_URL.
 // npm install --no-save @electric-sql/pglite
+function adapter(search){
+ return {run:async(kind,input)=>kind==='web_search'?{ok:true,data:await search(input)}:{ok:false}};
+}
+const verify=JSON.stringify({validos:[1,2],vinculos:[1],viable:true,modelo:true});
 async function fixture(){
  const {PGlite}=require('@electric-sql/pglite');
  const db=new PGlite(),app=express(),router=express.Router();
  const pool={query:async(...args)=>{const r=await db.query(...args);return {...r,rowCount:r.affectedRows||r.rows.length}}};
- const tools={IMPL:{web_search:async({query})=>({results:[{url:'javascript:bad'},{url:'https://example.org/',title:query,content:'Textiles del Norte'}]})}};
+ const tools=adapter(async({query})=>({results:[{url:'javascript:bad'},{url:'https://example.org/',title:query,content:'Textiles del Norte'}]}));
  let calls=0;
  const generate=async prompt=>{
-  if(prompt.startsWith('Eres analista'))return JSON.stringify({hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
+  if(prompt.startsWith('Planifica'))return JSON.stringify({acciones:prompt.includes('"attempts":[]')?[{buscar:'Norte telas'}]:[]});
+  if(prompt.startsWith('Verifica'))return verify;
+  if(prompt.startsWith('Eres analista'))return JSON.stringify({oportunidad:{fuente:1,cita:'Textiles del Norte',diagnostico:'Medidas por validar',accion:'Comparar medidas',impacto:'Errores',prueba:'Revisar lotes'},hallazgos:[{fuente:1,cita:'Textiles del Norte',tema:'Telas',pregunta:'¿Cómo reciben un pedido de telas?'},{fuente:1,cita:'Texto falso que no figura en la web'}],hipotesis:['Privado fundador'],pendientes:['Capacidad']});
   calls++;
   return JSON.stringify({resumen_ejecutivo:'La revisión se repite.',procesos:[{nombre:'Medidas',friccion:'Doble captura',cita:'Repito medidas',hipotesis:'Falta un registro',intervencion:'Agrupar por pedido'}],preguntas_faltantes:prompt.includes('30 minutos')?[]:['¿Cuánto tarda?'],propuesta:'Registrar medidas',modulos_sugeridos:['Pedidos'],ejemplo:{registro:'Tela',inicial:'Abierto',accion:'Validar medidas',final:'Validado'}});
  };
@@ -77,17 +83,17 @@ if(require.main===module)test('Investigación antes de la reunión, privacidad y
  const fallback=await q('world/session',other.token,{action:'confirm',source:-1,revision:0});
  assert.equal(fallback.state.refs,'');assert.ok(!fallback.state.question.includes('telas'));
 });
-test('Sin fuente fiable no se inventa evidencia ni se llama al modelo',async()=>{
+test('Sin fuente fiable no se inventa evidencia ni se genera diagnóstico',async()=>{
  const {domain,investigate}=require('../urus-core/world-research');
  assert.equal(domain('ana@empresa.pr'),'empresa.pr');assert.equal(domain('ana@gmail.com'),'');
  let calls=0;
- const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},{IMPL:{web_search:async()=>({results:[{url:'https://example.com',title:'Mapa de PR'}]})}},()=>calls++);
+ const r=await investigate({name:'Sastrería Azul',place:'PR',host:''},adapter(async()=>({results:[]})),p=>{if(!p.startsWith('Planifica'))calls++;return '{}'});
  assert.equal(r.sources.length,0);assert.equal(calls,0);
 });
 test('Descarta políticas y comprueba vigencia antes de asumir una promoción',async()=>{
  const {investigate}=require('../urus-core/world-research');
  const results=[{url:'https://norte.pr/es/legal/politica-de-cookies',content:'Cita para tu cocina'},{url:'https://norte.pr/tienda',content:'Ahorra un 10% en cocinas.'}];
- const r=await investigate({name:'Norte',place:'PR',host:'norte.pr'},{IMPL:{web_search:async()=>({results})}},async()=>JSON.stringify({hallazgos:[{fuente:1,tema:'Cocinas',cita:'Ahorra un 10% en cocinas.',pregunta:'¿Cómo funciona?'}]}));
+ const r=await investigate({name:'Norte',place:'PR',host:'norte.pr'},adapter(async()=>({results})),async p=>p.startsWith('Verifica')?verify:JSON.stringify({hallazgos:[{fuente:1,tema:'Cocinas',cita:'Ahorra un 10% en cocinas.',pregunta:'¿Sigue vigente la promoción?'}]}));
  assert.equal(r.sources.length,1);assert.equal(r.sources[0].url,results[1].url);assert.match(r.findings[0].question,/Sigue vigente/);
 });
 test('Factory incorpora base adaptable sin sustituir el estilo propio',()=>{
@@ -99,13 +105,13 @@ test('Factory incorpora base adaptable sin sustituir el estilo propio',()=>{
 test('Amplía la búsqueda usando el nombre corregido y la dirección, sin convertir alianzas en propiedad',async()=>{
  const {investigate}=require('../urus-core/world-research');
  const queries=[];
- const tools={IMPL:{web_search:async({query})=>{
+ const tools=adapter(async({query})=>{
   queries.push(query);
   if(query.includes('Ana Montes'))return {results:[{url:'https://alianza.example/',title:'Ana Montes',content:'Ana Montes anunció una alianza con Taller Uno.'}]};
   return {results:[{url:'https://casas.example/',title:'Casa Norte Design – Inicio',content:'Ana Montes es fundadora de Casa Norte Design.',page:'Casa Norte Design pertenece a una red de distribución regional.'},{url:'https://prensa.example/',title:'Casa Norte Design',content:'Casa Norte Design anunció sus planes.'}]};
- }}};
- const r=await investigate({name:'Casa Norte Desing',place:'PR',host:''},tools,async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:'Ana Montes es fundadora de Casa Norte Design.'}):JSON.stringify({vinculos:[{entidad:'Taller Uno',fuente:3,cita:'Ana Montes anunció una alianza con Taller Uno.',tipo:'propiedad'}]}));
- assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,13);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
+ });
+ const r=await investigate({name:'Casa Norte Desing',place:'PR',host:''},tools,async p=>p.startsWith('Verifica')?verify:p.startsWith('Planifica')?JSON.stringify({acciones:[{buscar:'Ana Montes'}],direccion:{nombre:'Ana Montes',fuente:1,cita:'Ana Montes es fundadora de Casa Norte Design.'}}):JSON.stringify({vinculos:[{entidad:'Taller Uno',fuente:3,cita:'Ana Montes anunció una alianza con Taller Uno.',tipo:'propiedad'}]}));
+ assert.equal(r.canonical,'Casa Norte Design');assert.equal(r.searches,2);assert.equal(r.domains,3);assert.equal(r.links[0].type,'por confirmar');
  assert.ok(queries.some(q=>q.includes('Ana Montes')));
 });
 if(require.main===module)test('Recupera una entrevista anterior con siete intentos fallidos al decir no lo sé',async t=>{
@@ -148,7 +154,7 @@ if(require.main===module)test('Entrada abierta cerrada por defecto, cuotas atóm
  const name=(await send('session',read,a.token)).state.name;
  const first=await send('session',{action:'identify',revision:0,text:name},a.token);
  assert.equal(first.state.step,'confirm');
- assert.match(first.state.events[0].label,/3 de 3/);
+ assert.match(first.state.events[0].label,/1 de 1/);
  assert.doesNotMatch(JSON.stringify(first),/Privado fundador|Sara|research|budgetVersion/);
  assert.equal((await send('session',read,b.token)).state.step,'start');
  assert.equal((await send('session',{action:'identify',revision:0,text:name},a.token)).status,409);
@@ -163,12 +169,12 @@ if(require.main===module)test('Entrada abierta cerrada por defecto, cuotas atóm
 test('El pasaje de página respalda el cargo y las pistas indirectas quedan privadas',async()=>{
  const {investigate,attach,visible}=require('../urus-core/world-research');
  const queries=[],quote='Ana Montes es fundadora de Casa Norte.';
- const r=await investigate({name:'Casa Norte'}, {IMPL:{web_search:async({query})=>{
+ const r=await investigate({name:'Casa Norte'}, adapter(async({query})=>{
   queries.push(query);
   return {results:query.includes('Ana Montes')?[{url:'https://grupo.example',title:'Ana Montes',content:'Ana Montes dirige Grupo Sur.'}]:[{url:'https://casa.example',title:'Casa Norte',content:'Inicio',page:quote},{url:'https://radio.example',title:'Casa Norte',content:'Casa Norte abre una tienda.'}]};
- }}},async p=>p.startsWith('Extrae')?JSON.stringify({nombre:'Ana Montes',fuente:1,cita:quote}):JSON.stringify({hallazgos:[{tema:'Privado',fuente:3,cita:'Ana Montes dirige Grupo Sur.',pregunta:'¿Quién?'}]}));
+ }),async p=>p.startsWith('Verifica')?verify:p.startsWith('Planifica')?JSON.stringify({acciones:[{buscar:'Ana Montes'}],direccion:{nombre:'Ana Montes',fuente:1,cita:quote}}):JSON.stringify({hallazgos:[{tema:'Privado',fuente:3,cita:'Ana Montes dirige Grupo Sur.',pregunta:'¿Quién?'}]}));
  assert.equal(r.pages,1);assert.equal(r.lead.person,'Ana Montes');
- assert.equal(queries.filter(x=>x.includes('site:')).length,3);
+ assert.equal(queries.filter(x=>x.includes('Ana Montes')).length,1);
  assert.equal(r.sources[2].indirect,true);
  const s={events:[]};attach(s,r);assert.doesNotMatch(JSON.stringify(visible(s)),/Grupo Sur|grupo.example|Privado/);
 });
@@ -212,7 +218,7 @@ if(require.main===module)test('Práctica autenticada, vista del cliente sin nota
  const {id,token}=await q('world/invite','',data,true);
  const turn=(action,revision,extra={})=>q('world/session',token,{action,revision,...extra});
  const first=await turn('identify',0,{text:'Norte'});
- assert.match(first.state.events[0].label,/3 de 3/);
+ assert.match(first.state.events[0].label,/1 de 1/);
  assert.equal(first.state.highlights[0].quote,'Textiles del Norte');
  await turn('confirm',1,{source:0,discovery:0});
  await turn('answer',2,{text:'Repito medidas. 30 minutos'});
@@ -224,4 +230,27 @@ if(require.main===module)test('Práctica autenticada, vista del cliente sin nota
  assert.equal((await q(path,token)).status,401);
  const r=await q(path,'',undefined,true);
  assert.equal(r.state.highlights.length,1);assert.doesNotMatch(JSON.stringify(r),/Privado fundador|hipotesis|hypotheses|turns|lead/);
+});
+test('Plan adaptativo sigue enlaces de Core, contrasta el PDF y descarta propuesta rechazada',async()=>{
+ const {investigate,attach,visible}=require('../urus-core/world-research');
+ const trace=[],roles=new Set();
+ const tools={run:async(kind,input)=>{
+  trace.push(kind);
+  if(kind==='web_search')return {ok:true,data:{results:[{title:'Bosque Norte',url:'https://bosque.example/',content:'Bosque Norte publica informes.'}]}};
+  if(kind==='web_scrape')return {ok:true,data:{text:'Bosque Norte',links:[{url:'https://bosque.example/informe.pdf',text:'Bosque Norte'}]}};
+  assert.equal(input.url,'https://bosque.example/informe.pdf');
+  return {ok:true,data:{text:'Bosque Norte produce semillas.'}};
+ }};
+ let k=0;
+ const generate=async(p,n,ids)=>{
+  ids.forEach(id=>roles.add(id));
+  if(p.startsWith('Planifica'))return JSON.stringify({acciones:[[{leer:1},{leer:999}],[{documento:2}],[]][k++]});
+  if(p.startsWith('Verifica'))return JSON.stringify({validos:[1],viable:false});
+  const proof={fuente:2,cita:'Bosque Norte produce semillas.'};
+  return JSON.stringify({hallazgos:[{...proof,tema:'Cultivo',pregunta:'¿Cómo validan los lotes?'}],oportunidad:{...proof,accion:'No mostrar',impacto:'x',diagnostico:'y',prueba:'z'}});
+ };
+ const r=await investigate({name:'Bosque Norte'},tools,generate);
+ assert.deepEqual(trace,['web_search','web_scrape','pdf_extract']);
+ assert.equal(roles.size,9);assert.equal(r.findings.length,1);assert.equal(r.opportunity,undefined);
+ const s={events:[]};attach(s,r);assert.doesNotMatch(JSON.stringify(visible(s)),/No mostrar|archive|trace|profiles/);
 });
