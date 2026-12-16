@@ -17,7 +17,7 @@ const {fixture}=require('./world.test.cjs'),{chromium}=require('playwright'),ass
  assert.doesNotMatch(await page.innerText('body'),/Brain|Agentes|Expedientes|Solicitudes/);
  await click('Quiero hablar con URUS');
  await page.fill('#person','Sara');await page.fill('#company','Norte');await page.fill('#place','PR');
- await click('Ver descubrimientos');await page.getByText('Textiles del Norte',{exact:false}).waitFor().catch(async e=>{console.log(await page.innerText('body'));throw e});
+ await click('Ver descubrimientos');await page.getByRole('article').getByText('Textiles del Norte',{exact:false}).waitFor().catch(async e=>{console.log(await page.innerText('body'));throw e});
  assert.doesNotMatch(await page.innerText('body'),/Privado fundador/);
  await click('Profundizar en este hallazgo');await page.fill('#transcript','Repito medidas. 30 minutos');
  await click('Enviar respuesta');await click('Solicitar implementación');
