@@ -23,3 +23,12 @@ footer{padding:52px 0;font-size:13px}footer .wrap>div{margin-top:24px;flex-wrap:
 span{display:inline-block;transform:rotate(-42deg)}.screen button:hover{color:#fff;background:#15605e}
 @media(min-width:801px) and (max-width:1100px){.hero{background-position:35% center}.hero p{max-width:38ch}.intro.call h1{max-width:14ch}}
 .read span{flex:none;align-self:center}.read{overflow-wrap:anywhere}
+.screen article{background:linear-gradient(125deg,#fff,#e4f1ee);padding:5%}
+.screen .tabs button:before{content:"";width:7px;height:7px;flex:none;border:1px solid currentColor;border-radius:50%;margin-right:5px}
+.screen .tabs [aria-pressed=true]:before{background:currentColor}
+.screen h4{margin:24px 0 6px}.screen p{margin:0;font-size:17px}
+.screen .stats b{border:1px solid #cfe0df;box-shadow:0 4px 12px #1242;padding:4%}
+.screen .stats b+b{background:#0c4140;color:#ffe1a1}
+.meter{margin-top:22px;font-size:15px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.meter span{transform:none;color:#375957}progress{width:100%;height:10px;accent-color:#08776b}
+@media(max-width:800px){.screen .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:6px}.screen .tabs button{font-size:clamp(10px,2.75vw,14px);padding:10px 1px;justify-content:center;white-space:normal;overflow-wrap:anywhere}.screen .tabs button:before{display:none}.screen .tabs{grid-template-columns:1.25fr 1fr 1fr}.screen h3{font-size:29px}}
