@@ -166,6 +166,9 @@ function mount(router,pool,tools,generate){
      (s.dialogTrace??=[]).push(row);
      try{
       const raw=await generate(prompt,n,ids,row);
+      const out=JSON.parse(raw.replace(/^```(?:json)?|```$/gi,''));
+      row.shared=({1:'Último mensaje y temas públicos',5:'Conversación y citas comprobadas',6:'Procesos de 05, citas y solicitud',8:'Borrador, citas públicas y conversación'})[row.agent];
+      row.result=trim(out.correccion||out.propuesta||out.resumen_ejecutivo||out.motivo,360);
       row.ok=true;
       return raw;
      }catch(e){row.ok=false;throw e}

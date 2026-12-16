@@ -157,7 +157,7 @@ async function turn(action,extra={}){
 }
 function auditTrace(v){
  const c=v.correction;
- return '<details><summary>Registro de investigación · '+v.spent+' de '+v.limit+' acciones externas</summary><p>'+esc(costLabel(v.trace))+'</p>'+v.trace.map(e=>{
+ return '<details><summary>Registro de investigación · '+v.trace.filter(e=>e.target).length+' acciones externas</summary><p>'+esc(costLabel(v.trace))+'</p>'+v.trace.map(e=>{
  const u=e.usage;
  return '<article class=strip><b>'+esc((e.agent?'0'+e.agent+' · ':'')+e.stage)+'</b> · '+esc(e.ok?'completado':e.reason||'incompleto')+'<p>'+esc([e.target,e.shared,e.result].filter(Boolean).join(' · '))+'</p>'+(u?'<small>'+esc(e.model)+' · '+u.input+' entrada · '+u.output+' salida · '+(u.reasoning??'—')+' razonamiento · USD '+(u.estimatedUSD?.toFixed(6)??'sin medición')+'</small>':'')+'</article>';
  }).join('')+(c?'<h3>Revisión de propuesta</h3>'+[c.before,c.reason,c.after].map(x=>'<p>'+esc(x||'Sin detalle')+'</p>').join(''):'')+'</details>';

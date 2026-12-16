@@ -284,3 +284,19 @@ test('No asigna a la empresa el ejecutivo de otra organización aunque el modelo
  });
  assert.equal(r.lead,undefined);
 });
+
+test('La prescripción solicitada se contrasta sin atribuir una carencia a quien pregunta',async()=>{
+ const seen=[];
+ const a=await require('../urus-core/scan-factory').analyze({dialogue:'No lo sé',transcript:'No lo sé',prescribe:true},async(_,n,ids)=>{
+  seen.push(ids);
+  return JSON.stringify({
+   5:{resumen_ejecutivo:'No hay medición',procesos:[{nombre:'Entrega',cita:'No lo sé',friccion:'No miden'}]},
+   6:{propuesta:'Medir entregas'},
+   8:{resumen:'Medición por confirmar',propuesta:'Revisar primero las mediciones disponibles',procesos:[{riesgo:'Cobertura por comprobar',hipotesis:'Podrían faltar datos',cita:''}]}
+  }[ids[0]]);
+ });
+ assert.deepEqual(seen,[[5],[6],[8]]);
+ assert.equal(a.processes[0].cite,'');
+ assert.equal(a.summary,'Medición por confirmar');
+ assert.match(a.scope,/disponibles/);
+});
