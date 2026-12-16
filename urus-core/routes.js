@@ -86,6 +86,7 @@ module.exports = function osRouter({ pool, openai }) {
     }catch{res.sendStatus(503)}
   });
   require('./delivery').pilots(router,pool);
+  require('./world').mount(router,pool,Tools,generateFactoryText);
   router.use(require('./studio-auth'));
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.

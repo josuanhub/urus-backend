@@ -6,9 +6,7 @@ function mount(router,pool,tools){
   function route(fn){return async(req,res)=>{
     res.set('Cache-Control','no-store');
     try{
-      if(!ready)ready=pool.query(`CREATE TABLE IF NOT EXISTS os_business_scans(
-        id uuid NOT NULL,rev integer NOT NULL,doc jsonb NOT NULL,
-        saved_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(id,rev))`).catch(e=>{ready=null;throw e});
+      if(!ready)ready=ensureScans(pool).catch(e=>{ready=null;throw e});
       await ready;await fn(req,res);
     }catch{res.status(500).json({ok:false,error:'Expediente no disponible. Conserva la ventana abierta y reintenta.'})}
   }}
@@ -46,3 +44,8 @@ function mount(router,pool,tools){
   }));
 }
 module.exports={mount};
+
+function ensureScans(pool){return pool.query(`CREATE TABLE IF NOT EXISTS os_business_scans(
+        id uuid NOT NULL,rev integer NOT NULL,doc jsonb NOT NULL,
+        saved_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(id,rev))`)}
+module.exports.ensureScans=ensureScans;
