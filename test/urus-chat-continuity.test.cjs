@@ -7,15 +7,9 @@ process.env.URUS_CHAT_EMBEDDINGS='off';
 process.env.OPENAI_API_KEY='local-fixture';
 const calls=[],rows=[],queries=[];
 let fail=false;
-require.cache[require.resolve('openai')]={exports:{default:class{
-  chat={completions:{create:async ({messages})=>{
-    if(fail)throw Error('simulated outage');
-    calls.push(messages);
-    return {choices:[{message:{content:'Consejo'}}]};
-  }}};
-}}};
 require.cache[require.resolve('../urus-gateway')]={exports:{gatewayStatus:()=>({}),callModel:async({messages})=>{
   if(messages[0].content.startsWith('Extraes'))return '[]';
+  if(fail)throw Error("simulated outage");
   calls.push(messages);
   return 'Respuesta';
 }}};

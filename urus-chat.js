@@ -584,7 +584,11 @@ module.exports = function urusChatRouter(pool) {
         if(!["ORION","AURION","MIRA","VORLAN"].includes(agent)||message.length>6000)
           return res.status(400).json({ok:false,error:"Consulta de agente inválida."});
         try {
-          response=await require("./routes/controllers/moltbook.controller").consultPrivate(message,turns,agent);
+          response=await require("./routes/controllers/moltbook.controller").consultPrivate(message,turns,agent,
+            (system,input,max_tokens)=>callModel({
+              provider:URUS_CHAT_PROVIDER,model:URUS_CHAT_MODEL,temperature:0.2,max_tokens,
+              thinking:{type:"disabled"},messages:[{role:"system",content:system},{role:"user",content:input}]
+            }));
         } catch {
           return res.status(502).json({ok:false,error:"Orión no completó la consulta. Conservé tu mensaje en el editor."});
         }
@@ -645,7 +649,7 @@ module.exports = function urusChatRouter(pool) {
         ok: true, answer, session_id: sessionId, sesion_nueva: esNueva,
         herramientas: used, skills: skills.map((s) => s.name),
         memoria_central: core.length, memoria_relevante: relevantOnly.length, turnos_cargados: turns.length / 2,
-        agent, model_used: agent==="URUS"?`${URUS_CHAT_PROVIDER}/${URUS_CHAT_MODEL}`:"openai/"+(process.env.URUS_DEFAULT_MODEL||"gpt-4o-mini"),
+        agent, model_used: `${URUS_CHAT_PROVIDER}/${URUS_CHAT_MODEL}`,
       });
     } catch (e) {
       console.error("URUS_CHAT_ERROR", e.name);
