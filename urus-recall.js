@@ -234,7 +234,7 @@ function createRecall({ pool, embed, source = 'urus', coreMaxChars = 6000, log =
       ]);
       knowledge = kk;
       past = kp;
-      if (L.recent !== false && knowledge.length < 4) {
+      if (knowledge.length < 4) {
         const rec = await recentKnowledge({
           excludeIds: [...coreIds, ...knowledge.map((k) => k.id)],
           limit: 6 - knowledge.length,

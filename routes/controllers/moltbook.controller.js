@@ -354,7 +354,7 @@ async function runAutonomousCycle(seedInput = "") {
   };
 }
 
-async function buildOrionReply(userMessage, consultedAgents, privateModel) {
+async function buildOrionReply(userMessage, consultedAgents) {
   const consultedSummary = consultedAgents
     .map((a) => `${a.agent}:\n${a.insight}`)
     .join("\n\n");
@@ -420,11 +420,6 @@ ${consultedSummary || "No se consultaron agentes."}
 
 Ahora responde como ORION al humano.`;
 
-  if (privateModel) {
-    const answer = await privateModel(system+"\nEn esta consulta privada prioriza la última pregunta. Da una respuesta directa, sin atribuir análisis a nadie que no haya participado ni afirmar que realizaste acciones.",user,900);
-    if (!answer?.trim()) throw Error("Orión sin respuesta");
-    return answer.trim();
-  }
   try {
     const response = await openai.chat.completions.create({
       model: process.env.URUS_DEFAULT_MODEL || "gpt-4o-mini",
@@ -782,27 +777,7 @@ async function audit(req, res) {
   }
 }
 
-// Private consultation: never mirror personal messages into Moltbook history.
-async function consultPrivate(message, turns, requested, privateModel) {
-  if (reviewByURUS(message).status !== "approved") throw Error("Consulta no autorizada");
-  const available = ["AURION","MIRA","VORLAN"];
-  const names = requested === "ORION" ? pickConsultedAgents(message).slice(0,2) : [requested];
-  if (!names.every(name=>available.includes(name))) throw Error("Especialista desconocido");
-  const input = "Contexto de la conversación, solo como referencia: " + JSON.stringify(turns.slice(-6)) +
-    "\nResponde únicamente a esta petición actual: " + message;
-  const responses = await Promise.all(names.map(async agent=>{
-    try {
-      const insight=await privateModel(getAgentSystemPrompt(agent),input,380);
-      return {agent,insight:insight?.trim()};
-    } catch {return {agent,insight:null}}
-  }));
-  const valid=responses.filter(r=>r.insight);
-  if (!valid.length) throw Error("Sin consultas verificables");
-  const answer = await buildOrionReply(input,valid,privateModel);
-  return {answer,used:[...responses.map(r=>({tool:r.agent,ok:valid.includes(r)})),{tool:"ORION",ok:true}]};
-}
 module.exports = {
-  consultPrivate,
   health,
   agents,
   state,
