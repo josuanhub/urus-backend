@@ -22,16 +22,26 @@ requestAnimationFrame(paint);
 
 const $=el,esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let c={},notes='',links=[],qa=[],question='',report=null,talk=false,rec;
-let acceso=sessionStorage.getItem('urus')||prompt('Código de acceso')||'';sessionStorage.setItem('urus',acceso);const CONTACTO='';let solo=false,gaps=[],round=0;
+let acceso=sessionStorage.getItem('urus')||'';const CONTACTO='';let solo=false,gaps=[],round=0;
 function show(body){$('view').innerHTML='<section class=split><aside>'+'<div id=space>URUS<small>WORLD</small></div>'+'</aside><section class=box>'+body+'</section></section>';scrollTo(0,0)}
-function say(t){speechSynthesis?.cancel();if(talk){const u=new SpeechSynthesisUtterance(t);u.lang='es-PR';speechSynthesis.speak(u)}}
-async function ask(prompt,search){
- const body={model:'claude-sonnet-4-6',max_tokens:1000,messages:[{role:'user',content:prompt}]};
+function say(t){window.speechSynthesis?.cancel();if(talk&&window.speechSynthesis&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(t);u.lang='es-PR';speechSynthesis.speak(u)}}
+async function ask(texto,search){
+ const body={model:'claude-sonnet-4-6',max_tokens:1000,messages:[{role:'user',content:texto}]};
  if(search)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:solo?2:5}];
+ let aviso='Código de acceso de URUS Entrevista';
+ for(;;){
+ if(!acceso){
+  acceso=(window.prompt(aviso)||'').trim();
+  if(!acceso)throw Error('Acceso cancelado. Pulsa Intentar otra vez para introducir el código.');
+  if(!/^[\x20-\x7e]+$/.test(acceso)){acceso='';aviso='Copia solo el código, sin el enlace ni el título.';continue}
+ }
  const r=await fetch('/v1/entrevista',{method:'POST',headers:{'Content-Type':'application/json','x-urus-code':acceso},body:JSON.stringify(body)});
- const d=await r.json();if(!r.ok){if(r.status===401){sessionStorage.removeItem('urus');acceso=prompt('Código de acceso')||''}throw Error(d.error?.message||r.status)}
+ if(r.status===401){sessionStorage.removeItem('urus');acceso='';aviso='Código incorrecto. Introduce el código privado de Entrevista para continuar.';continue}
+ const d=await r.json();if(!r.ok)throw Error(d.error?.message||r.status);
+ sessionStorage.setItem('urus',acceso);
  for(const b of d.content)if(Array.isArray(b.content))for(const x of b.content)if(x.url&&links.length<8&&!links.some(l=>l.url===x.url))links.push({url:x.url,title:x.title});
  return d.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+ }
 }
 async function work(msg,fn){
  active=true;show('<h1>'+msg+'</h1><p>Esto puede tardar un poco.</p>');
@@ -82,7 +92,7 @@ function results(){
  say(report.resumen);
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('view').querySelector('.box').innerText);$('copy').textContent='Copiado'}catch{$('copy').textContent='Selecciona el texto para copiar'}};
 }
-$('voice').onclick=()=>{talk=!talk;$('voice').textContent=talk?'Silenciar':'Voz apagada';talk?say('Vamos a conocer tu empresa'):speechSynthesis?.cancel()};
+$('voice').onclick=()=>{talk=!talk;$('voice').textContent=talk?'Silenciar':'Voz apagada';talk?say('Vamos a conocer tu empresa'):window.speechSynthesis?.cancel()};
 $('restart').onclick=()=>location.reload();
 start();
 </script></html>
