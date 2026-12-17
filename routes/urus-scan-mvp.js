@@ -7,7 +7,7 @@ const hash=x=>crypto.createHash('sha256').update(String(x)).digest()
 const clean=(v,n=240)=>typeof v==='string'?v.replace(/[\x00-\x1f]/g,' ').trim().slice(0,n):''
 const mask=t=>/(?:[$€£]|\b(?:d[oó]lares|usd|euros|tarifas?|mensualidad|descuento|precios?)\b)/i.test(t)?'El alcance se revisará en una cotización personalizada.':t
 const ordered=r=>r&&Object.fromEntries(labels.map(k=>[k,r[k]]))
-const snapshot=row=>({company:row.business_profile.empresa,questions:row.business_processes,round:row.interview_history.length,answers:row.interview_history,report:ordered(row.diagnostic_findings),sources:row.verified_sources})
+const snapshot=row=>({solo:!!row.business_profile.solo,company:row.business_profile.empresa,questions:row.business_processes,round:row.interview_history.length,answers:row.interview_history,report:ordered(row.diagnostic_findings),sources:row.verified_sources})
 function pdf(row,res){
  const doc=new PDF({size:'A4',margin:52,info:{Title:'URUS Business Scan'}})
  res.attachment('URUS-Diagnostico.pdf');doc.pipe(res)
@@ -123,21 +123,21 @@ ALTER TABLE urus_mvp.business_commercial_dossiers ADD COLUMN IF NOT EXISTS deliv
  return res.json({rows:(await db(`select d.*,s.interview_history,s.verified_sources from ${D} d join ${S} s using(scan_id) order by requested_at desc limit 100`)).rows.map(({scan_id,...r})=>({...r,dossier_json:{...r.dossier_json,report:ordered(r.dossier_json.report)}}))})
  }
  if(op==='start'){
- const c={empresa:clean(v.company,100),web:clean(v.web,230),lugar:clean(v.town,110),objetivo:clean(v.goal,900)}
- const contact={name:clean(v.name,90),email:clean(v.email,180),phone:clean(v.phone,36)}
- if(!c.empresa||mask(c.empresa)!==c.empresa||!contact.name||!/^\S+@\S+\.\S+$/.test(contact.email)||v.consent!==true)return fail('Completa nombre, empresa, correo y autorización.')
+ const c={solo:v.solo===true,empresa:clean(v.company,100),web:clean(v.web,230),lugar:clean(v.town,110),objetivo:clean(v.goal,900)}
+ const contact={name:clean(v.name,90)||'Sin nombre'}
+ if(!c.empresa||mask(c.empresa)!==c.empresa||v.consent!==true)return fail('Revisa el nombre de la empresa y la autorización.')
  if(c.web&&!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(c.web))return fail('Usa una dirección web pública o deja el campo vacío.')
  await budget()
  let found=[]
  if(env.TAVILY_API_KEY)try{found=(await investigate(JSON.stringify(c)+'. ',env.TAVILY_API_KEY)).filter(a=>/^https?:\/\//i.test(a.url))}catch{}
  const ctx={empresa:c,fuentes:found.map((a,i)=>({n:i+1,url:a.url,texto:a.text.slice(0,950)}))}
- const a=await model(ctx,'Investiga según las fuentes. Separa homónimos y no atribuyas datos sin evidencia. Devuelve JSON {"notas":"síntesis de hechos y dudas, máximo 110 palabras","fuentes":[1],"preguntas":["..."]}. Usa solo índices verificados o lista vacía. Haz una o dos preguntas breves, específicas, sobre el último caso o el proceso real. Si la identidad es dudosa, aclárala. No pidas cálculos.')
- const notes=mask(clean(a.notas,1200)),questions=(Array.isArray(a.preguntas)?a.preguntas:[]).map(t=>mask(clean(t,260))).filter(Boolean).slice(0,2)
- if(!questions.length)questions.push('¿Qué ocurrió la última vez que intentaste resolverlo? Si estás comenzando, cuéntame qué te gustaría lograr primero.')
+ const a=await model(ctx,'Investiga según las fuentes. Separa homónimos y no atribuyas datos sin evidencia. Devuelve JSON {"notas":"síntesis de hechos y dudas, máximo 110 palabras","fuentes":[1],"preguntas":["..."]}. Usa solo índices verificados o lista vacía. Solo si falta algo decisivo, haz una pregunta breve sobre el último caso o proceso. Si basta la información devuelve preguntas vacías. No solicites contactos. Si la identidad es dudosa, aclárala. No pidas cálculos.')
+ const notes=mask(clean(a.notas,1200)),questions=(Array.isArray(a.preguntas)?a.preguntas:[]).map(t=>mask(clean(t,260))).filter(t=>t&&!/teléfono|whatsapp personal|tu correo electrónico|e-mail de contacto/i.test(t)).slice(0,1)
+
  const sources=found.flatMap((a,i)=>Array.isArray(a.fuentes)&&a.fuentes.includes(i+1)?[{url:a.url,title:mask(clean(a.title,130))}]:[])
  const token=crypto.randomBytes(32).toString('hex'),sid=hash(token).toString('hex')
  await db(`insert into ${S}(scan_id,business_profile,contact_information,public_research,verified_sources,business_processes,current_objective,consent_status) values($1,$2,$3,$4,$5,$6,$7,$8)`,[sid,c,contact,{notes},JSON.stringify(sources),JSON.stringify(questions),c.objetivo,{data_use_consent:true,contact_consent:false}])
- return res.json({token,company:c.empresa,notes,questions,round:0})
+ return res.json({token,solo:c.solo,company:c.empresa,notes,questions,round:0})
  }
  if(!/^[a-f0-9]{64}$/.test(v.token||''))return fail('Sesión inválida.',403)
  const sid=hash(v.token).toString('hex')
@@ -149,7 +149,7 @@ ALTER TABLE urus_mvp.business_commercial_dossiers ADD COLUMN IF NOT EXISTS deliv
  const history=[...row.interview_history,row.business_processes.map((question,i)=>({question,answer:clean(v.answers?.[i],850)||'No informado'}))]
  const context={empresa:row.business_profile,investigacion:row.public_research,fuentes:row.verified_sources,entrevista:history}
  let next=[],report=null
- if(v.finish!==true&&history.length<3){
+ if(!row.business_profile.solo&&v.finish!==true&&history.length<2&&history[0].some(h=>h.answer.length>12&&!/no (lo )?s[eé]|sin respuesta|no tengo/i.test(h.answer))){
  const q=await model(context,'Devuelve JSON {"preguntas":[]}. Si queda una duda decisiva que cambie la solución, incluye una sola pregunta nueva sobre el proceso. Si no sabe, dijo que es nuevo o ya hay evidencia suficiente, termina con lista vacía. Nunca pidas cifras calculadas.')
  next=(Array.isArray(q.preguntas)?q.preguntas:[]).map(t=>mask(clean(t,260))).filter(t=>t&&!history.flat().some(h=>h.question===t)).slice(0,1)
  }
@@ -169,7 +169,8 @@ ALTER TABLE urus_mvp.business_commercial_dossiers ADD COLUMN IF NOT EXISTS deliv
  if(!row.diagnostic_findings)return fail('Primero termina la entrevista.')
  if(op==='pdf')return pdf(row,res)
  if(op==='request'&&v.consent===true&&['quote','contact','diagnostic_share'].includes(v.type)){
- const c=row.business_profile,p=row.contact_information,report=row.diagnostic_findings
+ const c=row.business_profile,p={...row.contact_information,email:clean(v.email,180),phone:clean(v.phone,36)},report=row.diagnostic_findings
+ if(!/^\S+@\S+\.\S+$/.test(p.email))return fail('Revisa el correo electrónico.')
  const id=crypto.randomUUID()
  const saved=await db(`insert into ${D}(dossier_id,scan_id,contact_name,company_name,email,phone,location,website,main_objective,identified_problems,recommended_solutions,potential_benefits,pending_information,request_type,consent_to_contact,dossier_json)
  values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15) on conflict(scan_id) do nothing returning dossier_id`,[id,sid,p.name,c.empresa,p.email,p.phone,{town:c.lugar},c.web,c.objetivo,...[4,8,10,12].map(i=>JSON.stringify([report[labels[i]]])),v.type,{report,message:clean(v.message,750)}])
