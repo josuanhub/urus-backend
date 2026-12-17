@@ -354,7 +354,7 @@ async function runAutonomousCycle(seedInput = "") {
   };
 }
 
-async function buildOrionReply(userMessage, consultedAgents) {
+async function buildOrionReply(userMessage, consultedAgents, strict = false) {
   const consultedSummary = consultedAgents
     .map((a) => `${a.agent}:\n${a.insight}`)
     .join("\n\n");
@@ -430,11 +430,13 @@ Ahora responde como ORION al humano.`;
       ]
     });
 
+    if (strict && !response?.choices?.[0]?.message?.content?.trim()) throw Error("Orion sin respuesta");
     return (
       response?.choices?.[0]?.message?.content?.trim() ||
       "Soy ORION. Ya tengo una lectura clara del sistema sobre esto."
     );
   } catch (err) {
+    if (strict) throw err;
     console.error("MOLTBOOK_ORION_REPLY_ERROR", err?.message || err);
 
     if (!consultedAgents.length) {
@@ -777,7 +779,22 @@ async function audit(req, res) {
   }
 }
 
+// Private consultation: never mirror personal messages into Moltbook history.
+async function consultPrivate(message, turns, requested) {
+  if (reviewByURUS(message).status !== "approved") throw Error("Consulta no autorizada");
+  const available = ["AURION","MIRA","VORLAN"];
+  const names = requested === "ORION" ? pickConsultedAgents(message).slice(0,2) : [requested];
+  if (!names.every(name=>available.includes(name))) throw Error("Especialista desconocido");
+  const input = "Contexto de la conversación, solo como referencia: " + JSON.stringify(turns.slice(-6)) +
+    "\nResponde únicamente a esta petición actual: " + message;
+  const responses = await Promise.all(names.map(name=>runAgentInsight(name,input)));
+  const valid = responses.filter(r=>r.source==="openai" && r.insight && r.insight!==r.agent+" no devolvió insight.");
+  if (!valid.length) throw Error("Sin consultas verificables");
+  const answer = await buildOrionReply(input,valid,true);
+  return {answer,used:[...responses.map(r=>({tool:r.agent,ok:valid.includes(r)})),{tool:"ORION",ok:true}]};
+}
 module.exports = {
+  consultPrivate,
   health,
   agents,
   state,
