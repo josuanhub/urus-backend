@@ -6,13 +6,14 @@ const labels=['Resumen ejecutivo','Tu empresa','Cómo trabajan hoy','Oportunidad
 const hash=x=>crypto.createHash('sha256').update(String(x)).digest()
 const clean=(v,n=240)=>typeof v==='string'?v.replace(/[\x00-\x1f]/g,' ').trim().slice(0,n):''
 const mask=t=>/(?:[$€£]|\b(?:d[oó]lares|usd|euros|tarifas?|mensualidad|descuento|precios?)\b)/i.test(t)?'El alcance se revisará en una cotización personalizada.':t
-const snapshot=row=>({company:row.business_profile.empresa,questions:row.business_processes,round:row.interview_history.length,answers:row.interview_history,report:row.diagnostic_findings,sources:row.verified_sources})
+const ordered=r=>r&&Object.fromEntries(labels.map(k=>[k,r[k]]))
+const snapshot=row=>({company:row.business_profile.empresa,questions:row.business_processes,round:row.interview_history.length,answers:row.interview_history,report:ordered(row.diagnostic_findings),sources:row.verified_sources})
 function pdf(row,res){
  const doc=new PDF({size:'A4',margin:52,info:{Title:'URUS Business Scan'}})
  res.attachment('URUS-Diagnostico.pdf');doc.pipe(res)
  function heading(){doc.font('Helvetica-Bold').fillColor('#865e19').fontSize(11).text('URUS WORLD    /    BUSINESS SCAN                                    '+new Date(row.created_at).toISOString().slice(0,10)).moveDown()}
  heading();doc.fontSize(23).fillColor('#102e37').text(row.business_profile.empresa).moveDown(.6)
- for(const [title,body] of Object.entries(row.diagnostic_findings)){
+ for(const [title,body] of Object.entries(ordered(row.diagnostic_findings))){
  if(doc.y>670){doc.addPage();heading()}
  doc.font('Helvetica-Bold').fontSize(14).fillColor('#065b55').text(title).moveDown(.25)
  doc.font('Helvetica').fontSize(11).fillColor('#1e3344').text(body,{lineGap:3}).moveDown()
@@ -119,12 +120,12 @@ ALTER TABLE urus_mvp.business_commercial_dossiers ADD COLUMN IF NOT EXISTS deliv
  if(!env.URUS_ENTREVISTA_CODE||!crypto.timingSafeEqual(hash(req.get('x-urus-code')||''),hash(env.URUS_ENTREVISTA_CODE)))return fail('Código incorrecto.',403)
  if(v.retry)await notify(v.retry)
  if(['Nuevo','Contactado','En seguimiento','Cerrado'].includes(v.follow))await db(`update ${D} set follow=$2 where dossier_id=$1`,[v.id,v.follow])
- return res.json({rows:(await db(`select d.*,s.interview_history,s.verified_sources from ${D} d join ${S} s using(scan_id) order by requested_at desc limit 100`)).rows.map(({scan_id,...r})=>r)})
+ return res.json({rows:(await db(`select d.*,s.interview_history,s.verified_sources from ${D} d join ${S} s using(scan_id) order by requested_at desc limit 100`)).rows.map(({scan_id,...r})=>({...r,dossier_json:{...r.dossier_json,report:ordered(r.dossier_json.report)}}))})
  }
  if(op==='start'){
  const c={empresa:clean(v.company,100),web:clean(v.web,230),lugar:clean(v.town,110),objetivo:clean(v.goal,900)}
  const contact={name:clean(v.name,90),email:clean(v.email,180),phone:clean(v.phone,36)}
- if(!c.empresa||!contact.name||!/^\S+@\S+\.\S+$/.test(contact.email)||v.consent!==true)return fail('Completa nombre, empresa, correo y autorización.')
+ if(!c.empresa||mask(c.empresa)!==c.empresa||!contact.name||!/^\S+@\S+\.\S+$/.test(contact.email)||v.consent!==true)return fail('Completa nombre, empresa, correo y autorización.')
  if(c.web&&!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(c.web))return fail('Usa una dirección web pública o deja el campo vacío.')
  await budget()
  let found=[]
@@ -155,7 +156,7 @@ ALTER TABLE urus_mvp.business_commercial_dossiers ADD COLUMN IF NOT EXISTS deliv
  if(!next.length){
  const draft=await model(context,'Entrega JSON con exactamente estas claves y valores de texto plano de una o dos frases cada uno: '+JSON.stringify(labels)+'. Recomienda un piloto útil incluso sin web o métricas, con ejemplo cotidiano, decisión humana y requisitos. Distingue hipótesis de evidencia. No prometas integraciones activas. Sin cifras monetarias. Para impacto solo explica cómo medir. Si te sirve añade dos claves numéricas tareas_mes y minutos_tarea solo si se indicaron literalmente ambas cantidades en la entrevista.')
  report={}
- for(const label of labels){const t=clean(draft[label],850);if(!t)throw Error('incomplete');report[label]=mask(t)}
+ for(const label of labels){const t=clean(draft[label],850);if(!t)throw Error('incomplete');report[label]=mask(t.replace(/No se presentan cifras monetarias; se sugiere/g,'Se sugiere'))}
  const answers=history.flat().map(h=>h.answer).join(' ')
  const a=draft.tareas_mes,b=draft.minutos_tarea
  if([a,b].every(n=>Number.isInteger(n)&&n>0&&n<100000&&answers.split(/\D+/).includes(String(n)))){
