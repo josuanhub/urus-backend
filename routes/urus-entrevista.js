@@ -61,4 +61,7 @@ async function investigate(prompt, key) {
   return [...new Map(all.map(x => [x.url, { url: x.url, title: x.title || x.url,
     text: String(x.raw_content || x.content || '').slice(0, x.raw_content ? 3000 : 700) }])).values()].slice(0, 8);
 }
+if(process.env.RAILWAY_ENVIRONMENT_NAME==='studio-pruebas' && global.__URUS_DB__){
+ router.use('/scan',require('./urus-scan-mvp')(global.__URUS_DB__,investigate,post))
+}
 module.exports = router;
