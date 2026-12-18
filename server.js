@@ -372,6 +372,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use("/v1/moltbook", moltbookRoutes);
 app.use("/v1/decision", decisionRoutes);
 app.use("/v1/jarvis", require("./routes/jarvis.routes"));
+require("./urus-core/espejo")(app, pool, authRequired);
 app.use("/v1/urus", require("./urus-chat")(pool));
 app.use("/v1/urus", require("./urus-agents")(pool));
 app.use("/v1/os-brain", require("./urus-core/routes")({ pool, openai }));
