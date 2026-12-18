@@ -14,6 +14,7 @@ function credentials(){
 credentials();
 $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
 function logout(){
+ stopVoice();consent=false;$('checkout').close();$('pmFields').replaceChildren();
  jwt='';studio='';state={};draft=[];retry=null;mode='talk';
  $('wizard').close();$('fields').replaceChildren();$('login').reset();$('compose').reset();
  $('panel').replaceChildren();$('thread').replaceChildren();$('hint').textContent='';
@@ -24,14 +25,14 @@ $('exit').onclick=logout;
 window.addEventListener('pageshow',e=>{if(e.persisted)logout()});
 async function task(fn){
  if(busy)return;
- busy=true;notify('');
+ busy=true;stopVoice();notify('');
  const buttons=[...document.querySelectorAll('button:not(:disabled)')];
  buttons.forEach(b=>b.disabled=true);
  try{await fn()}catch(e){
   if(e.status===401){logout();notify('Verifica tu cuenta individual y la clave de Studio.')}
   else{
    const text=e.status===409?'Este registro cambió o el repaso aún no vence. Actualiza el espejo.':e.committed?'Los datos se guardaron. La respuesta de URUS no está disponible.':'No se pudo completar la solicitud. Revisa la conexión y vuelve a intentar.';
-   if($('wizard').open)$('step').textContent=text;else notify(text);
+   if($('checkout').open)$('pmStatus').textContent=e.status===409?'Cambió el día. Vuelve a abrir el cierre.':text;else if($('wizard').open)$('step').textContent=text;else notify(text);
   }
  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
@@ -53,6 +54,7 @@ async function api(path,method='GET',body,key){
 const base='/api/espejo/';
 async function refresh(){
  state=await api(base+'live');render();
+ $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:state.profile?.time_zone||'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
  const lead=$('thread').querySelector('p');if(lead&&state.priority)lead.textContent=state.priority.title;
 }
 $('refresh').onclick=()=>task(refresh);
@@ -73,8 +75,75 @@ $('login').onsubmit=e=>{
 function bubble(text,mine=false){
  const log=$('thread');log.append(el('div',text,mine?'bubble me':'bubble'));log.scrollTop=log.scrollHeight;
 }
+const checkoutFields={achievements:'Logros',pending:'Pendientes',leaks:'Fugas de tiempo o energía',
+ value_generated:'Valor generado',learning:'Aprendizaje del día',tomorrow_adjustment:'Ajuste para mañana'};
+const initiative=kind=>api(base+'initiatives/'+kind,'POST',{});
+async function morning(){
+ await refresh();
+ const data=await initiative('am');
+ const lines=[data.anchor||'Ancla de hoy'];
+ if(data.previous){
+  lines.push('Cierre de ayer · '+data.previous.local_day);
+  for(const [key,label] of Object.entries(checkoutFields))lines.push(label+': '+data.previous[key]);
+ }else lines.push('Sin cierre de ayer.');
+ lines.push('Para hoy',...moves().map((x,i)=>(i+1)+'. '+x));
+ bubble(lines.join('\n'));$('message').focus();
+}
+async function openCheckout(){
+ const data=await initiative('pm');
+ $('pmDate').textContent=data.local_day;
+ $('pmStatus').textContent=data.checkout?'Ya cerraste hoy. Puedes actualizar el registro.':'Si algo no aplica, escribe «Ninguno».';
+ $('pmFields').replaceChildren();
+ for(const [name,title] of Object.entries(checkoutFields)){
+  const label=el('label',title),input=el('textarea');
+  input.name=name;input.rows=2;input.required=true;input.maxLength=1200;
+  input.value=data.checkout?.[name]||'';
+  input.oninput=()=>input.setCustomValidity(input.value.trim()?'':'Escribe una respuesta.');
+  label.append(input);$('pmFields').append(label);
+ }
+ $('checkout').showModal();
+}
+$('cancelPM').onclick=()=>$('checkout').close();
+$('pm').onsubmit=e=>{
+ e.preventDefault();
+ const body={local_day:$('pmDate').textContent,...Object.fromEntries(new FormData(e.target))};
+ task(async()=>{
+  const saved=await api(base+'checkout','PUT',body);
+  $('checkout').close();$('pmFields').replaceChildren();
+  bubble('Cierre guardado · '+saved.local_day+'. Mañana retomaremos tus pendientes y tu ajuste en el Ancla AM.');
+  await refresh();
+ });
+};
+let recognition=null,consent=false;
+function stopVoice(){
+ const active=recognition;recognition=null;
+ if(active)active.abort();
+ $('voice').textContent='Dictar';$('voice').setAttribute('aria-pressed','false');
+}
+$('voice').onclick=()=>{
+ if(recognition){stopVoice();return}
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech||!window.isSecureContext){notify('Dictado no disponible aquí. Puedes escribir en el chat.');$('message').focus();return}
+ if(!consent&&!window.confirm('El navegador puede enviar audio a su servicio de reconocimiento. El texto queda como borrador hasta que lo envíes. ¿Activar el micrófono?'))return;
+ consent=true;notify('');
+ try{
+  const mic=recognition=new Speech();
+  mic.lang='es-PR';mic.continuous=false;mic.interimResults=false;
+  mic.onresult=e=>{
+   if(recognition!==mic)return;
+   const input=$('message');
+   input.value=(input.value+' '+e.results[0][0].transcript).trim().slice(0,input.maxLength);
+   input.focus();
+  };
+  mic.onerror=()=>{if(recognition===mic){stopVoice();notify('No se pudo dictar. Puedes seguir escribiendo.')}};
+  mic.onend=()=>{if(recognition===mic)stopVoice()};
+  mic.start();$('voice').textContent='Detener';$('voice').setAttribute('aria-pressed','true');
+ }catch{stopVoice();notify('Dictado no disponible. Sigue por texto.')}
+};
+window.addEventListener('pagehide',stopVoice);
+
 const hints={talk:'',am:'Escribe tu intención para hoy.',decision:'Describe la decisión, las alternativas y lo que está en juego.',
- idea:'Escribe una idea breve para aparcarla.',close:'Borrador de cierre en el chat. El cierre definitivo estará disponible en la Fase 5.'};
+ idea:'Escribe una idea breve para aparcarla.'};
 function select(next){
  mode=next;$('hint').textContent=hints[next];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===next));
@@ -82,9 +151,9 @@ function select(next){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  const next=b.dataset.mode;
  if(next==='mirror'){$('mirror').focus();$('mirror').scrollIntoView({block:'start'});return}
+ if(next==='close'){task(openCheckout);return}
  select(next);
- if(next==='am')bubble([state.profile?.daily_anchor||'Ancla de hoy',...moves().map((x,i)=>(i+1)+'. '+x)].join('\n'));
- if(next==='close')bubble('¿Qué lograste, qué quedó pendiente y qué ajustarás mañana? Este es un borrador.');
+ if(next==='am'){task(morning);return}
  $('message').focus();
 });
 $('message').onkeydown=e=>{
@@ -95,7 +164,7 @@ $('compose').onsubmit=e=>{
  const raw=$('message').value.trim();
  if(!raw)return;
  task(async()=>{
-  const prefix={idea:'Idea: ',decision:'Decisión: ',am:'Recuerda: ',close:'Borrador de cierre: ',talk:''}[mode];
+  const prefix={idea:'Idea: ',decision:'Decisión: ',am:'Recuerda: ',talk:''}[mode];
   const message=prefix+raw;
   if(retry?.message!==message)retry={message,key:crypto.randomUUID()};
   $('message').readOnly=true;notify('URUS está procesando tu mensaje…');
