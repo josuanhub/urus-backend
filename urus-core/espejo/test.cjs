@@ -14,6 +14,7 @@ async function main(){
  CREATE TABLE public.os_operator_direction(rev integer PRIMARY KEY,doc jsonb,saved_at timestamptz DEFAULT now());
  INSERT INTO public.os_operator_direction(rev,doc) VALUES(1,'{"goal":"privado"}')`);
  await db.exec(read('001_urus_espejo'));
+ await db.exec(read('003_learning'));
  await db.exec(read('preview'));
  const countSql=read('check').split('todos deben dar cero.')[1];
  const before=(await db.query(countSql)).rows;
@@ -23,7 +24,7 @@ async function main(){
  assert.deepEqual(counts.rows[0],{accounts:0,profiles:0});
  await db.query("INSERT INTO public.users(id,email,password_hash) VALUES($1,'a','!'),($2,'b','!')",[a,b]);
  await assert.rejects(run(pool,a),e=>e.status===503);
- await db.exec('CREATE ROLE espejo_app;'+read('grants')+'SET ROLE espejo_app;');
+ await db.exec('CREATE ROLE espejo_app;'+read('grants')+read('003_grants')+'SET ROLE espejo_app;');
  await db.exec(read('check').split('-- Para validar')[0].split('-- Después')[1].split('\n').slice(1).join('\n'));
  const message='Construí 2 horas con claridad energía 4 retorno 8; Idea: otra app; Decisión: piloto 12 meses (USD) tomar: 1/2/3 omitir: 0/1/2; Vi videos 30 minutos por fatiga';
  const state=await run(pool,a,{message,requestId:key});
@@ -55,6 +56,7 @@ async function main(){
  await routes.live({...req,user:null},res);
  assert.equal(res.code,401);
  assert.equal((await run(pool,b)).recent.length,0);
+ await require('./learning.test.cjs')(db,pool,a,b);
  await db.exec('RESET ROLE');
  assert.equal((await db.query('SELECT * FROM public.os_operator_direction')).rows.length,1);
  console.log('OK: seed rollback, preview, roles, RLS, days 1/7/8, extraction, replay, handlers');
