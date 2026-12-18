@@ -29,3 +29,39 @@ El extractor local produce objetos kind, quote, data y confidence. Las puntuacio
 sql/preview.sql solo lee la última revisión del operador en una transacción de lectura del mantenedor. No hay vínculo de propietario en la tabla. Antes de migrar hay que comprobar titularidad y fecha, revisar cada candidato y conservar la revisión de origen. No se publica ninguna ruta de importación.
 
 Ejecutar node urus-core/espejo/test.cjs con @electric-sql/pglite 0.6.3 disponible para pruebas locales. No se añade al runtime. La prueba usa PGlite y simula pool, cuenta y respuesta de modelo. En staging verificar además que clave Studio sola, JWT ausente o vencido y JWT sin clave Studio den 401, que dos cuentas vean datos distintos y que los chats anteriores y /v1/os-brain/direction sigan respondiendo. La integración real con Railway, login y proveedores queda pendiente.
+
+## Fase 3 · aprendizaje aplicado
+
+En una copia de revisión con el esquema de fase 1 y permisos de fase 2, ejecutar **sql/003_learning.sql** una vez como migrador y luego **sql/003_grants.sql** con el rol real. No ejecutar seed en producción. No se añaden tareas programadas ni se altera el historial de Mi Día. Los permisos nuevos permiten inserciones en las cinco tablas de esta fase y actualizaciones únicamente en las columnas explícitas. Verificarlos con information_schema.column_privileges. Se conservan las políticas RLS y las claves compuestas.
+
+Las rutas siguientes llevan el prefijo /api/espejo y la misma autenticación doble de fase 2. No enviar user_id. Las operaciones de escritura y la preparación de la lección adquieren el mismo bloqueo transaccional por usuario que el chat.
+
+| Método y ruta | Entrada o salida |
+|---|---|
+| GET /goals | goals, una cascada activa completa. Si hay varias, elige la próxima acción con vencimiento más cercano, desempata por creación e ID. |
+| PUT /goals | Reemplaza los títulos y fechas de la cascada seleccionada conservando sus IDs. Si no existe una completa inicia los siete niveles y el perfil. No borra ramas anteriores. |
+| GET /live | Prepara una sola lección por día local al consultar. Expone goals, priority, lesson, active_habits, next_review y learning_status. |
+| PATCH /habits/:id | Usar lesson.habit_id. Cuerpo {"status":"accepted"}, {"status":"modified","modified":"Anotar un costo antes de cotizar"} o {"status":"discarded"}. |
+| POST /reviews/:id | Usar lesson.review_id o next_review.id si due es verdadero. Cuerpo {"applied":true,"minutes":18} o {"applied":false}. Devuelve practice y next_review de esa lección. |
+
+Ejemplo de PUT /api/espejo/goals
+
+```json
+{"goals":[
+ {"level":"vision","title":"Independencia económica"},
+ {"level":"five_year","title":"Vivir de URUS"},
+ {"level":"annual","title":"Validar el servicio"},
+ {"level":"90_days","title":"Piloto Business Scan"},
+ {"level":"weekly","title":"Presentar la propuesta"},
+ {"level":"today","title":"Preparar la reunión"},
+ {"level":"next_action","title":"Validar con Santiago el costo del problema"}
+]}
+```
+
+Enviar los siete niveles en orden. target_date admite AAAA-MM-DD o null. Puede reutilizarse la respuesta de GET /goals. Editar un título mantiene la identidad del objetivo y actualiza el texto de aplicación al leer. Sin una rama completa se devuelve needs_goals. Si ya hay una lección anterior para otro objetivo o sin dueño de meta, existing_lesson_other_goal evita reasignarla o duplicarla durante ese día.
+
+La biblioteca utiliza reglas locales, patrones de los últimos siete días, acción, misión y práctica. No llama a modelos. El contenido queda fijado en la primera lectura de cada día. La primera entrada de la cola permite informar la aplicación de inmediato. Un éxito sube un nivel y duplica el intervalo entre 2 y 90 días. Un fallo explícito baja un nivel y vuelve a un día. La dificultad se limita a 1–10. Una respuesta ausente continúa pendiente. Las repeticiones ya respondidas o prematuras devuelven 409. Un ID de otro usuario devuelve 404.
+
+Las proyecciones representan un escenario de constancia, no una medición de capacidad. El índice inicial de práctica es cero. Cada día practicado cierra el 1% de la distancia hasta 100 una sola vez por habilidad. Se acumulan minutos declarados. Si f es la fracción de días practicados en los últimos 30, el índice simulado a n días es 100 − (100 − índice actual) × 0.99^(n × f). Horizontes de 30, 90, 365 y 1826 días. El primer mes usa una ventana completa, por lo que las proyecciones iniciales son conservadoras. El alta de una habilidad sin práctica cuenta como base cero en la media.
+
+Ejecutar node urus-core/espejo/test.cjs con PGlite disponible. Incluye learning.test.cjs, usa JWT ya simulado en los handlers y no llama a proveedores externos. La prueba de cambio de día mueve únicamente fechas de los datos temporales en memoria.
