@@ -1,5 +1,29 @@
 'use strict';
 // Paráfrasis para ejercicios, sin citas ni predicciones financieras.
+// Operadores y Gobernadores de Alto Nivel. Solo la primera ficha adapta
+// The Algorithm de Elon Musk. Las demás son ejercicios de gestión de URUS.
+const operators=[
+ ['Primeros principios · The Algorithm de Elon Musk','Simplificación operativa',
+ 'Cuestiona el requisito, elimina lo innecesario, simplifica lo que queda, acelera y solo entonces automatiza.',
+ 'Dibuja un proceso de tu meta. Identifica quién exige cada paso y por qué. En una copia, retira uno redundante, simplifica otro y compara tiempos. Anota qué automatizarías si la calidad se mantiene.',
+ 'Antes de automatizar, comprueba qué paso puedes eliminar sin perder controles.',/the algorithm|elon musk|requisito|eliminar pasos|simplifica|automatiza/i],
+ ['Time-blocking extremo · un cuello de botella','Asignación de tiempo',
+ 'Reserva el primer bloque para la restricción que impide avanzar al resto. Elige una salida verificable.',
+ 'Identifica la entrega que está esperando otra persona. Dedica dos minutos a definir “listo”, diez a desbloquearla y tres a verificar el resultado.',
+ 'Antes de abrir mensajes, bloquea un tramo para el obstáculo principal.',/time.?blocking|cuello de botella|bloque de tiempo|desbloque|bloqueo operativo/i],
+ ['Física de la ejecución · avance del activo','Progreso medible',
+ 'El esfuerzo consume tiempo. El progreso cambia algo comprobable en el activo que construyes.',
+ 'Elige un indicador del activo, como pruebas superadas o propuestas listas. Registra el valor inicial, cambia una sola pieza y vuelve a medir. Si no cambió, anota qué te frenó.',
+ 'Cierra cada bloque con evidencia del antes y el después.',/activo|progreso medible|esfuerzo|avance medible|ejecución extrema/i],
+ ['Estándar de gobernador · reversibilidad','Gobierno propio',
+ 'Bajo incertidumbre, distingue un ensayo reversible de un compromiso difícil de deshacer. Ajusta el tiempo de análisis al riesgo.',
+ 'Escribe el costo en dinero y horas de revertir la decisión. Si es bajo, diseña una prueba con límite y fecha. Si es alto, registra el peor caso, la evidencia faltante y cuándo revisarás en frío.',
+ 'Antes de comprometer capital o tiempo, define el límite de pérdida y la salida.',/reversible|incertidumbre|gobernador|gobierno propio|asignación de capital|irreversib/i],
+ ['Apalancamiento · arquitectura de equipos y sistemas','Delegación y sistemas',
+ 'Reserva el criterio humano para las excepciones. Una regla clara permite delegar trabajo repetido con supervisión.',
+ 'Elige una tarea repetitiva. Define entrada, responsable, regla, resultado y cuándo escalar. Simula un caso normal y una excepción. Compara tiempo liberado con costo de mantenimiento.',
+ 'Al repetir una tarea, documenta la regla y quién revisa las excepciones.',/apalancamiento|equipo|delegar|delegación|repetitiv|arquitectura de sistemas/i]
+];
 const library=[
  ['Primeros principios','Análisis','Separa lo comprobado de los supuestos antes de diseñar una solución.',
  'Anota tres hechos, identifica una suposición y diseña una prueba pequeña.',
@@ -15,13 +39,15 @@ const library=[
  'Silencia las alertas al comenzar el bloque.',/fatigue|flujo|concentra|consumption/i],
  ['Criterio financiero · costo de oportunidad','Decisión financiera','Compara dos usos del mismo tiempo considerando costos y cobros verificables.',
  'Compara dos alternativas. Anota tiempo, costo y cobro esperado, y marca lo desconocido.',
- 'Antes de comprometer horas, registra qué alternativa dejas pasar.',/venta|vender|ingreso|financ|precio|cobr|sold/i]
+ 'Antes de comprometer horas, registra qué alternativa dejas pasar.',/venta|vender|ingreso|financ|precio|cobr|sold/i],
+ ...operators
 ];
 function choose(profile,goals,patterns,skill,previous){
  const signals=[patterns,goals.at(-1).title,profile.primary_mission,skill,goals[2].title];
  const ranked=library.map(([principle,name,explanation,exercise,habit,match],i)=>({
   principle,skill:name,explanation,exercise,habit,
   weight:signals.reduce((n,x,j)=>n+(x && match.test(x)?6-j:0),0)
+    +(i>=library.length-operators.length && match.test(goals.at(-1).title)?2:0)
     +(i===((profile.day_number-1)%library.length)?1:0)-(previous===principle?20:0)
  }));
  const {weight,...card}=ranked.sort((a,b)=>b.weight-a.weight)[0];
