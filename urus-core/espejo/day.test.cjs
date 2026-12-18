@@ -1,4 +1,6 @@
 'use strict';
+process.env.ESPEJO_DAILY_CALLS='8';
+process.env.ESPEJO_DAILY_TOKENS='16000';
 const {PGlite}=require('@electric-sql/pglite');
 const express=require('express');
 const puppeteer=require('puppeteer-core');
@@ -7,23 +9,26 @@ const {randomUUID}=require('node:crypto');
 const db=new PGlite(),app=express(),uid=randomUUID();
 const read=f=>fs.readFileSync(__dirname+'/sql/'+f+'.sql','utf8');
 const pool={connect:async()=>({query:(...a)=>db.query(...a),release(){}})};
+const second=randomUUID();
 let server,browser,calls=0,invalid=0,requests=0,expire=false;
 async function test(){
  await db.exec('CREATE TABLE public.users(id uuid PRIMARY KEY,email text);INSERT INTO public.users VALUES(\''+uid+'\',NULL);CREATE ROLE espejo_app;'+
- read('001_urus_espejo')+read('003_learning')+read('grants')+read('003_grants')+'SET ROLE espejo_app;');
+ read('001_urus_espejo')+read('003_learning')+read('005_daily')+read('grants')+read('003_grants')+read('005_grants')+'SET ROLE espejo_app;');
+ await db.exec(`RESET ROLE; INSERT INTO public.users VALUES('${second}',NULL); SET ROLE espejo_app;`);
  app.use(express.json(),express.static(__dirname+'/../../public'));
- app.post('/v1/auth/login',(_,res)=>res.json({token:'demo-jwt'}));
+ app.post('/v1/auth/login',(req,res)=>res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
  const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async()=>{calls++;return 'Respuesta de prueba'});
  app.use('/api',(req,res,next)=>{
   requests++;
-  if(req.headers.authorization!=='Bearer demo-jwt'||req.headers['x-studio-password']!=='demo-key'){invalid++;return res.sendStatus(401)}
+  if(!['Bearer demo-jwt','Bearer second-jwt'].includes(req.headers.authorization)||req.headers['x-studio-password']!=='demo-key'){invalid++;return res.sendStatus(401)}
   if(expire)return res.status(401).json({});
-  req.user={id:uid,email:'demo@example.invalid'};next();
+  req.user={id:req.headers.authorization==='Bearer demo-jwt'?uid:second,email:'demo@example.invalid'};next();
  });
  app.get('/api/espejo/live',routes.live);
  app.get('/api/espejo/goals',routes.goals);
  app.put('/api/espejo/goals',routes.saveGoals);
  app.post('/api/chat',routes.chat);
+ app.put('/api/espejo/checkout',routes.checkout);app.post('/api/espejo/initiatives/:kind',routes.initiative);
  app.patch('/api/espejo/habits/:id',routes.habit);
  app.post('/api/espejo/reviews/:id',routes.review);
  server=app.listen(0,'127.0.0.1');
@@ -37,11 +42,17 @@ async function test(){
   await page.waitForFunction(t=>Array.from(document.querySelectorAll('button')).some(b=>b.innerText===t&&b.offsetWidth&&!b.disabled),{},text);
   await page.evaluate(t=>Array.from(document.querySelectorAll('button')).find(b=>b.innerText===t&&b.offsetWidth&&!b.disabled).click(),text);
  };
+ await page.evaluateOnNewDocument(()=>{window.SpeechRecognition=window.webkitSpeechRecognition=undefined});
  await page.goto('http://127.0.0.1:'+server.address().port+'/brain/espejo/');
  await page.type('#email','demo@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
  await click('Entrar a Mi día →');await wait('Definir mis objetivos');
  assert.equal(calls,0);
  await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
+ await wait('Día 1');
+ for(let i=2;i<=7;i++){
+  await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
+  await click('Actualizar ↻');await wait('Día '+i+'  ·  Calibración'.replaceAll('  ',' '));
+ }
  await click('Definir mis objetivos →');await page.waitForSelector('dialog[open] input');
  for(const group of [['Autonomía','Negocio propio'],['Ventas','Piloto URUS','Presentar demo'],['Preparar la reunión','Validar el costo con Santiago']]){
   const fields=await page.$$('#fields input');
@@ -50,6 +61,8 @@ async function test(){
   await click(group.length===2&&group[0]==='Preparar la reunión'?'Guardar objetivos':'Continuar →');
  }
  await wait('3 movimientos de hoy');await wait('Calibración de 7 días');
+ await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
+ await click('Actualizar ↻');await wait('Día 8 · Operación');
  await click('Capturar idea');await page.type('#message','Nueva aplicación');await click('↑');await wait('Idea aparcada.');
  await click('Aceptar');await wait('Hábitos activos');
  await click('Modificar');await page.type('#panel input[aria-label]',' cada lunes');await click('Guardar hábito');
@@ -61,18 +74,38 @@ async function test(){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('#mirror').scrollWidth<=document.querySelector('#mirror').clientWidth));
   if(process.env.DAY_SHOTS)await page.screenshot({path:'/tmp/day'+width+'.png',fullPage:true});
  }
- await db.exec(`RESET ROLE; UPDATE espejo.users SET calibration_days=0;
+ await db.exec(`RESET ROLE;
  UPDATE espejo.review_spaced_queue SET due_at=now()-interval '2 hours' WHERE reviewed_at IS NULL; SET ROLE espejo_app;`);
  await click('Actualizar ↻');await wait('Operación');
  await click('Marcar repaso');await page.waitForFunction(()=>!document.body.innerText.includes('Marcar repaso'));
- await click('Cerrar mi día');await wait('borrador');
- await click('Comenzar mi día · Ancla AM');await wait('Ancla de hoy');
+ await page.evaluate(()=>{window.confirm=()=>true});
+ await click('Dictar');await wait('Dictado no disponible');
+ await page.evaluate(()=>{window.SpeechRecognition=class{
+  start(){this.onresult({results:[[{transcript:'Dictado de prueba'}]]});this.onend()}
+  abort(){}
+ }});
+ await click('Dictar');assert.equal(await page.$eval('#message',x=>x.value),'Dictado de prueba');
+ await page.$eval('#message',x=>x.value='');
+ await click('Cerrar mi día');await page.waitForSelector('#checkout[open] textarea');
+ const notes=['Demo realizada','Enviar propuesta','Redes','Cotización','Validar','Primero llamar'];
+ const fields=await page.$$('#pmFields textarea');
+ assert.equal(fields.length,6);
+ for(const [i,text] of notes.entries())await fields[i].type(text);
+ await click('Guardar cierre');await wait('Cierre guardado');
+ await db.exec('RESET ROLE; UPDATE espejo.daily_checkouts SET local_day=local_day-1; SET ROLE espejo_app;');
+ await click('Comenzar mi día · Ancla AM');await wait('Ancla de hoy');await wait('Cierre de ayer');for(const note of notes)await wait(note);
  await click('Chequear decisión');await wait('alternativas');
  await click('Ver mi espejo');
  const n=requests;await new Promise(r=>setTimeout(r,400));assert.equal(requests,n);
  assert.equal(invalid,0);assert.equal(calls,1);
  expire=true;await click('Actualizar ↻');await wait('Verifica tu cuenta');
  assert.equal(await page.$eval('#thread',x=>x.textContent),'');
+ expire=false;
+ await page.type('#email','second@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
+ await click('Entrar a Mi día →');await wait('Definir mis objetivos');
+ await click('Comenzar mi día · Ancla AM');await wait('Sin cierre de ayer.');
+ assert.ok(!(await page.$eval('body',x=>x.innerText)).includes('Santiago'));
+ assert.equal(invalid,0);assert.equal(calls,1);
  assert.deepEqual(errors,[]);
  console.log('OK: browser, handlers, PGlite, goals, idea, habits, review, session, desktop/mobile. LLM mock calls:',calls);
 }
