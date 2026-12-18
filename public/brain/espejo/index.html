@@ -22,7 +22,7 @@
 <button data-mode="decision">Chequear decisión</button><button data-mode="idea">Capturar idea</button>
 <button data-mode="mirror">Ver mi espejo</button><button data-mode="close">Cerrar mi día</button></nav>
 <div id="thread" role="log" aria-label="Conversación"></div>
-<form id="compose"><textarea required id="message" aria-label="Mensaje para URUS" placeholder="Escribe aquí…" maxlength="3980" rows="2"></textarea><button class="primary" aria-label="Enviar mensaje">↑</button></form>
+<form id="compose"><button type="button" id="voice" aria-pressed="false">Dictar</button><textarea required id="message" aria-label="Mensaje para URUS" placeholder="Escribe aquí…" maxlength="3980" rows="2"></textarea><button class="primary" aria-label="Enviar mensaje">↑</button></form>
 <div id="hint"></div>
 </section>
 <section class="mirror box" id="mirror" tabindex="-1">
@@ -32,5 +32,9 @@
 </main>
 <dialog id="wizard"><form id="goals"><div class="heading"><small id="step"></small><button type="button" id="cancel">Cerrar</button></div>
 <h2 id="question"></h2><div id="fields"></div><div class="heading"><button type="button" id="back">Atrás</button><button class="primary" id="next">Continuar →</button></div></form></dialog>
+<dialog id="checkout" aria-labelledby="pmTitle"><form id="pm">
+<div class="heading"><small id="pmDate"></small><button type="button" id="cancelPM">Cancelar</button></div>
+<h2 id="pmTitle">Cerrar mi día</h2><p id="pmStatus" role="status"></p>
+<div id="pmFields"></div><button class="primary">Guardar cierre</button></form></dialog>
 <script src="day.js"></script>
 </html>
