@@ -55,9 +55,13 @@ async function test(){
  window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}}});
  await page.goto('http://127.0.0.1:'+server.address().port+'/brain/espejo/');
  await wait('¿Qué quieres resolver hoy?');
+ if(process.env.DAY_SHOTS)await page.screenshot({path:'/tmp/first.png',fullPage:true});
+ await page.click('#steps .step');
+ await page.click('#recover');await page.click('#skip');
+ assert.equal(await page.$eval('#count',x=>x.textContent),'1 / 3');
  await click('Escuchar');assert.ok(await page.evaluate(()=>window.spoken.includes('resolver')));
  await click('Mis objetivos');await click('Conseguir mi primer cliente');await click('Conseguir una reunión');
- await click('Usar ese paso');await wait('Guardar plan');
+ await click('Usar ese paso');await wait('Usar plan ahora');
  assert.equal(requests,0);
  await page.reload();await wait('¿Qué quieres resolver hoy?');
  const original='URUS, analiza mi situación actual. Quiero conseguir mi primer cliente y generar ingresos. Hazme una pregunta a la vez, identifica qué me está frenando y dirige mi día.';
@@ -75,9 +79,12 @@ async function test(){
  await click('● Grabar');assert.equal(await page.$eval('#message',x=>x.value),original);
  await click('↑');await wait('¿ya tienes a alguien');
  assert.equal(requests,0);assert.ok(!(await page.$eval('#thread',x=>x.innerText)).includes('URUS, analiza'));
- await click('Continuar con DeepSeek');
+ await page.click('#steps .step');
+ await click('Entrar para usar DeepSeek');
  await page.type('#email','demo@example.invalid');await page.type('#password','incorrecta');await page.type('#key','demo-key');
  await click('Entrar a Mi día →');await wait('Correo o contraseña personal incorrectos');
+ await page.click('#continueLocal');assert.equal(await page.$eval('#count',x=>x.textContent),'1 / 3');
+ await click('Entrar para usar DeepSeek');await page.type('#email','demo@example.invalid');
  await click('Crear mi cuenta');await page.type('#password','test-demo-123');
  await click('Crear cuenta y entrar →');await wait('Enviar ahora');
  assert.equal(await page.$eval('#message',x=>x.value),original);
@@ -153,7 +160,7 @@ async function test(){
  await frame.waitForSelector('#email');
  assert.equal(await frame.$eval('#keyLabel',x=>x.hidden),true);
  await frame.type('#email','demo@example.invalid');await frame.type('#password','demo');
- await frame.click('#submitLogin');await frame.waitForSelector('main:not([hidden])');
+ await frame.click('#submitLogin');await frame.waitForSelector('#exit:not([hidden])');
  await page.click('#dayAgenda');await page.waitForSelector('#desk[open]');
  await page.click('#dismiss');await page.click('#dayBack');await page.click('#daily');
  assert.equal(await frame.$eval('main',x=>x.hidden),false);

@@ -318,15 +318,18 @@ aside .out{align-self:flex-start}
 @media(max-width:760px){#desk .routineGrid{grid-template-columns:1fr}#desk .askrow{position:static}#desk .routineGrid>div{padding:13px}}
 </style>
 <style>
-#personalDay{padding:0;width:min(1480px,98vw);height:96dvh;max-height:98dvh;max-width:98vw;background:#080e15;border:1px solid #354854;border-radius:18px;color:#eef6fa}
-#personalDay::backdrop{background:#03090ee0}
-#personalDay .daybar{height:56px;padding:0 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #283440}
-#personalDay .daybar strong{margin-right:auto}
-#personalDay iframe{display:block;border:0;width:100%;height:calc(100% - 56px)}
-@media(max-width:580px){#personalDay .daybar strong{display:none}#personalDay .daybar{justify-content:space-between}}
+#personalDay{box-sizing:border-box;padding:0;width:100vw;height:100dvh;max-height:100dvh;max-width:100vw;background:#080c12;border:0;color:#f4f5f7}
+#personalDay::backdrop{background:#080c12}
+#personalDay .daybar{height:58px;padding:0 4vw;display:flex;align-items:center;gap:18px;border-bottom:1px solid #ffffff15}
+#personalDay .daybar strong{margin-right:auto;letter-spacing:.12em;font-size:13px}
+#personalDay .daybar strong span{color:#eec489}
+#personalDay .daybar button{background:transparent;color:#d4d7db;border:0;padding:8px;font:14px system-ui}
+#personalDay .daybar button:hover{color:#ffd394}
+#personalDay iframe{display:block;border:0;width:100%;height:calc(100% - 58px)}
+@media(max-width:560px){#personalDay .daybar{gap:4px;justify-content:space-between}#personalDay .daybar strong{display:none}#personalDay .daybar button{font-size:13px}}
 </style>
 <dialog id="personalDay" aria-label="Mi día">
- <div class="daybar"><strong>URUS Brain</strong><button class="btn ghost" id="dayAgenda">Agenda y recordatorios</button><button class="btn ghost" id="dayBack">Volver a Brain</button></div>
+ <div class="daybar"><strong><span>◈ URUS</span> &nbsp; BRAIN</strong><button class="btn ghost" id="dayAgenda">Agenda y recordatorios</button><button class="btn ghost" id="dayBack">Volver a Brain</button></div>
 </dialog>
 <dialog id="desk" aria-labelledby="deskTitle">
 <header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
