@@ -248,7 +248,10 @@
       recognition = null;
       controls();
       draft("");
-      if (window.handsFree && chatCommand(final)) return listenAgain();
+      if (window.handsFree && chatCommand(final)) {
+        if (!busy) listenAgain();
+        return;
+      }
       if (!window.handsFree) screenView("chat");
       if (
         window.handsFree &&

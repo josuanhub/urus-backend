@@ -112,10 +112,28 @@ const assert = require("node:assert/strict"),
       }
       await send();
       assert.equal(seen.memory.length, 1);
+      const firstThread = await page.evaluate(
+        () => sessionStorage.shadowThread,
+      );
       await page.reload();
+      await page.waitForSelector("#home:visible");
+      assert.equal(await page.isVisible("#transcript"), false);
+      assert.equal(await page.locator("#turns article").count(), 1);
+      await page.click("#seeChat");
+      await page.fill(
+        "#sideText",
+        "Tráeme el chat de vuelta de lo que hablábamos",
+      );
+      await page.press("#sideText", "Enter");
+      assert.equal(await page.locator("#turns article").count(), 1);
+      assert.equal(await page.inputValue("#sideText"), "");
+      await page.click("#hideChat");
       await page.click("#menu");
       await page.click("#past");
-      await page.click("text=hola");
+      await page.fill("#panel input:first-of-type", "ausente999");
+      await page.waitForSelector('#panel p:has-text("Sin coincidencias")');
+      await page.fill("#panel input:first-of-type", "respuesta de prueba");
+      await page.click('#panel button:has-text("hola")');
       await page.waitForSelector("#log article");
       page.on("dialog", (d) => d.accept());
       await page.click("#menu");
@@ -138,6 +156,21 @@ const assert = require("node:assert/strict"),
       await page.click("#decision .accent");
       await page.waitForSelector("#chat:visible");
       await page.reload();
+      await page.click("#menu");
+      await page.click("#menu");
+      await page.click("#seeChat");
+      await page.fill("#sideText", "Abre la conversación anterior");
+      await page.press("#sideText", "Enter");
+      await page.waitForFunction(
+        (id) => sessionStorage.shadowThread === id,
+        firstThread,
+      );
+      await page.reload();
+      await page.waitForSelector("#home:visible");
+      assert.equal(
+        await page.evaluate(() => sessionStorage.shadowThread),
+        firstThread,
+      );
       await page.click("#menu");
       await page.click("#mem");
       await page.waitForSelector('article:has-text("Probar demo")');

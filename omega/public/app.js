@@ -44,6 +44,7 @@ function fresh() {
   refreshGuide();
   $("#chat h2").textContent = "Contrapunto";
   switchDraft(crypto.randomUUID());
+  sessionStorage.shadowThread = "new";
   $("#log").replaceChildren();
   $("#listen").hidden = true;
   screenView("home");
@@ -52,11 +53,34 @@ function fresh() {
   $("#status").textContent = "";
   $("#query").hidden = true;
 }
+function restore(id, rows, view) {
+  fresh();
+  switchDraft(id);
+  sessionStorage.shadowThread = id;
+  for (const x of rows) render({ ...x.body, id: x.id }, true, true);
+  if (view === "chat") screenView("chat");
+  else if (view === "panel") showTranscript(true);
+  $("#log").scrollTop = $("#log").scrollHeight;
+  refreshGuide();
+}
 async function start() {
-  await api("state");
+  const state = await api("state");
+  const saved = sessionStorage.shadowThread;
+  const id =
+    saved === "new"
+      ? null
+      : state.threads.find((t) => t.thread === saved)?.thread ||
+        state.threads[0]?.thread;
+  if (id) {
+    const rows = await api("thread/" + id);
+    restore(id, rows, "home");
+    $("#status").textContent =
+      "Conversación recuperada · " +
+      rows.length +
+      " intercambios · Di «abre el chat» o pulsa Chat";
+  } else fresh();
   $("#login").hidden = true;
   $("main").hidden = false;
-  fresh();
   window.checkInbox?.();
 }
 start().catch(() => {});
@@ -74,6 +98,7 @@ $("#login").onsubmit = async (e) => {
 $("#exit").onclick = async () => {
   window.endVoice?.();
   await api("logout", {});
+  sessionStorage.removeItem("shadowThread");
   location.reload();
 };
 $("#fresh").onclick = () => {
@@ -91,7 +116,7 @@ $("#file").onchange = () => {
   $("#status").textContent = $("#file").files[0]?.name || "";
 };
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-function render(t, spoken = false) {
+function render(t, spoken = false, restoring = false) {
   if (!spoken) screenView("chat");
   $("#listen").hidden = false;
   latest = t.reply;
@@ -125,7 +150,7 @@ function render(t, spoken = false) {
   );
   if (t.visual) {
     $("#turns").append(drawMap(t.visual));
-    if (spoken) openMap(t.visual);
+    if (spoken && !restoring) openMap(t.visual);
   }
   draft("");
   if (follow) bottomChat();
@@ -183,6 +208,15 @@ $("#sideForm").onsubmit = $("#compose").onsubmit = async (e) => {
     source = side ? sideText : $("#msg");
   const message = source.value;
   if (!message.trim()) return;
+  if (
+    (side || (!$("#file").files.length && !$("#query").value)) &&
+    chatCommand(message, source)
+  ) {
+    source.value = "";
+    sideControls();
+    window.syncTyping?.();
+    return;
+  }
   if (side) {
     showTranscript(true);
     bottomChat();
@@ -215,6 +249,7 @@ $("#sideForm").onsubmit = $("#compose").onsubmit = async (e) => {
       mode: sessionMode,
       facet: sessionFacet,
     });
+    sessionStorage.shadowThread = thread;
     render(out, spoken || side);
     refreshGuide();
     if (side) {
@@ -262,7 +297,9 @@ async function show(memory) {
   const data = await api("state");
   panel.replaceChildren(el("h2", memory ? "Memoria" : "Conversaciones"));
   const filter = el("input", "");
-  filter.placeholder = memory ? "Buscar recuerdos" : "Buscar por título";
+  filter.placeholder = memory
+    ? "Buscar recuerdos"
+    : "Buscar en mensajes y respuestas";
   if (memory) {
     const kind = el("select", ""),
       note = el("textarea", "");
@@ -315,27 +352,57 @@ async function show(memory) {
     if (!data.threads.length)
       panel.append(el("p", "Todavía no hay conversaciones."));
     panel.append(filter);
-    filter.oninput = () =>
-      Array.from(panel.querySelectorAll("button"))
-        .filter((_, i) => i % 2 === 0)
-        .forEach(
-          (a) =>
-            (a.hidden =
+    filter.maxLength = 160;
+    let timer,
+      seq = 0;
+    const hint = el("p", "");
+    panel.append(hint);
+    filter.oninput = () => {
+      clearTimeout(timer);
+      const key = ++seq,
+        term = filter.value.trim();
+      const apply = (matches) => {
+        if (key !== seq || !filter.isConnected) return;
+        const buttons = panel.querySelectorAll("button");
+        data.threads.forEach((t, i) => {
+          const a = buttons[i * 2];
+          if (a)
+            a.hidden =
               a.nextElementSibling.hidden =
               a.nextElementSibling.nextElementSibling.hidden =
-                !a.textContent
-                  .toLowerCase()
-                  .includes(filter.value.toLowerCase())),
-        );
+                !!matches && !matches.has(t.thread);
+        });
+        hint.textContent = matches && !matches.size ? "Sin coincidencias." : "";
+      };
+      if (!term) return apply(null);
+      timer = setTimeout(async () => {
+        try {
+          apply(
+            new Set(
+              (await api("history/search", { term })).map((x) => x.thread),
+            ),
+          );
+        } catch {
+          if (key === seq) hint.textContent = "No se pudo buscar.";
+        }
+      }, 240);
+    };
     for (const t of data.threads)
       panel.append(
-        button(t.title, async () => {
-          let rows = await api("thread/" + t.thread);
-          fresh();
-          switchDraft(t.thread);
-          rows.forEach((x) => render({ ...x.body, id: x.id }));
-          dialog.close();
-        }),
+        button(
+          t.title +
+            " · " +
+            new Date(t.last_at).toLocaleString("es-PR", {
+              timeZone: "America/Puerto_Rico",
+              dateStyle: "short",
+              timeStyle: "short",
+            }),
+          async () => {
+            let rows = await api("thread/" + t.thread);
+            restore(t.thread, rows, "chat");
+            dialog.close();
+          },
+        ),
         button("Eliminar", async () => {
           if (confirm("¿Eliminar esta conversación?")) {
             await api("thread/" + t.thread, {}, "DELETE");
@@ -479,7 +546,39 @@ $("#seeChat").onclick = () =>
 $("#hideChat").onclick = () => showTranscript(false);
 $("#bottomChat").onclick = bottomChat;
 $("#turns").onscroll = () => ($("#bottomChat").hidden = nearEnd());
-function chatCommand(text) {
+async function recoverEarlier() {
+  if (busy) return;
+  if ($("#msg").value || $("#file").files.length || $("#query").value) {
+    $("#sideHint").textContent =
+      "Termina primero el borrador del chat principal.";
+    return;
+  }
+  busy = true;
+  window.endVoice?.();
+  $("main").inert = true;
+  try {
+    const { threads } = await api("state");
+    const prev = threads[threads.findIndex((t) => t.thread === thread) + 1];
+    if (!prev) {
+      $("#status").textContent = "No hay otra conversación anterior.";
+      return;
+    }
+    const rows = await api("thread/" + prev.thread);
+    if (rows.length && !$("main").hidden) {
+      restore(prev.thread, rows, "panel");
+      if (window.handsFree) $("#home p").textContent = "Manos libres";
+    }
+  } catch {
+    $("#status").textContent =
+      "No pude recuperar el hilo. Vuelve a intentarlo.";
+  } finally {
+    busy = false;
+    $("main").inert = false;
+    sideControls();
+    window.syncTyping?.();
+  }
+}
+function chatCommand(text, source) {
   const command = text
     .toLowerCase()
     .normalize("NFD")
@@ -487,6 +586,28 @@ function chatCommand(text) {
     .trim()
     .replace(/^shadow +/, "")
     .replace(/ por favor$/, "");
+  const normalized = command
+    .replace(/\s+/g, " ")
+    .replace(/^(?:(?:me )?puedes |podrias |por favor |quiero que )/, "");
+  const action =
+    /^(?:trae(?:me|rme|r)?|traigas|recupera(?:me|rme|r)?|retoma(?:r)?|abre(?:me)?|abrir|vuelve a abrir|muestra(?:me)?|mostrar(?:me)?|ensena(?:me)?|ver|quiero ver|pon(?:me)?|devuelveme|regresa a|volvamos a|vuelve a|que aparezca) (?:otra vez |de nuevo )?(?:(?:el|la|mi) )?(?:(ultima|ultimo|anterior) )?(chat|panel|conversacion|transcripcion|hilo|lo que (?:estabamos hablando|hablabamos|hablamos))(?: (anterior|de antes|pasada|pasado|de vuelta|de nuevo|otra vez|actual|completa|completo|de lo que hablabamos|de vuelta de lo que hablabamos|que teniamos|que estabamos teniendo))?$/.exec(
+      normalized,
+    );
+  if (action) {
+    const earlier =
+      action[1] === "anterior" ||
+      /^(anterior|de antes|pasada|pasado)$/.test(action[3] || "") ||
+      !currentTurn;
+    if (!$("#home").hidden || source) {
+      if ($("#home").hidden) screenView("home");
+      showTranscript(true);
+      if (earlier) {
+        if (source) source.value = "";
+        recoverEarlier();
+      }
+      return true;
+    }
+  }
   if (
     /^(oculta|cierra|quita) (la imagen|el diagrama|el panel)$/.test(command)
   ) {
@@ -512,3 +633,4 @@ $("#guideMenu").onclick = $("#progress").onclick = showGuide;
 dialog.addEventListener("close", () => {
   if (!$("main").hidden) refreshGuide();
 });
+$("#earlier").onclick = recoverEarlier;

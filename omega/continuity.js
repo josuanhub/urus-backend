@@ -39,7 +39,7 @@ async function loadContext(rows, thread, message, across) {
       `SELECT thread=$1 AS mismo_hilo,left(body->>'message',600) AS usuario,left(body->>'reply',450) AS respuesta
  FROM omega_a33.turns t CROSS JOIN LATERAL (
  SELECT count(*) AS score FROM unnest($3::text[]) AS w(word)
- WHERE position(word in lower(t.body->>'message'))>0
+ WHERE position(word in lower(t.body->>'message'))>0 OR position(word in lower(t.body->>'reply'))>0
  ) s WHERE ((thread=$1 AND id<$2) OR (thread<>$1 AND $4::boolean)) AND score>0
  ORDER BY score DESC,id DESC LIMIT 5`,
       [thread, recent.at(-1)?.id || 0, terms, across],

@@ -759,3 +759,9 @@ body.active #chat .planet {
     bottom: 24dvh;
   }
 }
+#earlier {
+  font: 14px system-ui;
+  text-align: left;
+  color: #ffcfbf;
+  padding: 10px 0;
+}

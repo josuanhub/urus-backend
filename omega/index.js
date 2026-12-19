@@ -76,13 +76,24 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
       types: core.types,
       memory: await memories(),
       threads: await rows(
-        "SELECT thread,(array_agg(left(body->>'message',45) order by id))[1] title FROM omega_a33.turns group by thread order by max(id) desc",
+        "SELECT thread,max(created) AS last_at,(array_agg(left(body->>'message',45) order by id))[1] title FROM omega_a33.turns group by thread order by max(id) desc",
       ),
     }),
   );
   const growth = require("./growth");
   const contextFor = growth.install(app, rows);
   const valid = (s) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
+  app.post("/api/history/search", async (req, res) => {
+    const term = req.body?.term;
+    if (typeof term !== "string" || !term.trim() || term.length > 160)
+      return res.sendStatus(400);
+    res.json(
+      await rows(
+        "SELECT DISTINCT thread FROM omega_a33.turns WHERE position(lower($1) in lower(body->>'message'))>0 OR position(lower($1) in lower(body->>'reply'))>0",
+        [term.trim()],
+      ),
+    );
+  });
   app.get("/api/thread/:id", async (req, res) =>
     valid(req.params.id)
       ? res.json(
