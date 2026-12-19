@@ -1,0 +1,76 @@
+const assert = require("node:assert/strict"),
+  { PGlite } = require("@electric-sql/pglite"),
+  { chromium } = require("playwright-core"),
+  { build } = require("./index");
+(async () => {
+  const db = new PGlite(),
+    pass = crypto.randomUUID();
+  let seen;
+  const app = await build(
+    { query: (q, a) => (a ? db.query(q, a) : db.exec(q)) },
+    pass,
+    async (data) => {
+      seen = data;
+      return { reply: "respuesta de prueba", sources: [] };
+    },
+  );
+  const server = app.listen(0, "127.0.0.1", async () => {
+    let browser;
+    try {
+      const url = "http://127.0.0.1:" + server.address().port;
+      assert.equal((await fetch(url + "/api/state")).status, 401);
+      browser = await chromium.launch({
+        executablePath: process.env.CHROME || "/usr/bin/chromium",
+        args: ["--no-sandbox"],
+      });
+      const page = await browser.newPage({
+        viewport: { width: 385, height: 800 },
+      });
+      page.setDefaultTimeout(4500);
+      page.on("pageerror", console.error);
+      await page.goto(url);
+      await page.fill("#key", pass);
+      await page.click("#login button");
+      await page.click("#mem");
+      await page.fill("#panel textarea", "ejemplo");
+      await page.click("text=Guardar");
+      await page.waitForSelector("#panel article");
+      await page.click("#close");
+      async function send() {
+        await page.fill("#msg", "hola");
+        await page.click("#send");
+        await page.waitForSelector("#log article");
+      }
+      await send();
+      assert.equal(seen.memory.length, 1);
+      await page.reload();
+      await page.click("#past");
+      await page.click("text=hola");
+      await page.waitForSelector("#log article");
+      page.on("dialog", (d) => d.accept());
+      await page.click("#mem");
+      await page.click("text=Eliminar");
+      await page.waitForSelector("#panel article", { state: "detached" });
+      await page.click("#close");
+      await page.click("#fresh");
+      await send();
+      assert.equal(seen.memory.length, 0);
+      assert.equal(seen.history.length, 0);
+      assert(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+      );
+      await page.click("#exit");
+      await page.waitForSelector("#login:visible");
+      console.log(
+        "OK acceso, memoria, chat con doble, historial, revocación, móvil y salida",
+      );
+    } catch (e) {
+      console.error(e);
+      process.exitCode = 1;
+    } finally {
+      await browser?.close();
+      server.close();
+      await db.close();
+    }
+  });
+})();

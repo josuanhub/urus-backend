@@ -1,0 +1,61 @@
+BEGIN;
+SET LOCAL search_path TO omega_a33;
+
+-- 1. Predicciones personales contrastables (hipótesis, no certezas)
+CREATE TABLE IF NOT EXISTS ms_omega_predictions (
+  id BIGSERIAL PRIMARY KEY,
+  prediction_id TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL,
+  learning_level SMALLINT NOT NULL DEFAULT 1 CHECK (learning_level IN (1, 2, 3)),
+  domain TEXT NOT NULL DEFAULT 'general',
+  hypothesis_text TEXT NOT NULL,
+  basis_evidence JSONB NOT NULL DEFAULT '[]'::jsonb,
+  confidence_level TEXT NOT NULL DEFAULT 'low' CHECK (confidence_level IN ('low', 'medium', 'high')),
+  target_window_end TIMESTAMPTZ NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'verified', 'falsified', 'inconclusive', 'expired')),
+  observed_outcome TEXT NULL,
+  resolved_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_omega_predictions_user_status
+  ON ms_omega_predictions (user_id, status, created_at DESC);
+
+-- 2. Puntos ciegos y retos de entrenamiento de identidad
+CREATE TABLE IF NOT EXISTS ms_omega_identity_drills (
+  id BIGSERIAL PRIMARY KEY,
+  drill_id TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL,
+  identity_facet TEXT NOT NULL,
+  blind_spot_summary TEXT NOT NULL,
+  challenge_prompt TEXT NOT NULL,
+  observable_criterion TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'assigned' CHECK (status IN ('assigned', 'in_progress', 'completed', 'dismissed')),
+  user_evidence TEXT NULL,
+  completed_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_omega_identity_drills_user_status
+  ON ms_omega_identity_drills (user_id, status, created_at DESC);
+
+-- 3. Evaluación independiente (exige evaluador distinto al autor)
+CREATE TABLE IF NOT EXISTS ms_omega_independent_reviews (
+  id BIGSERIAL PRIMARY KEY,
+  review_id TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL,
+  target_type TEXT NOT NULL CHECK (target_type IN ('recommendation', 'prediction', 'strategy_version', 'research_brief')),
+  target_id TEXT NOT NULL,
+  author_agent TEXT NOT NULL,
+  reviewer_agent TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('approve', 'revise', 'reject', 'rollback')),
+  findings TEXT NOT NULL,
+  required_changes JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (author_agent <> reviewer_agent)
+);
+
+CREATE INDEX IF NOT EXISTS idx_omega_reviews_target
+  ON ms_omega_independent_reviews (user_id, target_type, target_id, created_at DESC);
+
+COMMIT;

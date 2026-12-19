@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>MS-Ω · A33</title
+  ><link rel="stylesheet" href="/style.css" />
+  <body>
+    <form id="login">
+      <div class="orb">Ω</div>
+      <small>MS-Ω　 /　 A33</small>
+      <h1>Tu espacio privado</h1>
+      <input
+        id="key"
+        type="password"
+        placeholder="Clave de acceso"
+        required
+        autocomplete="current-password"
+      /><button class="accent">Entrar</button>
+      <p id="error"></p>
+    </form>
+    <main hidden>
+      <header>
+        <strong>Ω　 A33</strong><button id="fresh">＋ Nueva</button
+        ><button id="past">Historial</button><button id="mem">Memoria</button
+        ><button id="exit">Salir</button>
+      </header>
+      <section id="log"></section>
+      <form id="compose">
+        <textarea
+          id="msg"
+          required
+          maxlength="5000"
+          placeholder="Escribe o dicta tu mensaje…"
+          rows="2"
+        ></textarea>
+        <input
+          hidden
+          id="query"
+          maxlength="300"
+          placeholder="Consulta pública para Tavily (solo se envía este texto)"
+        />
+        <footer>
+          <select id="model">
+            <option>OpenAI</option>
+            <option>DeepSeek</option></select
+          ><label
+            >Adjuntar<input
+              type="file"
+              id="file"
+              hidden
+              accept=".txt,.md,.csv,.json" /></label
+          ><button type="button" id="web">Web</button
+          ><button type="button" id="voice">Dictar</button
+          ><button class="accent" id="send">Enviar ↑</button>
+        </footer>
+        <small id="status"></small>
+      </form>
+    </main>
+    <dialog>
+      <button id="close">Cerrar ×</button>
+      <div id="panel"></div>
+    </dialog>
+    <script src="/app.js"></script>
+  </body>
+</html>
