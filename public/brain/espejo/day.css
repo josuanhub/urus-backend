@@ -30,3 +30,13 @@ summary{cursor:pointer;font-size:14px}summary:after{content:'+'}details[open]>su
 #pmFields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
 #pmFields label{margin:0}#pmFields textarea{display:block;margin-top:5px;border:1px solid var(--edge);color:var(--ink)}
 @media(max-width:560px){#pmFields{grid-template-columns:1fr}}
+
+#welcome{width:min(520px,94vw);margin:7vh auto}
+#welcome textarea{margin-top:8px;color:var(--ink)}
+#login #switchLogin,#later{margin-top:10px;background:transparent;color:var(--mint);border:0}
+body.embedded header a{display:none}
+body.embedded header{height:54px}
+body.embedded #date{margin-left:0}
+body.embedded main{height:calc(100dvh - 74px)}
+body.embedded #login,body.embedded #welcome{margin:3vh auto}
+@media(max-width:850px){body.embedded main{height:auto}}

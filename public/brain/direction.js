@@ -416,7 +416,29 @@
     }catch{msg.textContent='No se confirmó el guardado. Comprueba tu conexión.';}
     finally{busy=false;fields.inert=false;}
   };
-  $('daily').onclick=()=>open('day');
+  const personal=$('personalDay');
+  let frame;
+  function showDay(){
+    if(personal.open||dialog.open||$('app').classList.contains('hide'))return;
+    if(!frame){
+      frame=document.createElement('iframe');
+      frame.title='Mi día · Espejo Vivo';
+      frame.src='/brain/espejo/?brain=1';
+      personal.append(frame);
+    }else frame.contentWindow?.postMessage('urus:resume',location.origin);
+    personal.showModal();
+    try{if(clock()>='07:00')localStorage.setItem('brain-seen-day',today())}catch{}
+  }
+  const pause=()=>frame?.contentWindow?.postMessage('urus:pause',location.origin);
+  personal.addEventListener('close',pause);
+  $('dayBack').onclick=()=>personal.close();
+  $('dayAgenda').onclick=()=>{pause();open('day')};
+  window.resetPersonalDay=()=>{
+    frame?.remove();frame=null;
+    if(personal.open)personal.close();
+    if(dialog.open)dialog.close();
+  };
+  $('daily').onclick=showDay;
 
   let savedAgenda=[];
   function showDue(){
@@ -438,7 +460,7 @@
     if(document.hidden||clock()<'07:00'||location.search||document.querySelector('dialog[open]'))return;
     if(localStorage.getItem('brain-seen-day')===today())return;
     if(document.activeElement?.matches('input,textarea,[contenteditable]'))return;
-    open('day',true);
+    showDay();
   }
   dialog.addEventListener('daytick',()=>{if(dialog.open&&doc?.day===today())dialog.refreshBrief?.()});
   window.openDirection=client=>{

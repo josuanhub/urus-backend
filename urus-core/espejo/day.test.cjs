@@ -16,7 +16,10 @@ async function test(){
  read('001_urus_espejo')+read('003_learning')+read('005_daily')+read('grants')+read('003_grants')+read('005_grants')+'SET ROLE espejo_app;');
  await db.exec(`RESET ROLE; INSERT INTO public.users VALUES('${second}',NULL); SET ROLE espejo_app;`);
  app.use(express.json(),express.static(__dirname+'/../../public'));
- app.post('/v1/auth/login',(req,res)=>res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
+ app.get('/api/espejo/access',(req,res)=>res.status(req.headers['x-studio-password']==='demo-key'?200:401).json({}));
+ app.use('/v1/os-brain',(_,res)=>res.json({ok:true,projects:[],agents:[],skills:[],runs:[]}));
+ app.post('/v1/auth/signup',(req,res)=>req.body.email.startsWith('second')?res.status(409).json({}):res.json({token:'demo-jwt'}));
+ app.post('/v1/auth/login',(req,res)=>req.body.password==='incorrecta'?res.status(401).json({}):res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
  const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async()=>{calls++;return 'Respuesta de prueba'});
  app.use('/api',(req,res,next)=>{
   requests++;
@@ -24,6 +27,7 @@ async function test(){
   if(expire)return res.status(401).json({});
   req.user={id:req.headers.authorization==='Bearer demo-jwt'?uid:second,email:'demo@example.invalid'};next();
  });
+ app.post('/api/espejo/start',routes.start);
  app.get('/api/espejo/live',routes.live);
  app.get('/api/espejo/goals',routes.goals);
  app.put('/api/espejo/goals',routes.saveGoals);
@@ -44,14 +48,18 @@ async function test(){
  };
  await page.evaluateOnNewDocument(()=>{window.SpeechRecognition=window.webkitSpeechRecognition=undefined});
  await page.goto('http://127.0.0.1:'+server.address().port+'/brain/espejo/');
- await page.type('#email','demo@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
- await click('Entrar a Mi día →');await wait('Definir mis objetivos');
+ await page.type('#email','demo@example.invalid');await page.type('#password','incorrecta');await page.type('#key','demo-key');
+ await click('Entrar a Mi día →');await wait('Correo o contraseña personal incorrectos');
+ await click('Crear mi cuenta');await page.type('#password','test-demo-123');
+ await click('Crear cuenta y entrar →');await wait('¿Qué quieres lograr?');
+ await page.type('#mission','Conseguir un cliente');await click('Comenzar mi día →');
+ await wait('Definir mis objetivos');await wait('Conseguir un cliente');
  assert.equal(calls,0);
  await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
  await wait('Día 1');
  for(let i=2;i<=7;i++){
   await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
-  await click('Actualizar ↻');await wait('Día '+i+'  ·  Calibración'.replaceAll('  ',' '));
+  await click('Actualizar ↻');await wait('Día '+i+' · Calibración');
  }
  await click('Definir mis objetivos →');await page.waitForSelector('dialog[open] input');
  for(const group of [['Autonomía','Negocio propio'],['Ventas','Piloto URUS','Presentar demo'],['Preparar la reunión','Validar el costo con Santiago']]){
@@ -102,11 +110,29 @@ async function test(){
  assert.equal(await page.$eval('#thread',x=>x.textContent),'');
  expire=false;
  await page.type('#email','second@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
- await click('Entrar a Mi día →');await wait('Definir mis objetivos');
+ await click('Crear mi cuenta');await page.type('#password','test-demo-123');
+ await click('Crear cuenta y entrar →');await wait('Ese correo ya tiene cuenta');
+ await page.type('#password','demo');await click('Entrar a Mi día →');
+ await click('Ahora solo quiero conversar');await wait('Definir mis objetivos');
  await click('Comenzar mi día · Ancla AM');await wait('Sin cierre de ayer.');
  assert.ok(!(await page.$eval('body',x=>x.innerText)).includes('Santiago'));
  assert.equal(invalid,0);assert.equal(calls,1);
+ await page.setViewport({width:1360,height:880});
+ await page.goto('http://127.0.0.1:'+server.address().port+'/brain/?test=1');
+ await page.type('#pw','demo-key');await page.keyboard.press('Enter');
+ await page.waitForSelector('#daily',{visible:true});await page.click('#daily');
+ const frame=await (await page.waitForSelector('#personalDay iframe')).contentFrame();
+ await frame.waitForSelector('#email');
+ assert.equal(await frame.$eval('#keyLabel',x=>x.hidden),true);
+ await frame.type('#email','demo@example.invalid');await frame.type('#password','demo');
+ await frame.click('#submitLogin');await frame.waitForSelector('main:not([hidden])');
+ await page.click('#dayAgenda');await page.waitForSelector('#desk[open]');
+ await page.click('#dismiss');await page.click('#dayBack');await page.click('#daily');
+ assert.equal(await frame.$eval('main',x=>x.hidden),false);
+ await page.click('#dayBack');await page.click('#logout');
+ assert.equal(await page.$('#personalDay iframe'),null);
  assert.deepEqual(errors,[]);
+ console.log('OK: login 401, signup, existing email, mission, single Brain entry, agenda and logout');
  console.log('OK: browser, handlers, PGlite, goals, idea, habits, review, session, desktop/mobile. LLM mock calls:',calls);
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();server?.close();await db.close()});

@@ -113,7 +113,6 @@ aside .out{align-self:flex-start}
     <div id="navItems"><button class="proj on" id="start">⌂　Inicio</button>
     <button class="proj" id="opsOpen">◈　Centro de control</button>
     <button class="proj" id="businessScan">◇　Business Scan</button>
-    <a class="proj" href="/brain/espejo/">◈　Mi día · Espejo Vivo</a>
     <button class="proj" id="daily">◷　Mi día</button>
     <button class="proj" id="openPrompts">▤　Biblioteca de prompts</button>
     <a class="proj" href="https://urus-backend-production.up.railway.app/urus/">◌　Chat personal</a><button class="proj" id="ideas">♧　Ideas</button>
@@ -318,6 +317,17 @@ aside .out{align-self:flex-start}
 #desk .askrow{position:sticky;bottom:76px;background:#131818;padding:8px;border-radius:12px}
 @media(max-width:760px){#desk .routineGrid{grid-template-columns:1fr}#desk .askrow{position:static}#desk .routineGrid>div{padding:13px}}
 </style>
+<style>
+#personalDay{padding:0;width:min(1480px,98vw);height:96dvh;max-height:98dvh;max-width:98vw;background:#080e15;border:1px solid #354854;border-radius:18px;color:#eef6fa}
+#personalDay::backdrop{background:#03090ee0}
+#personalDay .daybar{height:56px;padding:0 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #283440}
+#personalDay .daybar strong{margin-right:auto}
+#personalDay iframe{display:block;border:0;width:100%;height:calc(100% - 56px)}
+@media(max-width:580px){#personalDay .daybar strong{display:none}#personalDay .daybar{justify-content:space-between}}
+</style>
+<dialog id="personalDay" aria-label="Mi día">
+ <div class="daybar"><strong>URUS Brain</strong><button class="btn ghost" id="dayAgenda">Agenda y recordatorios</button><button class="btn ghost" id="dayBack">Volver a Brain</button></div>
+</dialog>
 <dialog id="desk" aria-labelledby="deskTitle">
 <header><h2 id="deskTitle">Mi día</h2><button id="dismiss" class="btn ghost">Cerrar</button></header>
 <div id="fields"></div><p id="deskMsg" role="status"></p>
@@ -368,7 +378,7 @@ aside .out{align-self:flex-start}
 <p>La consulta es manual. Solo el resumen queda en esta pestaña hasta recargar o salir. <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Administrar permisos</a></p>
 </dialog>
 <script src="world.js?v=2"></script><script src="connections.js?v=1"></script>
-<script src="direction.js?v=14"></script>
+<script src="direction.js?v=15"></script>
 <script src="skills.js?v=12"></script>
 <style>
 #ops{margin:auto;width:min(950px,95vw);height:min(720px,92dvh);color:var(--text);background:var(--panel);border:1px solid #51462e;border-radius:18px;padding:20px}
@@ -389,6 +399,6 @@ aside .out{align-self:flex-start}
 <div id="opsSummary" role="status"></div><div id="opsGrid"><div id="opsList"></div><div id="opsPanel"></div></div>
 </dialog>
 <link rel="stylesheet" href="scan.css?v=1"><script src="scan.js?v=1"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

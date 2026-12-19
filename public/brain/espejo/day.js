@@ -1,6 +1,16 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id), main=document.querySelector('main');
+const embedded=window.parent!==window && new URLSearchParams(location.search).get('brain')==='1';
+document.body.classList.toggle('embedded',embedded);
+if(embedded){
+ $('exit').textContent='Cambiar cuenta';
+ window.addEventListener('message',e=>{
+  if(e.source!==parent||e.origin!==location.origin)return;
+  if(e.data==='urus:pause')stopVoice();
+  if(e.data==='urus:resume'&&jwt&&!main.hidden)task(refresh);
+ });
+}
 const levels=['vision','five_year','annual','90_days','weekly','today','next_action'];
 const names=['Visión','En 5 años','Este año','En 90 días','Esta semana','Hoy','Próxima acción'];
 const groups=[[0,1],[2,3,4],[5,6]];
@@ -15,7 +25,8 @@ credentials();
 $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
 function logout(){
  stopVoice();consent=false;$('checkout').close();$('pmFields').replaceChildren();
- jwt='';studio='';state={};draft=[];retry=null;mode='talk';
+ $('welcome').hidden=true;$('welcome').reset();formMode(false);
+ jwt='';studio=embedded?(sessionStorage.getItem('brain_pw')||''):'';state={};draft=[];retry=null;mode='talk';
  $('wizard').close();$('fields').replaceChildren();$('login').reset();$('compose').reset();
  $('panel').replaceChildren();$('thread').replaceChildren();$('hint').textContent='';
  $('login').hidden=false;main.hidden=$('exit').hidden=true;credentials();notify('');
@@ -29,7 +40,7 @@ async function task(fn){
  const buttons=[...document.querySelectorAll('button:not(:disabled)')];
  buttons.forEach(b=>b.disabled=true);
  try{await fn()}catch(e){
-  if(e.status===401){logout();notify('Verifica tu cuenta individual y la clave de Studio.')}
+  if(e.status===401){logout();notify('Verifica tu cuenta individual. La sesión de Mi día venció.')}
   else{
    const text=e.status===409?'Este registro cambió o el repaso aún no vence. Actualiza el espejo.':e.committed?'Los datos se guardaron. La respuesta de URUS no está disponible.':'No se pudo completar la solicitud. Revisa la conexión y vuelve a intentar.';
    if($('checkout').open)$('pmStatus').textContent=e.status===409?'Cambió el día. Vuelve a abrir el cierre.':text;else if($('wizard').open)$('step').textContent=text;else notify(text);
@@ -37,11 +48,12 @@ async function task(fn){
  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
 async function api(path,method='GET',body,key){
- const login=path==='/v1/auth/login';
+ const login=path==='/v1/auth/login'||path==='/v1/auth/signup';
  const headers={'Content-Type':'application/json'};
  if(!login){
-  if(!jwt||!studio)throw {status:401};
-  headers.Authorization='Bearer '+jwt;headers['x-studio-password']=studio;
+  if(!studio||(!jwt&&path!=='/api/espejo/access'))throw {status:401};
+  if(jwt)headers.Authorization='Bearer '+jwt;
+  headers['x-studio-password']=studio;
  }
  if(key)headers['Idempotency-Key']=key;
  const res=await fetch(path,{headers,method,body:body?JSON.stringify(body):undefined,
@@ -58,18 +70,65 @@ async function refresh(){
  const lead=$('thread').querySelector('p');if(lead&&state.priority)lead.textContent=state.priority.title;
 }
 $('refresh').onclick=()=>task(refresh);
+let creating=false;
+function formMode(create){
+ creating=create;
+ $('password').autocomplete=create?'new-password':'current-password';
+ $('password').minLength=create?8:1;
+ $('password').value='';
+ $('submitLogin').textContent=create?'Crear cuenta y entrar →':'Entrar a Mi día →';
+ $('switchLogin').textContent=create?'Ya tengo cuenta':'Crear mi cuenta';
+ $('intro').textContent=create?'Elige un correo y una contraseña personal de al menos 8 caracteres.':'Usa tu cuenta personal de URUS. Si es tu primera vez, crea una aquí.';
+}
+$('switchLogin').onclick=()=>{notify('');formMode(!creating);$('email').focus()};
+function enter(){
+ $('welcome').hidden=true;main.hidden=false;
+ $('thread').replaceChildren(el('div','¿Qué quieres avanzar hoy?','intro'),
+  el('p',state.priority?.title||state.profile?.primary_mission||'Puedes conversar ahora o definir tu rumbo en Espejo Vivo.'));
+ select('talk');
+}
+$('later').onclick=enter;
+$('welcome').onsubmit=e=>{
+ e.preventDefault();
+ const mission=$('mission').value.trim();
+ if(!mission){notify('Escribe tu misión en una frase.');return}
+ task(async()=>{
+  await api(base+'start','POST',{mission});
+  await refresh();enter();
+ });
+};
 $('login').onsubmit=e=>{
  e.preventDefault();task(async()=>{
   const password=$('password').value;
   studio=studio||$('key').value;
   $('password').value=$('key').value='';
   try{
-   const data=await api('/v1/auth/login','POST',{email:$('email').value.trim(),password});
+   await api(base+'access');credentials();
+  }catch(err){
+   studio='';credentials();
+   notify(err.status===401?'Revisa la clave de Studio.':'No pude validar Studio. Inténtalo de nuevo.');
+   return;
+  }
+  const registering=creating;
+  try{
+   const data=await api('/v1/auth/'+(registering?'signup':'login'),'POST',{email:$('email').value.trim(),password});
+   if(!data.token)throw Error();
    jwt=data.token;
-   await refresh();
-  }catch(e){studio='';jwt='';credentials();throw e}
-  $('login').hidden=true;main.hidden=$('exit').hidden=false;
-  $('thread').append(el('div','¿Qué quieres avanzar hoy?','intro'),el('p',state.priority?.title||'Puedes conversar ahora o definir tu rumbo en Espejo Vivo.'));
+  }catch(err){
+   if(err.status===409){formMode(false);notify('Ese correo ya tiene cuenta. Entra con tu contraseña personal.');return}
+   if(err.status===401){notify('Correo o contraseña personal incorrectos. Si solo has usado la clave de Brain, pulsa «Crear mi cuenta».');return}
+   notify(err.status===429?'Demasiados intentos. Espera unos minutos.':'No se pudo acceder a tu cuenta. Inténtalo de nuevo.');
+   return;
+  }
+  formMode(false);
+  try{await refresh()}catch(err){
+   jwt='';
+   notify((registering?'Tu cuenta ya se creó. ':'Tu cuenta es válida. ')+'No se pudo abrir el perfil de Espejo. Vuelve a entrar sin crear otra cuenta.');
+   return;
+  }
+  $('login').hidden=true;$('exit').hidden=false;
+  if(state.started)enter();
+  else{$('welcome').hidden=false;$('mission').focus()}
  });
 };
 function bubble(text,mine=false){

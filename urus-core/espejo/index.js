@@ -22,6 +22,14 @@ function handlers(accounts,pool,answer){
      if(operation==='initiative')return daily.initiative(q,req.params.kind);
      if(operation==='goals') return {goals:await learning.cascade(q)};
      await learning.lock(q);
+     if(operation==='start'){
+      const mission=req.body?.mission;
+      if(typeof mission!=='string'||!mission.trim()||mission.length>500)throw fail(400);
+      const rows=await q(`INSERT INTO espejo.users(user_id,day_one_date,primary_mission)
+       VALUES($1,(now() AT TIME ZONE 'America/Puerto_Rico')::date,$2)
+       ON CONFLICT(user_id) DO NOTHING RETURNING user_id`,[mission.trim()]);
+      return {created:!!rows.length};
+     }
      if(operation==='checkout')return daily.checkout(q,req.body||{});
      if(operation==='saveGoals'){
       await q(`INSERT INTO espejo.users(user_id,day_one_date)
@@ -49,7 +57,7 @@ function handlers(accounts,pool,answer){
    return res.status(code).json({ok:false,error:'espejo_unavailable',status:code});
   }
  };
- return {checkout:handle(false,'checkout'),initiative:handle(false,'initiative'),live:handle(false),chat:handle(true),goals:handle(false,'goals'),
+ return {start:handle(false,'start'),checkout:handle(false,'checkout'),initiative:handle(false,'initiative'),live:handle(false),chat:handle(true),goals:handle(false,'goals'),
   saveGoals:handle(false,'saveGoals'),habit:handle(false,'habit'),review:handle(false,'review')};
 }
 module.exports=function mount(app,accounts,authRequired){
@@ -58,6 +66,8 @@ module.exports=function mount(app,accounts,authRequired){
  pool.on('error',()=>console.error('Espejo pool connection error'));
  const studio=require('../studio-auth');
  const routes=handlers(accounts,pool,budget.provider());
+ app.get('/api/espejo/access',studio,(_req,res)=>res.set('Cache-Control','no-store').json({ok:true}));
+ app.post('/api/espejo/start',studio,authRequired,routes.start);
  app.put('/api/espejo/checkout',studio,authRequired,routes.checkout);
  app.post('/api/espejo/initiatives/:kind',studio,authRequired,routes.initiative);
  app.get('/api/espejo/live',studio,authRequired,routes.live);

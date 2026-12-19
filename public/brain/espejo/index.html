@@ -3,16 +3,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi día · URUS</title>
-<link rel="stylesheet" href="day.css">
+<link rel="stylesheet" href="day.css?v=6">
 <header><a href="../" aria-label="Volver a Brain"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v12a13 13 0 0 0 26 0V4M9 4v12a7 7 0 0 0 14 0V4M16 4v12"/></svg> URUS <span>/</span> Brain</a><span id="date"></span><button id="exit" hidden>Salir</button></header>
 <p role="status" id="notice" hidden></p>
 <form id="login" class="box">
 <small>URUS · ESPACIO PERSONAL</small><h1>Mi día</h1>
-<p>Entra con tu cuenta individual para abrir tu espejo.</p>
+<p id="intro">Usa tu cuenta personal de URUS. Si es tu primera vez, crea una aquí.</p>
 <label>Correo<input type="email" id="email" autocomplete="username" required></label>
 <label>Contraseña personal<input id="password" type="password" autocomplete="current-password" required></label>
 <label id="keyLabel">Clave de Studio<input id="key" type="password" autocomplete="off"></label>
-<button class="primary">Entrar a Mi día →</button>
+<button id="submitLogin" class="primary">Entrar a Mi día →</button>
+<button id="switchLogin" type="button">Crear mi cuenta</button>
+</form>
+<form id="welcome" class="box" hidden>
+<small>DÍA 1 · TU MISIÓN</small>
+<h1>¿Qué quieres lograr?</h1>
+<p>Una frase basta. Después puedes definir tus metas o empezar a conversar.</p>
+<label>Mi misión<textarea id="mission" maxlength="500" rows="3" placeholder="Por ejemplo, conseguir mi primer cliente de URUS" required></textarea></label>
+<button class="primary">Comenzar mi día →</button>
+<button type="button" id="later">Ahora solo quiero conversar</button>
 </form>
 <main hidden>
 <section class="conversation box">
@@ -36,5 +45,5 @@
 <div class="heading"><small id="pmDate"></small><button type="button" id="cancelPM">Cancelar</button></div>
 <h2 id="pmTitle">Cerrar mi día</h2><p id="pmStatus" role="status"></p>
 <div id="pmFields"></div><button class="primary">Guardar cierre</button></form></dialog>
-<script src="day.js"></script>
+<script src="day.js?v=6"></script>
 </html>

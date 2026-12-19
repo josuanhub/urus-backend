@@ -149,6 +149,7 @@
     });
   }
   function showLogin(msg) {
+    window.resetPersonalDay?.();
     businessScan.reset();
     current = null; rememberProject(null);
     resetChat(); chatDrafts.clear(); $('chatInput').value=''; sessionStorage.removeItem('brain_pw'); pw = '';
