@@ -46,12 +46,9 @@ async function consult(post, messages, model, limit = 1500, json = false) {
       : "https://api.deepseek.com/chat/completions",
     open ? process.env.OPENAI_API_KEY : process.env.DEEPSEEK_API_KEY,
     {
-      model: open
-        ? "gpt-4o-mini"
-        : deep
-          ? "deepseek-reasoner"
-          : "deepseek-chat",
+      model: open ? "gpt-4o-mini" : deep ? "deepseek-v4-pro" : "deepseek-chat",
       messages,
+      ...(deep ? { thinking: { type: json ? "disabled" : "enabled" } } : {}),
       max_tokens: deep ? Math.max(4096, limit) : limit,
       ...(json ? { response_format: { type: "json_object" } } : {}),
     },
@@ -59,11 +56,12 @@ async function consult(post, messages, model, limit = 1500, json = false) {
   const c = r.choices?.[0];
   if (c?.finish_reason !== "stop" || !c.message.content?.trim())
     throw Error("Respuesta incompleta");
+  if (json) JSON.parse(c.message.content);
   return {
     text: c.message.content.trim(),
     model:
       r.model ||
-      (deep ? "deepseek-reasoner" : open ? "gpt-4o-mini" : "deepseek-chat"),
+      (deep ? "deepseek-v4-pro" : open ? "gpt-4o-mini" : "deepseek-chat"),
     tokens: r.usage?.total_tokens || 0,
   };
 }

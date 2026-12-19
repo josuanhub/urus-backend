@@ -80,7 +80,7 @@ async function answer({
         { role: "user", content: JSON.stringify(input) },
       ],
       modelPlan,
-      500,
+      task.startsWith("Control de calidad") ? 1600 : 650,
       json,
     );
     usage.push({
@@ -140,31 +140,47 @@ async function answer({
   });
   let reply = final.text;
   if (
+    sources.length ||
     ["simulate", "blind", "identity", "train", "reflect"].includes(team.mode)
   ) {
     try {
       const check = await call(
-        'Control de calidad. JSON {"replace":""}. Detecta atribuciones no sustentadas, contradicciones, afirmaciones de ejecución falsas o citas inexistentes. Si hay un error sustantivo escribe en replace una respuesta completa corregida, concisa y fiel a la petición. Si es correcta, déjalo vacío.',
+        'Control de calidad. JSON {"replace":""}. Detecta atribuciones no sustentadas, contradicciones, afirmaciones de ejecución falsas o citas inexistentes. Si hay un error sustantivo escribe en replace una respuesta corregida en un máximo de 150 palabras, sin inventar números ni motivos. Si es correcta, déjalo vacío.',
         { message, history: data.history, profile, memory, sources, reply },
         true,
       );
       const replacement = JSON.parse(check)?.replace;
+      if (typeof replacement !== "string") throw Error("Formato inválido");
       if (typeof replacement === "string" && replacement.trim().length > 12)
         reply = replacement.trim();
       team.trace.push({ agent: "Control de calidad", ok: true });
     } catch {
-      team.trace.push({ agent: "Control de calidad", ok: false });
+      try {
+        const retry = await call(
+          "Revisión breve sin JSON. Si el texto es correcto responde solo OK. Si atribuye algo que no consta o inventa evidencia, devuelve únicamente el texto corregido en español, máximo 150 palabras.",
+          { message, reply, sources, history: data.history },
+          false,
+        );
+        if (retry.length > 12) reply = retry;
+        team.trace.push({
+          agent: "Control de calidad · segundo intento",
+          ok: true,
+        });
+      } catch {
+        team.trace.push({ agent: "Control de calidad", ok: false });
+      }
     }
   }
   if (
     team.mode === "calibration" &&
     (reply.length > 480 ||
       (reply.match(/\?/g) || []).length > 1 ||
+      /[,;]\s*(qué|cómo|cuándo|cuál|quién|dónde)\b/i.test(reply) ||
       /por d[oó]nde (?:quieres )?empezar|qu[eé] te trae|en blanco/i.test(reply))
   ) {
     try {
       const edited = await call(
-        "Editor de conversación. Reformula el borrador en español. Una sola pregunta concreta sobre un episodio real, sin preámbulo ni menús. Máximo 60 palabras. " +
+        "Editor de conversación. Reformula el borrador en español. Una sola pregunta concreta sobre un episodio real. Elige un único dato que falta. No mezcles causas y consecuencias. Máximo 32 palabras. " +
           team.goal,
         { mensaje: message, anterior: data.history.at(-1), borrador: reply },
         false,
@@ -227,7 +243,7 @@ async function evaluate(task, input) {
       },
       { role: "user", content: JSON.stringify(input) },
     ],
-    input.plan && !String(input.author).includes("reasoner")
+    input.plan && !/reasoner|v4-pro/.test(String(input.author))
       ? "Razonamiento"
       : "DeepSeek",
     650,
