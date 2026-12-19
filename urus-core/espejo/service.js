@@ -38,6 +38,7 @@ function run(pool,id,input=null){
   if(!profile) return {started:false,goals:[],priority:null,lesson:null,active_habits:[],next_review:null,learning_status:'needs_goals'};
   if(profile.day_number<1) throw fail(409);
   const goals=await learning.cascade(q);
+  if(!profile.primary_mission&&goals[0]?.level==="vision")profile.primary_mission=goals[0].title;
   const focus=goals.at(-1);
   let brake=null;
   if(input){

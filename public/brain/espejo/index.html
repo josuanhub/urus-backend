@@ -18,6 +18,14 @@
 <button id="switchLogin" type="button">Crear mi cuenta</button>
 <details id="help"><summary>¿No puedes entrar?</summary><p>Usa el correo y la contraseña que elegiste al crear tu cuenta de Mi día. En Chrome, busca este dominio en el Gestor de contraseñas de Google. Tu plan de esta sesión sigue disponible al cerrar esta ventana.</p><button type="button" id="continueLocal">Seguir sin iniciar sesión</button></details>
 </form></dialog>
+<dialog id="privateDay" aria-labelledby="privateTitle">
+<small>MI DÍA · PERFIL DEL NAVEGADOR</small>
+<h2 id="privateTitle">Memoria y conversación</h2>
+<p>Abre un perfil independiente en este navegador. La primera vez se crea una cuenta nueva. Tus metas anteriores siguen en «Entrar a mi cuenta».</p>
+<p>Úsalo solo en tu navegador personal, fuera del modo incógnito. Quien use este perfil del navegador y pueda entrar a Brain podrá reabrirlo incluso después de salir. Si borras los datos del sitio perderás el acceso.</p>
+<p>Las metas se guardan en el servidor. Al conversar, DeepSeek recibe tu mensaje y contexto reciente. Hasta 8 llamadas y 16 000 tokens estimados al día.</p>
+<button id="activate" class="primary">Usar este navegador</button> <button id="backLocal">Volver</button>
+</dialog>
 <main hidden>
 <section class="conversation box">
 <div class="heading"><small id="channel" aria-live="polite"></small><button id="guide">Mis objetivos</button></div>
@@ -30,7 +38,7 @@
 <button data-mode="am">Ancla AM</button><button data-mode="close">Cerrar mi día</button>
 <button data-mode="talk">Conversar</button><button data-mode="decision">Decisión</button><button data-mode="idea">Idea</button>
 </nav>
-<div id="hint"></div>
+<button id="quick" hidden>Activar memoria y DeepSeek</button><div id="hint"></div>
 <details id="voicePreferences"><summary>Voz</summary>
 <label>Voz en español <select id="voices"></select></label>
 <label><input type="checkbox" id="follow"> Leer las preguntas siguientes en voz alta</label>
@@ -53,7 +61,8 @@
 <div class="heading"><small id="pmDate"></small><button type="button" id="cancelPM">Cancelar</button></div>
 <h2 id="pmTitle">Cerrar mi día</h2><p id="pmStatus" role="status"></p>
 <div id="pmFields"></div><button class="primary">Guardar cierre</button></form></dialog>
-<script src="focus.js?v=1"></script>
+<script src="private.js?v=1"></script>
+<script src="focus.js?v=2"></script>
 <script src="voice.js?v=2"></script>
-<script src="day.js?v=10"></script>
+<script src="day.js?v=11"></script>
 </html>

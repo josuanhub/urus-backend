@@ -1,8 +1,18 @@
 'use strict';
-// Local, transient checklist. Never read another account's items.
+// Keep only checkmarks and change fingerprints, scoped to a verified goal and day.
 window.focusPanel=function({speak,guide,showPlan,ask,review}){
  const $=id=>document.getElementById(id);
  let done=new Set(),signature='',items=[],lesson,active=false;
+ let storage='',day='';
+ function markKey(text){
+  let h=0;
+  for(const c of text)h=(Math.imul(h,31)+c.codePointAt(0))|0;
+  return String(h);
+ }
+ function persist(){
+  if(!storage)return;
+  try{localStorage.setItem(storage,JSON.stringify({day,marks:items.map((x,i)=>done.has(i)?markKey(x):null)}))}catch{}
+ }
  const tracks={
  sales:['Conseguir mi primer cliente','Elegir una persona a quien pueda ayudar.','Preparar una pregunta sobre lo que le cuesta el problema.','Proponer dos horarios para conversar.'],
  demo:['Preparar una demostración','Elegir un problema concreto del cliente.','Probar el recorrido de principio a fin.','Guardar un ejemplo para enseñar.'],
@@ -18,7 +28,7 @@ window.focusPanel=function({speak,guide,showPlan,ask,review}){
    row.setAttribute('aria-pressed',String(checked));
    const tick=document.createElement('span');tick.textContent=checked?'✓':String(i+1).padStart(2,'0');
    row.append(tick,document.createTextNode(title));
-   row.onclick=()=>{checked?done.delete(i):done.add(i);paint();$('steps').children[i].focus()};
+   row.onclick=()=>{checked?done.delete(i):done.add(i);persist();paint();$('steps').children[i].focus()};
    $('steps').append(row);
   });
   $('focusAction').textContent=done.size===items.length?'Revisar el resultado':active?'Escuchar mi próximo paso':'Hacer mío este plan';
@@ -31,7 +41,15 @@ window.focusPanel=function({speak,guide,showPlan,ask,review}){
   const next=actions||(current?[current,state.lesson&&!state.lesson.applied_at?'Aplicar la lección de hoy.':state.goals[5].title,
      state.active_habits?.[0]?.habit||'Registrar el resultado en el cierre.']:t.slice(1));
   const id=JSON.stringify([state.profile?.local_day,state.priority?.goal_id,next]);
-  if(id!==signature){done.clear();signature=id}
+  if(id!==signature){
+   done.clear();signature=id;
+   day=state.profile?.local_day;
+   storage=day&&state.priority?.goal_id?'urus.steps.'+state.priority.goal_id:'';
+   if(storage)try{
+    const old=JSON.parse(localStorage.getItem(storage));
+    if(old?.day===day)next.forEach((x,i)=>{if(old.marks[i]===markKey(x))done.add(i)});
+   }catch{}
+  }
   active=!!current;lesson=state.lesson;items=next;
   $('target').textContent=active?state.goals[5].title:goal||t[0];
   $('target').previousElementSibling.firstElementChild.textContent=active?'3 movimientos de hoy':'PLAN SUGERIDO';

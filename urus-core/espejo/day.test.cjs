@@ -18,6 +18,15 @@ async function test(){
  app.use(express.json(),express.static(__dirname+'/../../public'));
  app.get('/api/espejo/access',(req,res)=>res.status(req.headers['x-studio-password']==='demo-key'?200:401).json({}));
  app.use('/v1/os-brain',(_,res)=>res.json({ok:true,projects:[],agents:[],skills:[],runs:[]}));
+ let registered;
+ app.use('/v1/auth',(req,res,next)=>{
+  if(!req.body.email.endsWith('@device.invalid'))return next();
+  if(req.path==='/signup'){
+   if(registered)return res.sendStatus(409);
+   registered=req.body;
+  }else if(JSON.stringify(registered)!==JSON.stringify(req.body))return res.sendStatus(401);
+  res.json({token:'second-jwt'});
+ });
  app.post('/v1/auth/signup',(req,res)=>req.body.email.startsWith('second')?res.status(409).json({}):res.json({token:'demo-jwt'}));
  app.post('/v1/auth/login',(req,res)=>req.body.password==='incorrecta'?res.status(401).json({}):res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
  const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async()=>{calls++;return 'Respuesta de prueba'});
@@ -156,6 +165,27 @@ async function test(){
  const frame=await (await page.waitForSelector('#personalDay iframe')).contentFrame();
  await frame.waitForSelector('#exit:not([hidden])');
  assert.equal(await frame.$eval('#login',x=>x.hidden),true);
+ await frame.click('#exit');
+ await frame.click('#quick');await frame.click('#activate');
+ await frame.waitForSelector('#exit:not([hidden]):not(:disabled)');
+ assert.ok(registered.password.length>=48);
+ assert.equal(calls,1);
+ await frame.type('#message','¿Cómo valido un cliente?');await frame.click('#compose button[type=submit],#compose button:last-child');
+ await frame.waitForFunction(()=>document.body.innerText.includes('Respuesta de prueba'));
+ assert.equal(calls,2);
+ await frame.waitForSelector('#guide:not(:disabled)');
+ await frame.click('#guide');
+ const choose=async title=>frame.evaluate(t=>Array.from(document.querySelectorAll('#choices button')).find(x=>x.textContent===t).click(),title);
+ for(const label of ['Conseguir mi primer cliente','Conseguir una reunión','Usar ese paso','Guardar plan'])await choose(label);
+ await frame.waitForSelector('#steps .step:not(:disabled)');
+ await frame.waitForFunction(()=>document.querySelector('#panel .mission')?.textContent==='Conseguir mi primer cliente'&&document.querySelector('#exit:not(:disabled)'));
+ await frame.click('#steps .step');
+ assert.equal(await frame.$eval('#count',x=>x.textContent),'1 / 3');
+ await frame.waitForSelector('#exit:not(:disabled)');await frame.click('#exit');
+ await frame.click('#quick');await frame.click('#activate');
+ await frame.waitForSelector('#exit:not([hidden]):not(:disabled)');
+ assert.equal(await frame.$eval('#count',x=>x.textContent),'1 / 3');
+ assert.ok(!(await frame.$eval('body',x=>x.innerText)).includes('Santiago'));
  await frame.click('#exit');await frame.click('#recover');
  await frame.waitForSelector('#email');
  assert.equal(await frame.$eval('#keyLabel',x=>x.hidden),true);

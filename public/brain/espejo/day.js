@@ -246,7 +246,7 @@ function moves(){
  const l=state.lesson,r=state.next_review;
  if(!state.priority)return ['Elige un resultado concreto para hoy.','Reserva 15 minutos para el primer paso.','Anota qué cambió al terminar.'];
  return [state.priority.title,
-  l&&!l.applied_at?'Aplicar '+l.content.principle+' · '+l.content.minutes+' min':state.goals[5].title,
+  l&&!l.applied_at?'Aplicar '+l.content.principle+' · '+l.content.minutes+' min':'Comprobar qué cambió y guardar una evidencia.',
   r?.due&&r.lesson_id!==l?.id?'Repasar '+r.lesson:state.active_habits[0]?.habit||'Anotar el resultado de la acción en el chat.'];
 }
 function render(){
@@ -349,18 +349,46 @@ function guestReply(raw){
  focusPanel.update(state,sales?'sales':/demo|prototipo|producto/i.test(raw)?'demo':'focus');
  const options=[];
  if(sales){
-  options.push(['Sí, tengo a alguien',()=>ask('¿Qué problema concreto le ayudarías a resolver?', [['Entrar para usar DeepSeek',connect]],appendReply)],
-   ['Todavía no',()=>ask('¿Qué tipo de negocio conoces lo suficiente para ofrecerle una demostración?', [['Entrar para usar DeepSeek',connect]],appendReply)]);
+  options.push(['Sí, tengo a alguien',()=>ask('¿Qué problema concreto le ayudarías a resolver?', [studio?['Conversar con memoria',()=>$('quick').click()]:['Entrar para usar DeepSeek',connect]],appendReply)],
+   ['Todavía no',()=>ask('¿Qué tipo de negocio conoces lo suficiente para ofrecerle una demostración?', [studio?['Conversar con memoria',()=>$('quick').click()]:['Entrar para usar DeepSeek',connect]],appendReply)]);
  }
- options.push(['Entrar para usar DeepSeek',connect]);ask(question,options,appendReply);
- $('hint').textContent='Tu mensaje sigue en este navegador. Inicia sesión para enviarlo a DeepSeek.';
+ options.push(studio?['Conversar con memoria',()=>$('quick').click()]:['Entrar para usar DeepSeek',connect]);ask(question,options,appendReply);
+ $('hint').textContent='Tu mensaje sigue aquí hasta que confirmes el envío.';
 }
 function appendReply(text){
  handoff=(handoff+'\n'+spoken+'\n'+text).slice(0,3980);
  const commercial=/cliente|ingreso|venta|reunión/i.test(handoff);
  const next=commercial?'Prepara una conversación de 15 minutos. Pregunta cuánto tiempo pierde hoy y qué ha intentado resolver.':'Reserva 15 minutos para quitar un bloqueo y comprobar si la tarea avanzó.';
- ask(next,[['Preparar mi plan',guide],['Entrar para usar DeepSeek',connect],['Empezar de nuevo',enter]],guestReply);
+ ask(next,[['Preparar mi plan',guide],studio?['Conversar con memoria',()=>$('quick').click()]:['Entrar para usar DeepSeek',connect],['Empezar de nuevo',enter]],guestReply);
 }
+$('quick').onclick=()=>{stopVoice();$('privateDay').showModal()};
+$('backLocal').onclick=()=>$('privateDay').close();
+$('activate').onclick=()=>{
+ $('privateDay').close();
+ task(async()=>{
+  const draft=[handoff,$('message').value.trim()].filter(Boolean).join('\n').slice(0,3980);
+  const pending=plan.length===7&&!$('message').value.trim()?plan:null;
+  try{
+   const result=await window.dayProfile(api);
+   if(!result.token)throw Error();
+   jwt=result.token;
+   await refresh();
+  }catch(e){
+   jwt='';state={};
+   notify(e.status===429?'Demasiados intentos. Espera unos minutos.':'No pude abrir el perfil. Comprueba tu acceso a Brain y los permisos de almacenamiento del navegador.');
+   return;
+  }
+  let remembered=false;
+  try{
+   const session=await api(base+'session','POST',{});
+   if(session.handle){localStorage.setItem(device,session.handle);remembered=true}
+  }catch{}
+  enter();
+  if(pending&&!state.priority){plan=pending;reviewPlan()}
+  else if(draft)askForSend(draft);
+  if(!remembered)notify('Sesión temporal. Puedes volver a abrir el perfil desde este navegador.');
+ });
+};
 function connect(){
  stopVoice();audio.clearClip();notify('');
  $('authError').hidden=true;$('help').open=false;
@@ -375,7 +403,7 @@ $('continueLocal').onclick=$('skip').onclick=cancelAccount;
 $('account').oncancel=e=>{e.preventDefault();cancelAccount()};
 function enter(){
  handoff='';$('login').hidden=true;main.hidden=false;
- guest=!jwt;$('recover').hidden=!guest;$('exit').hidden=guest;
+ guest=!jwt;$('quick').hidden=!guest||!studio;$('recover').hidden=!guest;$('exit').hidden=guest;
  $('mirror').hidden=guest;$('mirror').open=false;focusPanel.update(state,undefined,state.priority?moves():null);
  $('guide').hidden=false;
  document.querySelector('nav').hidden=guest;
@@ -395,8 +423,8 @@ function enter(){
   const sales=/cliente|ingreso|venta|vender/i.test(goal);
   ask(sales?'¿Ya tienes un posible cliente en mente o necesitas encontrar a quién contactar?':
    goal?'¿Qué obstáculo te impide avanzar con tu misión hoy?':'¿Qué quieres resolver hoy?',
-   [['Preparar mi plan',guide]]);
-  $('hint').textContent='Puedes hablar sin completar objetivos.';
+   [['Preparar mi plan',guide],['Conseguir mi primer cliente',()=>{mission='Conseguir mi primer cliente';chooseToday()}],['Preparar una demo',()=>{mission='Preparar una demostración funcional';chooseToday()}]]);
+  $('hint').textContent='Habla con DeepSeek o elige una meta para construir tu plan.';
   return;
  }
  const focus=state.priority.title;
@@ -487,7 +515,7 @@ async function savePlan(){
   focusPanel.update({priority:{title:plan[6].title},goals:plan,profile:{primary_mission:plan[0].title}});
   ask('Tu plan está listo para esta sesión. ¿Con qué paso quieres empezar?',[
    ['Escuchar mi plan',()=>audio.speak(plan.slice(4).map(x=>x.title).join('. '),$('listen'))],
-   ['Guardar en mi cuenta',connect]
+   studio?['Guardar en este perfil',()=>$('quick').click()]:['Guardar en mi cuenta',connect]
   ],guestReply);
   $('channel').textContent='Plan temporal';return;
  }
