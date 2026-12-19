@@ -159,7 +159,6 @@
     screenView("home");
     window.handsFree = true;
     promptHome(true);
-    if (matchMedia("(min-width: 960px)").matches) showTranscript(true);
     $("#handsOff").hidden = false;
     synth.resume();
     synth.speak(new SpeechSynthesisUtterance(""));

@@ -149,29 +149,26 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
         !["OpenAI", "DeepSeek", "Auto", "Razonamiento"].includes(model)
       )
         return res.sendStatus(400);
-      const history = (
-        await rows(
-          "SELECT body FROM omega_a33.turns WHERE thread=$1 order by id desc limit 8",
-          [thread],
-        )
-      )
-        .reverse()
-        .map((x) => x.body);
+      const { history, excerpts } = await require("./continuity").loadContext(
+        rows,
+        thread,
+        message,
+        req.body.across === true,
+      );
+      const notes = await memories();
       const adaptation = await evolution.context(mode);
       let output;
       try {
         output = await answer({
           profile: {
             ...(await contextFor(mode, facet)),
+            historialRelacionado: excerpts,
+            totalNotas: notes.length,
             research: req.body.research === true,
             adaptation,
           },
           history,
-          memory: require("./mentor").recall(
-            await memories(),
-            message,
-            history,
-          ),
+          memory: require("./mentor").recall(notes, message, history),
           message,
           model,
           query,
@@ -202,7 +199,13 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
           plan ? JSON.stringify(plan) : null,
         ],
       );
-      res.json({ ...body, id: saved.id, tracked: !!plan });
+      res.json({
+        ...body,
+        id: saved.id,
+        tracked: !!plan,
+        contextCount: history.length,
+        relatedCount: excerpts.length,
+      });
     },
   );
   app.use((err, req, res, next) =>

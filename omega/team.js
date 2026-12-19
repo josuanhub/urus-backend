@@ -2,7 +2,7 @@ const roles = {
   Análisis:
     "Identifica una hipótesis de comportamiento con un contraejemplo y pregunta para contrastarla. Evita etiquetas clínicas.",
   Estrategia:
-    "Compara alternativas, coste de oportunidad, reversibilidad y consecuencias indirectas.",
+    "Examina asimetrías de poder, incentivos ocultos como hipótesis, dilemas éticos y posibles contrajugadas. Compara alternativas, coste de oportunidad, reversibilidad y consecuencias indirectas.",
   Entrenamiento:
     "Diseña un ejercicio para la habilidad y dificultad indicada. Usa evidencia previa, alterna recuperación activa, debate y simulación. Define transferencia a una situación real.",
   Identidad:
@@ -120,6 +120,7 @@ async function coordinate(call, data) {
   }
   return {
     mode,
+    visual: plan.visual,
     deep: plan.deep,
     remember: plan.remember,
     practice: mode !== "calibration" ? plan.practice : null,

@@ -206,6 +206,59 @@ const assert = require("node:assert/strict"),
       await page.waitForTimeout(550);
       assert.equal(await page.isVisible("#handsOff"), false);
       await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => (window.lastUtter = null));
+      await page.click("#talk");
+      await page.waitForFunction(() => window.lastUtter);
+      assert.equal(await page.isVisible("#transcript"), false);
+      await page.click("#handsOff");
+      await page.click("#progress");
+      await page.waitForSelector('#panel h3:has-text("Tu recorrido")');
+      await page.click("#close");
+      await page.evaluate(() =>
+        openMap({
+          title: "Negociación",
+          steps: ["Alternativa", "Poder", "Decisión"],
+        }),
+      );
+      await page.waitForSelector("#figure canvas:visible");
+      await page.click("#hideChat");
+      const tid = crypto.randomUUID();
+      const postTurn = async (message, across = false) => {
+        const res = await page.request.post(url + "/api/chat", {
+          data: { thread: tid, model: "Auto", message, across },
+        });
+        assert.equal(res.status(), 200);
+      };
+      for (let i = 0; i < 24; i++)
+        await db.query(
+          "INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2)",
+          [
+            tid,
+            JSON.stringify({
+              message: "acuerdo zafiro " + i,
+              reply: "respuesta " + i,
+            }),
+          ],
+        );
+      await postTurn("recuerda el principio");
+      assert.equal(seen.history.length, 24);
+      assert.equal(seen.history[0].message, "acuerdo zafiro 0");
+      await db.query(
+        "INSERT INTO omega_a33.turns(thread,body) SELECT $1,jsonb_build_object('message','extra','reply','bien') FROM generate_series(1,42)",
+        [tid],
+      );
+      await db.query("INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2)", [
+        crypto.randomUUID(),
+        JSON.stringify({ message: "obsidiana", reply: "otro" }),
+      ]);
+      await postTurn("zafiro obsidiana");
+      assert.equal(seen.history.length, 40);
+      assert.ok(
+        seen.profile.historialRelacionado.length > 0 &&
+          seen.profile.historialRelacionado.every((r) => r.mismo_hilo),
+      );
+      await postTurn("obsidiana", true);
+      assert.ok(seen.profile.historialRelacionado.some((r) => !r.mismo_hilo));
       await page.click("#menu");
       await page.click("#research");
       await page.click("text=Activar en este dispositivo");

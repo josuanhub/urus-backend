@@ -667,3 +667,41 @@ body.active #chat .planet {
     font-size: 16px;
   }
 }
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 13px system-ui;
+  color: #ffcfbe;
+}
+#progress {
+  border: 1px solid #ae64657a;
+  border-radius: 24px;
+  padding: 7px 10px;
+}
+.track {
+  display: flex;
+  gap: 5px;
+}
+.track span {
+  height: 5px;
+  flex: 1;
+  background: #482732;
+  border-radius: 6px;
+}
+.track .filled {
+  background: #ffb19c;
+}
+#figure {
+  overflow: auto;
+  padding: 12px 0;
+}
+.map {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin: 12px auto;
+  border-radius: 16px;
+  border: 1px solid #92546177;
+}

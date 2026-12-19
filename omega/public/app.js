@@ -29,6 +29,10 @@ function fresh() {
   showTranscript(false);
   $("#turns").replaceChildren();
   resetMode();
+  currentTurn = null;
+  latest = "";
+  $("#figure").replaceChildren();
+  refreshGuide();
   $("#chat h2").textContent = "Contrapunto";
   thread = crypto.randomUUID();
   $("#log").replaceChildren();
@@ -82,6 +86,7 @@ function render(t, spoken = false) {
   if (!spoken) screenView("chat");
   $("#listen").hidden = false;
   latest = t.reply;
+  currentTurn = t;
   $("#chat h2").textContent =
     {
       calibration: "Calibración",
@@ -101,6 +106,7 @@ function render(t, spoken = false) {
       ),
     );
   log.append(a, answer);
+  if (t.visual) log.append(drawMap(t.visual));
   const follow = nearEnd();
   $("#turns").append(
     el("small", "TÚ"),
@@ -108,6 +114,10 @@ function render(t, spoken = false) {
     el("small", "SHADOW"),
     answer.cloneNode(true),
   );
+  if (t.visual) {
+    $("#turns").append(drawMap(t.visual));
+    if (spoken) openMap(t.visual);
+  }
   draft("");
   if (follow) bottomChat();
   else $("#bottomChat").hidden = false;
@@ -156,6 +166,7 @@ $("#compose").onsubmit = async (e) => {
       message: $("#msg").value,
       query: $("#query").value,
       model: $("#model").value,
+      across: localStorage.shadowAcross === "yes",
       research: localStorage.autoWeb === "yes",
       file: f ? await f.text() : "",
       thread,
@@ -163,6 +174,7 @@ $("#compose").onsubmit = async (e) => {
       facet: sessionFacet,
     });
     render(out, spoken);
+    refreshGuide();
     $("#msg").value =
       $("#query").value =
       $("#file").value =
@@ -282,6 +294,25 @@ async function show(memory) {
         el("br", ""),
       );
   }
+  if (!memory) {
+    const label = el(
+      "label",
+      " Usar fragmentos relevantes de otros chats en este dispositivo",
+    );
+    const box = el("input", "");
+    box.type = "checkbox";
+    box.checked = localStorage.shadowAcross === "yes";
+    box.onchange = () =>
+      (localStorage.shadowAcross = box.checked ? "yes" : "no");
+    label.prepend(box);
+    panel.append(
+      label,
+      el(
+        "p",
+        "Si lo activas, Shadow podrá enviar al modelo fragmentos de conversaciones anteriores, incluso si borraste una nota y conservaste su chat.",
+      ),
+    );
+  }
   if (!dialog.open) dialog.showModal();
 }
 $("#mem").onclick = () => show(true);
@@ -375,11 +406,15 @@ function draft(text) {
   if (follow) bottomChat();
 }
 function showTranscript(open) {
+  $("#sideTitle").textContent = "Conversación";
+  $("#figure").hidden = true;
+  $("#turns").hidden = false;
   $("#transcript").hidden = !open;
   $("#seeChat").setAttribute("aria-expanded", String(open));
   if (open) bottomChat();
 }
-$("#seeChat").onclick = () => showTranscript($("#transcript").hidden);
+$("#seeChat").onclick = () =>
+  showTranscript($("#transcript").hidden || $("#turns").hidden);
 $("#hideChat").onclick = () => showTranscript(false);
 $("#bottomChat").onclick = bottomChat;
 $("#turns").onscroll = () => ($("#bottomChat").hidden = nearEnd());
@@ -391,6 +426,19 @@ function chatCommand(text) {
     .trim()
     .replace(/^shadow +/, "")
     .replace(/ por favor$/, "");
+  if (
+    /^(oculta|cierra|quita) (la imagen|el diagrama|el panel)$/.test(command)
+  ) {
+    showTranscript(false);
+    return true;
+  }
+  if (
+    /^(muestra|muestrame|abre) (la imagen|el diagrama)$/.test(command) &&
+    currentTurn?.visual
+  ) {
+    openMap(currentTurn.visual);
+    return true;
+  }
   const match = command.match(
     /^(abre|abrir|abreme|muestra|muestrame|ver|quiero ver|que aparezca|ensename|cierra|cerrar|oculta|ocultar|esconde|quita) (?:el |la )?(?:chat|conversacion|transcripcion)$/,
   );
@@ -398,3 +446,8 @@ function chatCommand(text) {
   showTranscript(!/^(cierr|cerr|ocult|escond|quit)/.test(command));
   return true;
 }
+
+$("#guideMenu").onclick = $("#progress").onclick = showGuide;
+dialog.addEventListener("close", () => {
+  if (!$("main").hidden) refreshGuide();
+});
