@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1,interactive-widget=resizes-content"
   /><title>URUS / SHADOW</title
-  ><link rel="stylesheet" href="/style.css?v=47" />
+  ><link rel="stylesheet" href="/style.css?v=48" />
   <body>
     <canvas id="sky" aria-hidden="true"></canvas>
     <svg width="0" height="0" style="position: absolute">
@@ -30,7 +30,14 @@
     </form>
     <main hidden>
       <header>
-        <button id="menu" aria-label="Menú">☰</button>URUS　/　SHADOW<button
+        <button
+          id="menu"
+          aria-label="Menú"
+          aria-controls="rail"
+          aria-expanded="false"
+        >
+          ☰</button
+        >URUS　/　SHADOW<button
           id="exit"
           title="Cerrar sesión"
           aria-label="Cerrar sesión"
@@ -41,30 +48,67 @@
           </svg>
         </button>
       </header>
-      <nav hidden>
-        <button id="portfolio">Ruta del fundador</button
-        ><button id="guideMenu">Mi avance</button
-        ><button id="balance">Balance personal</button>
-        <button id="research">Investigación automática</button>
-        <button id="settings">Voz y conversación</button>
-        <button id="reviews">Seguimiento y estrategias</button>
-        <button id="growth">Evolución y entrenamiento</button>
-        <button id="motion">Pausar movimiento</button>
-        <button id="fresh">Nueva conversación</button
-        ><button id="past">Historial</button
-        ><button id="mem">Memoria y compromisos</button
-        ><select id="model">
-          <option value="Auto">Automático</option>
-          <option>DeepSeek</option>
-          <option>Razonamiento</option>
-          <option>OpenAI</option></select
-        ><label
-          >Adjuntar texto<input
-            type="file"
-            id="file"
-            hidden
-            accept=".txt,.md,.csv,.json" /></label
-        ><button id="web">Buscar en la web</button>
+      <nav id="rail" hidden aria-label="Navegación de Shadow">
+        <div class="railTop">
+          <span class="eclipse"></span><strong>Shadow</strong
+          ><button id="railClose" aria-label="Cerrar menú">×</button>
+        </div>
+        <div class="finder">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            type="search"
+            id="findAll"
+            placeholder="Buscar en Shadow"
+            aria-label="Buscar herramientas y conversaciones"
+            autocomplete="off"
+            maxlength="160"
+          /><kbd>⌘ K</kbd>
+        </div>
+        <div class="railScroll">
+          <div id="matches" hidden></div>
+          <section>
+            <h3>Conversación</h3>
+            <button id="fresh">Nueva conversación</button>
+            <button id="past">Historial</button>
+            <button id="mem">Memoria y compromisos</button>
+          </section>
+          <section>
+            <h3>Dirección y progreso</h3>
+            <button id="portfolio">Ruta del fundador</button>
+            <button id="guideMenu">Mi avance</button>
+            <button id="growth">Evolución y entrenamiento</button>
+            <button id="reviews">Seguimiento y estrategias</button>
+            <button id="balance">Balance personal</button>
+          </section>
+          <section>
+            <h3>Herramientas</h3>
+            <button id="web">Buscar en la web</button>
+            <button id="research">Investigación automática</button>
+            <label id="attach" tabindex="0"
+              >Adjuntar texto<input
+                type="file"
+                id="file"
+                hidden
+                accept=".txt,.md,.csv,.json"
+            /></label>
+          </section>
+          <section>
+            <h3>Preferencias</h3>
+            <button id="settings">Voz y conversación</button>
+            <button id="motion">Pausar movimiento</button>
+          </section>
+        </div>
+        <div class="railFoot">
+          <label for="model">Modelo</label
+          ><select id="model">
+            <option value="Auto">Automático</option>
+            <option>DeepSeek</option>
+            <option>Razonamiento</option>
+            <option>OpenAI</option>
+          </select>
+        </div>
       </nav>
       <button hidden id="handsOff">Terminar manos libres</button
       ><button hidden id="notice"></button>
@@ -182,13 +226,14 @@
       <button id="close">Cerrar ×</button>
       <div id="panel"></div>
     </dialog>
-    <script src="/guide.js?v=47"></script>
-    <script src="/app.js?v=47"></script>
-    <script src="/growth.js?v=47"></script>
-    <script src="/sky.js?v=47"></script>
-    <script src="/voice.js?v=47"></script>
-    <script src="/follow.js?v=47"></script>
-    <script src="/portfolio.js?v=47"></script>
-    <script src="/balance.js?v=47"></script>
+    <script src="/guide.js?v=48"></script>
+    <script src="/app.js?v=48"></script>
+    <script src="/growth.js?v=48"></script>
+    <script src="/sky.js?v=48"></script>
+    <script src="/voice.js?v=48"></script>
+    <script src="/follow.js?v=48"></script>
+    <script src="/rail.js?v=48"></script>
+    <script src="/portfolio.js?v=48"></script>
+    <script src="/balance.js?v=48"></script>
   </body>
 </html>

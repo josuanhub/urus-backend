@@ -171,7 +171,7 @@ function render(t, spoken = false, restoring = false) {
       button("Evaluar consejo", () => window.evaluateTurn(t.id, t.reply)),
     );
   addActions(log, t);
-  t.sources.forEach((s, i) => {
+  (t.sources || []).forEach((s, i) => {
     let l = el("a", "[" + (i + 1) + "] " + s.title);
     l.href = s.url;
     l.target = "_blank";
@@ -456,11 +456,8 @@ function screenView(id) {
   window.endVoice?.();
   for (const v of ["chat", "decision", "home"]) $("#" + v).hidden = v !== id;
   $("nav").hidden = true;
+  $("#menu").setAttribute("aria-expanded", "false");
 }
-$("#menu").onclick = () => ($("nav").hidden = !$("nav").hidden);
-$("nav").onclick = (e) => {
-  if (e.target.matches("button,label")) $("nav").hidden = true;
-};
 $("#keyboard").onclick = () => {
   if (window.handsFree || sideText.value) {
     showTranscript(true);

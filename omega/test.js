@@ -353,6 +353,23 @@ const assert = require("node:assert/strict"),
       );
       await postTurn("obsidiana", true);
       assert.ok(seen.profile.historialRelacionado.some((r) => !r.mismo_hilo));
+      await page.keyboard.press("Control+k");
+      await page.waitForSelector("#rail:visible");
+      await page.locator("#rail").screenshot({ path: "/tmp/rail48.png" });
+      await page.fill("#findAll", "evolucion");
+      assert.ok(await page.isVisible("#growth"));
+      assert.ok(!(await page.isVisible("#settings")));
+      await page.fill("#findAll", "respuesta de prueba");
+      await page.waitForSelector("#matches button");
+      await page.click("#matches button");
+      await page.waitForSelector("#transcript:visible");
+      assert.ok(
+        (await page.innerText("#turns")).includes("respuesta de prueba"),
+      );
+      await page.click("#hideChat");
+      await page.click("#menu");
+      await page.keyboard.press("Escape");
+      assert.ok(!(await page.isVisible("#rail")));
       await page.click("#menu");
       await page.click("#research");
       assert.equal(await page.evaluate(() => localStorage.shadowAcross), "yes");
