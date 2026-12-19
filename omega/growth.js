@@ -109,22 +109,47 @@ function install(app, q) {
         Date.parse(until) <= Date.now()
       )
         return bad();
+      const { level = 1, probability = null } = req.body;
+      if (
+        ![1, 2, 3].includes(level) ||
+        (probability !== null &&
+          (!Number.isInteger(probability) ||
+            probability < 1 ||
+            probability > 99))
+      )
+        return bad();
       await q(
         "INSERT INTO " +
           pred +
-          "(prediction_id,user_id,domain,hypothesis_text,basis_evidence,target_window_end) VALUES($1,'owner',$2,$3,$4,$5)",
-        [randomUUID(), facet, note, JSON.stringify([criterion]), until],
+          " (prediction_id,user_id,domain,hypothesis_text,basis_evidence,target_window_end,learning_level,probability,strategy_id,confidence_level) VALUES($1,'owner',$2,$3,$4,$5,$6,$7,(SELECT max(id) FROM omega_a33.strategies),$8)",
+        [
+          randomUUID(),
+          facet,
+          note,
+          JSON.stringify([criterion]),
+          until,
+          level,
+          probability,
+          probability >= 80 ? "high" : probability >= 55 ? "medium" : "low",
+        ],
       );
       return res.json({});
     } else return bad();
+    const effort = req.body.effort ?? null;
+    if (
+      effort !== null &&
+      (!Number.isInteger(effort) || effort < 0 || effort > 10000000)
+    )
+      return bad();
     const inserted = await q(
-      "INSERT INTO omega_a33.progress(kind,facet,note,achieved,planned) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id",
+      "INSERT INTO omega_a33.progress(kind,facet,note,achieved,planned,effort) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id",
       [
         kind,
         facet,
         note.trim(),
         kind === "metric" ? achieved : null,
         kind === "metric" ? planned : null,
+        effort,
       ],
     );
     return inserted.length ? res.json({}) : res.sendStatus(409);

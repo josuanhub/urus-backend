@@ -70,7 +70,16 @@
         await window.checkInbox();
         show();
       });
-    s.inbox.slice(0, 5).forEach((x) => add("p", x.slot + " · " + x.message));
+    for (const x of s.inbox.slice(0, 10)) {
+      add("p", x.slot + " · " + x.message);
+      for (const item of x.sources || []) {
+        const a = add("a", item.title);
+        a.href = item.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        add("p", item.excerpt.slice(0, 225));
+      }
+    }
     add("h3", "Compromisos");
     if (!s.commitments.length)
       add("p", "Guarda una acción en Mi decisión para revisarla aquí.");
@@ -120,6 +129,8 @@
     if (r.audit) {
       add("p", r.result + " · " + r.outcome);
       add("h3", "Revisión de Shadow");
+      if (r.audit.reviewModel)
+        add("p", "Modelo revisor · " + r.audit.reviewModel);
       add("p", r.audit.discrepancy);
       add("p", r.audit.lesson);
       add("p", r.audit.experiment);
@@ -169,7 +180,7 @@
     back();
     add(
       "p",
-      "Cada nueva versión comienza con su propio historial. Se aplican sus cuatro aprendizajes recientes. Los casos inciertos y sin ejecución se cuentan aparte.",
+      "Cada nueva versión comienza con su propio historial. Restaurar recupera el estilo y permite usar hasta cuatro lecciones recientes de esa versión y la nueva. Los casos inciertos y sin ejecución se cuentan aparte.",
     );
     for (const v of s.stats) {
       add("h3", "v" + v.id + " · " + v.style);
@@ -187,8 +198,8 @@
         act("Restaurar v" + v.id, async () => {
           if (confirm("¿Recuperar este estilo como versión nueva?")) {
             await post({
-              op: "style",
-              style: v.style,
+              op: "restore",
+              id: v.id,
               note: "Restaurada desde v" + v.id,
             });
             show();

@@ -18,3 +18,12 @@ Seguimiento y estrategias guarda recomendaciones de turnos especializados cuando
 Los avisos se activan en Seguimiento. El proceso de servidor revisa cada cinco minutos la hora de Puerto Rico, con una sola publicación por franja. Los balances usan períodos móviles de 1, 7, 30, 90 y 365 días. Solo bandeja interna. Sin servicio activo no hay ejecución. Reiniciar conserva historial y política, no sesiones. La restauración de PostgreSQL debe ensayarse fuera del entorno activo.
 
 Voz usa reconocimiento y síntesis del navegador. La disponibilidad de voces depende del dispositivo. Paulina tiene prioridad si está instalada. Leer automáticamente es opcional. El envío de dictado solo se activa por sesión de página y exige tocar el micrófono de nuevo. Las pruebas automatizadas usan dobles para eventos de voz y respuestas de IA.
+
+## Consolidación 4.0
+Balance personal compara períodos móviles y separa las predicciones por versión, nivel y área. La probabilidad opcional representa el evento, no la certeza de la IA. Brier es el error cuadrático medio de las probabilidades con desenlace binario. Proporciones y estancamientos son descriptivos. Los resúmenes no entrenan los pesos del modelo.
+
+Automático reserva la ruta de razonamiento para decisiones y peticiones complejas. Si falla se utiliza DeepSeek chat y se identifica el cambio en la participación. El revisor usa otra llamada y solicita un modelo distinto cuando corresponde. El proveedor puede resolver alias al mismo modelo. Los tokens mostrados excluyen auditorías y llamadas fallidas.
+
+Investigación automática requiere activación local. Las siete consultas públicas están limitadas por el servidor. La programación semanal es independiente y exige elegir un tema y habilitar avisos. El botón Web sigue enviando el texto introducido expresamente. Los resultados son extractos, no páginas leídas en su totalidad. Las propuestas de memoria se confirman individualmente. El audio manos libres alterna dictado y síntesis del navegador, sin escucha simultánea. Se detiene al cambiar de pestaña.
+
+Despliegue: solo omega en studio-pruebas. Migraciones aditivas. Para recuperar el servicio previo, volver a desplegar su commit sin borrar columnas ni registros. npm test cubre cálculo, acceso, rutas, ciclos, consentimiento, memoria y navegador con dobles de voz.

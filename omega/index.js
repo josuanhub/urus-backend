@@ -146,7 +146,7 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
         message.length > 5000 ||
         query.length > 300 ||
         file.length > 18000 ||
-        !["OpenAI", "DeepSeek"].includes(model)
+        !["OpenAI", "DeepSeek", "Auto", "Razonamiento"].includes(model)
       )
         return res.sendStatus(400);
       const history = (
@@ -161,7 +161,11 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
       let output;
       try {
         output = await answer({
-          profile: { ...(await contextFor(mode, facet)), adaptation },
+          profile: {
+            ...(await contextFor(mode, facet)),
+            research: req.body.research === true,
+            adaptation,
+          },
           history,
           memory: require("./mentor").recall(
             await memories(),

@@ -55,12 +55,25 @@ async function coordinate(call, data) {
   let mode = p.mode;
   const mentor = require("./mentor");
   const plan =
-    mode === "auto" || mode === "calibration"
+    mode === "auto" || mode === "calibration" || data.topics?.length
       ? await mentor.route(run, data)
       : { extra: [] };
   if (mode === "auto" || (mode === "calibration" && data.history.length))
     mode = plan.mode;
   data.focus = plan.focus;
+  if (!fuentes.length && data.topics?.includes(plan.research) && data.search) {
+    try {
+      fuentes.push(...(await data.search(plan.research)));
+      trace.push({ agent: "Web · " + plan.research, ok: fuentes.length > 0 });
+    } catch {
+      trace.push({ agent: "Web", ok: false });
+    }
+  }
+  if (plan.practice && mode !== "calibration" && mode !== "direct")
+    plan.extra.unshift("Entrenamiento");
+  if (!["direct", "calibration"].includes(mode) && data.memory?.length)
+    plan.extra.push("Memoria");
+
   const names = [
     ...new Set([
       ...(fuentes.length ? ["Investigación"] : []),
@@ -107,6 +120,9 @@ async function coordinate(call, data) {
   }
   return {
     mode,
+    deep: plan.deep,
+    remember: plan.remember,
+    practice: mode !== "calibration" ? plan.practice : null,
     trace,
     advice,
     focus: plan.focus,

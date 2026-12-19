@@ -19,7 +19,7 @@ function launch(mode, facet, prompt) {
   sessionMode = mode;
   sessionFacet = facet;
   screenView("chat");
-  $("#sessionMode").hidden = false;
+  $("#sessionMode").hidden = mode === "auto";
   $("#sessionMode").textContent = labels[mode] + " · Volver a libre ×";
   $("#msg").value = prompt;
   if (prompt) $("#compose").requestSubmit();
@@ -37,8 +37,25 @@ function addTrace(log, t) {
           (x.ms ? " · " + (x.ms / 1000).toFixed(1) + " s" : ""),
       ),
     );
+  if (t.usage?.length)
+    d.append(
+      el(
+        "p",
+        t.usage.length +
+          " llamadas registradas · " +
+          t.usage.reduce((s, v) => s + v.tokens, 0) +
+          " tokens parciales" +
+          (t.usage.some((x) => x.fallback)
+            ? " · Se usó un modelo alternativo"
+            : ""),
+      ),
+    );
   log.append(d);
-  if (labels[t.mode] && t.mode !== "calibration")
+  if (
+    labels[t.mode] &&
+    t.mode !== "calibration" &&
+    !(t.practice && t.mode === "train")
+  )
     log.append(
       button(
         t.mode === "train"
@@ -161,6 +178,9 @@ async function growth(tab = "home", draft = "") {
     const a = input("Resultado", "number"),
       p = input("Total previsto o posible", "number"),
       n = input("Evidencia, período, esfuerzo y retorno");
+    const effort = input("Minutos invertidos (opcional)", "number");
+    effort.required = false;
+    effort.min = 0;
     a.min = 0;
     p.min = 1;
     save("Registrar medición", () => ({
@@ -168,6 +188,7 @@ async function growth(tab = "home", draft = "") {
       facet: f,
       note: n.value,
       achieved: +a.value,
+      effort: effort.value ? Number(effort.value) : null,
       planned: +p.value,
     }));
     const list = records("metric").filter((r) => r.facet === f);
@@ -247,7 +268,7 @@ async function growth(tab = "home", draft = "") {
           : "Laboratorio de decisiones",
     );
     const f = select(facets);
-    f.value = sessionFacet || facets[0];
+    f.value = draft?.facet || sessionFacet || facets[0];
     if (train) {
       const level = el("p", "");
       panel.append(level);
@@ -279,14 +300,33 @@ async function growth(tab = "home", draft = "") {
     }
     title(train ? "Guardar reto" : "Hipótesis contrastable");
     const note = input(train ? "Reto" : "Qué espero que ocurra");
-    note.value = draft.slice(0, 2400);
+    note.value = (draft?.note || String(draft)).slice(0, 2400);
     const criterion = input(train ? "Criterio observable" : "Cómo comprobarlo");
+    criterion.value = draft?.criterion || "";
+    let probability, level;
+    if (!train) {
+      info("Nivel de aprendizaje");
+      level = select([
+        "1 · Comprensión personal",
+        "2 · Método de práctica",
+        "3 · Estrategia de Shadow",
+      ]);
+      probability = input(
+        "Probabilidad estimada del evento (1–99 %, opcional)",
+        "number",
+      );
+      probability.required = false;
+      probability.min = 1;
+      probability.max = 99;
+    }
     const date = train ? null : input("Plazo en Puerto Rico", "datetime-local");
     save(train ? "Guardar reto" : "Guardar predicción", () => ({
       kind: train ? "train" : "prediction",
       facet: f.value,
       note: note.value,
       criterion: criterion.value,
+      level: level ? parseInt(level.value) : 1,
+      probability: probability?.value ? Number(probability.value) : null,
       until: date?.value ? date.value + ":00-04:00" : null,
     }));
     const verdicts = train

@@ -131,6 +131,13 @@ async function check() {
     console.log(
       "OK auditoría, adaptación, versiones, cadencia, silencio y duplicados",
     );
+    const balance = await api("report/30");
+    assert.equal(balance.changes.length, 1);
+    assert.equal(balance.calibration.length, 1);
+    assert.equal(balance.calibration[0].rate, 0);
+    await api("follow", { op: "restore", id: "0" });
+    await ask();
+    assert.equal(context.profile.adaptation.lessons.length, 1);
     const t = await coordinate(
       async (task, data, json) =>
         json ? '{"corregir":"Crítica","observacion":"insuficiente"}' : "prueba",

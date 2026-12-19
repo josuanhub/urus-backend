@@ -48,6 +48,7 @@ const assert = require("node:assert/strict"),
           value: {
             speak(u) {
               window.voiceTest = u.text;
+              window.lastUtter = u;
             },
             pause() {},
             resume() {},
@@ -140,6 +141,29 @@ const assert = require("node:assert/strict"),
       await page.click("#reviews");
       await page.waitForSelector('#panel p:has-text("Probar demo")');
       await page.click("#close");
+      await page.fill("#msg", "");
+      await page.click("#menu");
+      await page.click("#balance");
+      await page.waitForSelector("text=Cómo te ayudó Shadow");
+      await page.click("#close");
+      await page.click("#menu");
+      await page.click("#settings");
+      await page.click("text=Iniciar manos libres");
+      await page.waitForSelector("#handsOff:visible");
+      await page.waitForSelector("#stop:visible");
+      const n = await page.locator(".me").count();
+      await page.evaluate(() => window.lastUtter.onend());
+      await page.waitForFunction(
+        (n) => document.querySelectorAll(".me").length > n,
+        n,
+      );
+      await page.click("#handsOff");
+      assert.equal(await page.evaluate(() => window.handsFree), false);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.click("#menu");
+      await page.click("#research");
+      await page.click("text=Activar en este dispositivo");
+      assert.equal(await page.evaluate(() => localStorage.autoWeb), "yes");
       await page.click("#exit");
       await page.waitForSelector("#login:visible");
       console.log(

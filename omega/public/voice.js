@@ -16,6 +16,32 @@
     paused = false,
     utter,
     autoSend = false;
+  let wake = 0;
+  window.leaveHands = () => {
+    clearTimeout(wake);
+    window.handsFree = false;
+    $("#handsOff").hidden = true;
+  };
+  $("#handsOff").onclick = () => {
+    window.leaveHands();
+    stop();
+  };
+  function listenAgain() {
+    clearTimeout(wake);
+    if (!window.handsFree) return;
+    wake = setTimeout(() => {
+      if (
+        window.handsFree &&
+        !document.hidden &&
+        !dialog.open &&
+        !busy &&
+        !recognition &&
+        !playing &&
+        !$("#msg").value
+      )
+        $("#voice").click();
+    }, 450);
+  }
   function status(t) {
     $("#status").textContent = t;
   }
@@ -30,6 +56,7 @@
     );
   }
   function stop() {
+    clearTimeout(wake);
     serial++;
     const r = recognition;
     recognition = null;
@@ -66,6 +93,7 @@
       if (!queue.length) {
         playing = false;
         controls();
+        listenAgain();
         return;
       }
       playing = true;
@@ -74,12 +102,18 @@
       if (chosen) u.voice = chosen;
       u.lang = chosen?.lang || "es-PR";
       u.rate = Number(localStorage.shadowRate) || 0.96;
+      u.onboundary = () =>
+        document.body.style.setProperty(
+          "--pulse",
+          String(1 + Math.random() * 0.13),
+        );
       u.onend = () => {
         if (ticket === serial && u === utter) next();
       };
       u.onerror = () => {
         if (ticket === serial) {
           stop();
+          window.leaveHands();
           status("No se pudo leer. Elige otra voz en el menú.");
         }
       };
@@ -89,7 +123,10 @@
     next();
   };
   $("#play").onclick = () => window.readShadow(latest);
-  $("#stop").onclick = stop;
+  $("#stop").onclick = () => {
+    window.leaveHands();
+    stop();
+  };
   $("#pause").onclick = () => {
     paused = !paused;
     if (paused) synth.pause();
@@ -128,6 +165,13 @@
         .filter((x) => x.isFinal)
         .map((x) => x[0].transcript)
         .join(" ");
+      const phrase = Array.from(e.results)
+        .map((x) => x[0].transcript)
+        .join(" ");
+      document.body.style.setProperty(
+        "--pulse",
+        String(1 + Math.min(0.14, phrase.length / 240)),
+      );
       status(
         Array.from(e.results)
           .map((x) => x[0].transcript)
@@ -145,12 +189,28 @@
       recognition = null;
       controls();
       screenView("chat");
+      if (
+        window.handsFree &&
+        /^(salir|parar|terminar manos libres|detener)[.?!]?$/i.test(
+          final.trim(),
+        )
+      ) {
+        window.leaveHands();
+        status("Manos libres terminado.");
+        return;
+      }
       if (!final.trim()) {
+        window.leaveHands();
         status(failure || "No detecté palabras.");
         return;
       }
       $("#msg").value = [before, final].filter(Boolean).join(" ");
-      if (autoSend && !before && !$("#file").files.length && !$("#query").value)
+      if (
+        (autoSend || window.handsFree) &&
+        !before &&
+        !$("#file").files.length &&
+        !$("#query").value
+      )
         $("#compose").requestSubmit();
       else status("Revisa el texto y pulsa ↑ para enviar.");
     };
@@ -217,14 +277,32 @@
     panel.append(
       el(
         "p",
-        "Toca el micrófono en cada turno. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
+        "En manos libres se envía el dictado y se vuelve a escuchar después de cada respuesta. Di «terminar manos libres» o usa el botón para cerrar. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
       ),
     );
+    if (Speech && synth)
+      panel.append(
+        button("Iniciar manos libres", () => {
+          if (
+            busy ||
+            $("#msg").value ||
+            $("#query").value ||
+            $("#file").files.length
+          ) {
+            alert("Termina el borrador antes de iniciar.");
+            return;
+          }
+          dialog.close();
+          window.handsFree = true;
+          $("#handsOff").hidden = false;
+          $("#voice").click();
+        }),
+      );
     dialog.addEventListener(
       "close",
       () => {
         synth?.removeEventListener("voiceschanged", fill);
-        stop();
+        if (!window.handsFree) stop();
       },
       { once: true },
     );
@@ -232,8 +310,28 @@
   };
   window.addEventListener("pagehide", stop);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
+    if (document.hidden) {
+      window.leaveHands();
+      stop();
+    }
   });
-  $("#menu").addEventListener("click", stop);
+  for (const id of [
+    "menu",
+    "exit",
+    "decide",
+    "speakHome",
+    "keyboard",
+    "notice",
+  ])
+    $("#" + id).addEventListener("click", () => {
+      window.leaveHands();
+      stop();
+    });
+  new MutationObserver(() => {
+    if (dialog.open) {
+      window.leaveHands();
+      stop();
+    }
+  }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
   controls();
 })();

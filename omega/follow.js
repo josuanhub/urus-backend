@@ -53,34 +53,36 @@ async function tick(q, now = new Date()) {
       ]
     : [];
   for (const [name, days] of periods) {
-    const [stats] = await q(
-      "SELECT count(*) AS n,count(*) FILTER(WHERE result='útil') AS good FROM omega_a33.audits WHERE reviewed BETWEEN $1 AND $2",
-      [new Date(+now - days * 86400000), now],
-    );
-    const [metrics] = await q(
-      "SELECT count(*) AS n FROM omega_a33.progress WHERE kind='metric' AND created BETWEEN $1 AND $2",
-      [new Date(+now - days * 86400000), now],
-    );
-    if (+stats.n || +metrics.n)
-      parts.push(
-        "Balance " +
-          name +
-          " (" +
-          days +
-          " días) · " +
-          stats.good +
-          " de " +
-          stats.n +
-          " consejos útiles según tus registros. " +
-          metrics.n +
-          " mediciones.",
-      );
+    const r = await require("./reports").report(q, days, now);
+    if (r.summary) parts.push("Balance " + name + " · " + r.summary);
   }
+  const topic = p.research_topic;
+  const scheduled =
+    slot === "AM" &&
+    periods.some(([name]) => name === "semanal") &&
+    Object.hasOwn(require("./cognition").topics, topic);
+  if (scheduled) parts.push("Investigación semanal · " + topic);
   if (!parts.length) return log("sin pendientes");
   const posted = await q(
     "INSERT INTO omega_a33.inbox(slot,message,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING slot",
     [key, parts.join(" "), now],
   );
+  if (posted.length && scheduled) {
+    try {
+      const results = await require("./core").search(
+        require("./cognition").topics[topic],
+      );
+      await q("UPDATE omega_a33.inbox SET sources=$2 WHERE slot=$1", [
+        key,
+        JSON.stringify(results),
+      ]);
+    } catch {
+      await q(
+        "UPDATE omega_a33.inbox SET message=message||' · Sin resultados disponibles' WHERE slot=$1",
+        [key],
+      );
+    }
+  }
   return log(posted.length ? "publicado" : "duplicado");
 }
 async function state(q) {
@@ -106,6 +108,11 @@ async function state(q) {
 }
 function install(app, q, audit) {
   const active = async () => (await q(version))[0];
+  app.get("/api/report/:days", async (req, res) => {
+    const n = Number(req.params.days);
+    if (![1, 7, 30, 90, 365].includes(n)) return res.sendStatus(400);
+    res.json(await require("./reports").report(q, n));
+  });
   app.get("/api/follow", async (req, res) =>
     res.json({
       ...(await state(q)),
@@ -119,11 +126,12 @@ function install(app, q, audit) {
       commitments: await q(
         "SELECT id,note,review_at,outcome FROM omega_a33.memory WHERE review_at IS NOT NULL ORDER BY review_at DESC",
       ),
+      topics: Object.keys(require("./cognition").topics),
       styles,
     }),
   );
   app.get("/api/export", async (req, res) => {
-    const exportData = { created: new Date(), schema: "shadow-3" };
+    const exportData = { created: new Date(), schema: "shadow-4" };
     for (const name of [
       "memory",
       "turns",
@@ -148,7 +156,15 @@ function install(app, q, audit) {
     const { op, id, note, result, style, hours } = req.body || {};
     const valid = (s) => typeof s === "string" && s.trim() && s.length <= 2000;
     let r;
-    if (op === "seen")
+    if (
+      op === "research" &&
+      (note === null || Object.hasOwn(require("./cognition").topics, note))
+    )
+      r = await q(
+        "UPDATE omega_a33.policy SET research_topic=$1 RETURNING id",
+        [note],
+      );
+    else if (op === "seen")
       r = await q("UPDATE omega_a33.inbox SET seen=true WHERE NOT seen");
     else if (
       op === "policy" &&
@@ -159,6 +175,11 @@ function install(app, q, audit) {
         req.body.enabled,
         hours ? new Date(Date.now() + hours * 3600000) : null,
       ]);
+    else if (op === "restore" && /^\d+$/.test(id))
+      r = await q(
+        "INSERT INTO omega_a33.strategies(style,reason,source_id) SELECT style,'Recuperación de v'||id,id FROM omega_a33.strategies WHERE id=$1 RETURNING id",
+        [id],
+      );
     else if (op === "style" && Object.hasOwn(styles, style) && valid(note))
       r = await q(
         "INSERT INTO omega_a33.strategies(style,reason) VALUES($1,$2)",
@@ -186,13 +207,18 @@ function install(app, q, audit) {
       ["útil", "falló", "incierto", "no ejecutado"].includes(result)
     ) {
       const [row] = await q(
-        "SELECT * FROM omega_a33.audits WHERE turn_id=$1 AND reviewed IS NULL",
+        "SELECT a.*,t.body->>'model' AS author FROM omega_a33.audits a JOIN omega_a33.turns t ON t.id=a.turn_id WHERE a.turn_id=$1 AND a.reviewed IS NULL",
         [id],
       );
       if (!row) return res.sendStatus(409);
       let review;
       try {
-        review = await audit({ plan: row.plan, result, outcome: note });
+        review = await audit({
+          author: row.author,
+          plan: row.plan,
+          result,
+          outcome: note,
+        });
       } catch {
         return res.status(502).json({ error: "Revisión no disponible" });
       }
@@ -210,8 +236,8 @@ function install(app, q, audit) {
     async context(mode) {
       const current = await active();
       const lessons = await q(
-        "SELECT a.result,a.audit FROM omega_a33.audits a JOIN omega_a33.turns t ON t.id=a.turn_id WHERE a.reviewed IS NOT NULL AND a.version=$1 AND (t.body->>'mode'=$2 OR $2='auto') ORDER BY reviewed DESC LIMIT 4",
-        [current.id, mode],
+        "SELECT a.result,a.audit FROM omega_a33.audits a JOIN omega_a33.turns t ON t.id=a.turn_id WHERE a.reviewed IS NOT NULL AND a.version IN ($1,$3) AND (t.body->>'mode'=$2 OR $2='auto') ORDER BY reviewed DESC LIMIT 4",
+        [current.id, mode, current.source_id ?? current.id],
       );
       return { version: current.id, style: styles[current.style], lessons };
     },

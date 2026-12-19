@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node mentor.test.js && node phase2.test.js && node test.js",
+    "test": "node v4.test.js && node mentor.test.js && node phase2.test.js && node test.js",
     "start": "node index.js"
   },
   "keywords": [],

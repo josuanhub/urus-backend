@@ -75,3 +75,9 @@ INSERT INTO omega_a33.strategies(id,style,reason) VALUES(0,'equilibrio','Inicio'
 CREATE TABLE IF NOT EXISTS omega_a33.audits(turn_id bigint PRIMARY KEY REFERENCES omega_a33.turns(id) ON DELETE CASCADE, version bigint REFERENCES omega_a33.strategies(id), plan jsonb NOT NULL,result text, outcome text, audit jsonb, reviewed timestamptz);
 CREATE TABLE IF NOT EXISTS omega_a33.inbox(slot text PRIMARY KEY, message text NOT NULL,created timestamptz DEFAULT now(),seen boolean DEFAULT false);
 CREATE TABLE IF NOT EXISTS omega_a33.cadence(slot text PRIMARY KEY,reason text NOT NULL,updated timestamptz DEFAULT now());
+ALTER TABLE omega_a33.ms_omega_predictions ADD COLUMN IF NOT EXISTS strategy_id bigint REFERENCES omega_a33.strategies(id);
+ALTER TABLE omega_a33.ms_omega_predictions ADD COLUMN IF NOT EXISTS probability smallint CHECK(probability BETWEEN 1 AND 99);
+ALTER TABLE omega_a33.progress ADD COLUMN IF NOT EXISTS effort int CHECK(effort>=0);
+ALTER TABLE omega_a33.strategies ADD COLUMN IF NOT EXISTS source_id bigint REFERENCES omega_a33.strategies(id);
+ALTER TABLE omega_a33.policy ADD COLUMN IF NOT EXISTS research_topic text;
+ALTER TABLE omega_a33.inbox ADD COLUMN IF NOT EXISTS sources jsonb DEFAULT '[]'::jsonb;

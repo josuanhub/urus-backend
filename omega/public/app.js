@@ -99,6 +99,7 @@ function render(t) {
       ),
     );
   log.append(a, answer);
+  window.offerGrowth?.(log, t);
   if (t.reflection)
     log.append(
       button("Revisar mi reflexión", () => growth("calibration", t.reflection)),
@@ -128,7 +129,11 @@ $("#compose").onsubmit = async (e) => {
   busy = true;
   $("#msg").readOnly = true;
   $("#send").disabled = true;
-  $("#status").textContent = "Consultando…";
+  $("#status").textContent = $("#query").value
+    ? "Buscando fuentes…"
+    : $("#model").value === "Razonamiento"
+      ? "Analizando a fondo…"
+      : "Consultando…";
   try {
     let f = $("#file").files[0];
     if (f && (f.size > 18000 || !/[.](txt|md|csv|json)$/i.test(f.name)))
@@ -137,6 +142,7 @@ $("#compose").onsubmit = async (e) => {
       message: $("#msg").value,
       query: $("#query").value,
       model: $("#model").value,
+      research: localStorage.autoWeb === "yes",
       file: f ? await f.text() : "",
       thread,
       mode: sessionMode,
@@ -149,8 +155,10 @@ $("#compose").onsubmit = async (e) => {
       $("#status").textContent =
         "";
     $("#query").hidden = true;
-    if (localStorage.readOut === "yes") window.readShadow(out.reply);
+    if (window.handsFree || localStorage.readOut === "yes")
+      window.readShadow(out.reply);
   } catch (err) {
+    window.leaveHands?.();
     $("#status").textContent = err.message;
   } finally {
     busy = false;
@@ -171,6 +179,8 @@ async function show(memory) {
   if (busy) return;
   const data = await api("state");
   panel.replaceChildren(el("h2", memory ? "Memoria" : "Conversaciones"));
+  const filter = el("input", "");
+  filter.placeholder = memory ? "Buscar recuerdos" : "Buscar por título";
   if (memory) {
     const kind = el("select", ""),
       note = el("textarea", "");
@@ -192,6 +202,17 @@ async function show(memory) {
         }
       }),
     );
+    panel.append(filter);
+    filter.oninput = () =>
+      panel.querySelectorAll("article").forEach((a) => {
+        const hide = !a.textContent
+          .toLowerCase()
+          .includes(filter.value.toLowerCase());
+        a.hidden =
+          a.nextElementSibling.hidden =
+          a.nextElementSibling.nextElementSibling.hidden =
+            hide;
+      });
     for (const m of data.memory)
       panel.append(
         el("article", m.kind + " · " + m.note),
@@ -211,6 +232,19 @@ async function show(memory) {
   } else {
     if (!data.threads.length)
       panel.append(el("p", "Todavía no hay conversaciones."));
+    panel.append(filter);
+    filter.oninput = () =>
+      Array.from(panel.querySelectorAll("button"))
+        .filter((_, i) => i % 2 === 0)
+        .forEach(
+          (a) =>
+            (a.hidden =
+              a.nextElementSibling.hidden =
+              a.nextElementSibling.nextElementSibling.hidden =
+                !a.textContent
+                  .toLowerCase()
+                  .includes(filter.value.toLowerCase())),
+        );
     for (const t of data.threads)
       panel.append(
         button(t.title, async () => {

@@ -42,6 +42,8 @@
         </button>
       </header>
       <nav hidden>
+        <button id="balance">Balance personal</button>
+        <button id="research">Investigación automática</button>
         <button id="settings">Voz y conversación</button>
         <button id="reviews">Seguimiento y estrategias</button>
         <button id="growth">Evolución y entrenamiento</button>
@@ -50,7 +52,9 @@
         ><button id="past">Historial</button
         ><button id="mem">Memoria y compromisos</button
         ><select id="model">
+          <option value="Auto">Automático</option>
           <option>DeepSeek</option>
+          <option>Razonamiento</option>
           <option>OpenAI</option></select
         ><label
           >Adjuntar texto<input
@@ -60,7 +64,8 @@
             accept=".txt,.md,.csv,.json" /></label
         ><button id="web">Buscar en la web</button>
       </nav>
-      <button hidden id="notice"></button>
+      <button hidden id="handsOff">Terminar manos libres</button
+      ><button hidden id="notice"></button>
       <section id="home">
         <div class="planet"></div>
         <h1>Te escucho, Josuan.</h1>
@@ -143,5 +148,6 @@
     <script src="/sky.js"></script>
     <script src="/voice.js"></script>
     <script src="/follow.js"></script>
+    <script src="/balance.js"></script>
   </body>
 </html>
