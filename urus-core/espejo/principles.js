@@ -40,6 +40,13 @@ const library=[
  ['Criterio financiero · costo de oportunidad','Decisión financiera','Compara dos usos del mismo tiempo considerando costos y cobros verificables.',
  'Compara dos alternativas. Anota tiempo, costo y cobro esperado, y marca lo desconocido.',
  'Antes de comprometer horas, registra qué alternativa dejas pasar.',/venta|vender|ingreso|financ|precio|cobr|sold/i],
+ ['Munger · inversión','Prevención','Piensa cómo fracasarías y elimina un riesgo.','Escribe tres causas de fracaso y prueba una medida preventiva.','Antes de publicar, ensaya el fallo más probable.',/riesgo|fracaso/i],
+ ['Buffett · margen de seguridad','Capital','Deja espacio para equivocarte.','Recalcula tu oferta si duplica las horas y tarda en cobrarse.','Comprueba los costes antes de dar precio.',/precio|margen/i],
+ ['Bezos · partir del cliente','Producto','Empieza por el cambio que percibirá la persona.','Escribe una promesa verificable y diseña una demostración de tres pasos.','Antes de programar, define el beneficio observable.',/demo|cliente/i],
+ ['Naval · apalancamiento','Sistemas','Construye un activo que puedas volver a usar.','Convierte una tarea repetida en una plantilla y comprueba que otra persona la entiende.','Guarda un ejemplo reutilizable por entrega.',/plantilla|sistema/i],
+ ['Drucker · contribución','Dirección','Elige la entrega que desbloquea a otra persona.','Identifica quién espera qué de ti y termina una parte que pueda probar hoy.','Define la entrega del día antes de abrir mensajes.',/equipo|entrega/i],
+ ['Estoicismo · control','Gobierno propio','Distingue lo que depende de ti de lo que solo puedes influir.','Divide un bloqueo en dos columnas y ejecuta una acción bajo tu control.','Al cerrar el día, evalúa tus acciones y sus resultados por separado.',/miedo|incertidumbre/i],
+ ['Negociación · diagnóstico','Ventas','Valida el coste del problema antes de presentar una solución.','Prepara tres preguntas sobre frecuencia, coste y urgencia para una conversación real.','Pregunta por un ejemplo reciente antes de ofrecer una demo.',/reuni|prospecto|negocia/i],
  ...operators
 ];
 function choose(profile,goals,patterns,skill,previous){

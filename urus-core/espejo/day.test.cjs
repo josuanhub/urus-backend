@@ -17,7 +17,7 @@ async function test(){
  await db.exec(`RESET ROLE; INSERT INTO public.users VALUES('${second}',NULL); SET ROLE espejo_app;`);
  app.use(express.json(),express.static(__dirname+'/../../public'));
  app.get('/api/espejo/access',(req,res)=>res.status(req.headers['x-studio-password']==='demo-key'?200:401).json({}));
- app.use('/v1/os-brain',(_,res)=>res.json({ok:true,projects:[],agents:[],skills:[],runs:[]}));
+ app.use('/v1/os-brain',(_,res)=>res.json({ok:true,projects:[{name:'Proyecto piloto',slug:'pilot',id:'demo'}],agents:[],skills:[],runs:[]}));
  let registered;
  app.use('/v1/auth',(req,res,next)=>{
   if(!req.body.email.endsWith('@device.invalid'))return next();
@@ -29,7 +29,12 @@ async function test(){
  });
  app.post('/v1/auth/signup',(req,res)=>req.body.email.startsWith('second')?res.status(409).json({}):res.json({token:'demo-jwt'}));
  app.post('/v1/auth/login',(req,res)=>req.body.password==='incorrecta'?res.status(401).json({}):res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
- const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async()=>{calls++;return 'Respuesta de prueba'});
+ const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async(message,context)=>{calls++;
+ if(message.includes('valido un cliente')){
+  assert.equal(context.selectedBrainProject,'Proyecto piloto');
+  return 'Respuesta de prueba\nPLAN: ["Visión nueva","Horizonte","Meta","Piloto","Oferta","Reunión","Llamar"]';
+ }
+ return 'Respuesta de prueba'});
  process.env.JWT_SECRET=randomUUID();
  const session=require('./browser');
  app.use('/api',(req,res,next)=>{if(req.headers['x-studio-password']!=='demo-key')return res.sendStatus(401);next()});
@@ -144,10 +149,15 @@ async function test(){
  await db.exec('RESET ROLE; UPDATE espejo.daily_checkouts SET local_day=local_day-1; SET ROLE espejo_app;');
  await click('Ancla AM');await wait('Ancla de hoy');await wait('Cierre de ayer');for(const note of notes)await wait(note);
  await click('Decisión');await wait('alternativas');
+ await click('Comparar escenarios a 12 meses');
+ for(const v of ['Vender el piloto','clientes','1 3 5','0 1 2']){await page.click('#message');await page.keyboard.type(v);await click('↑')}
+ await click('Guardar escenarios');await wait('Escenarios guardados');
+ await click('Mi regla');await page.type('#message','Validar antes de construir');await click('↑');await click('Guardar regla');
+ await page.waitForFunction(()=>document.querySelector('#turns').textContent.includes('Validar antes de construir'));
 
  const n=requests;await new Promise(r=>setTimeout(r,400));assert.equal(requests,n);
  assert.equal(invalid,0);assert.equal(calls,1);
- expire=true;await click('Actualizar ↻');await wait('Verifica tu cuenta');
+ await page.click('#mirror summary');expire=true;await click('Actualizar ↻');await wait('Verifica tu cuenta');
  assert.ok(!(await page.$eval('#thread',x=>x.textContent)).includes('Santiago'));await click('Entrar a mi cuenta');
  expire=false;
  await page.type('#email','second@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
@@ -170,9 +180,16 @@ async function test(){
  await frame.waitForSelector('#exit:not([hidden]):not(:disabled)');
  assert.ok(registered.password.length>=48);
  assert.equal(calls,1);
+ await frame.click('#projects');
+ await frame.waitForFunction(()=>Array.from(document.querySelectorAll('#choices button')).some(x=>x.textContent==='Proyecto piloto'));
+ await frame.evaluate(()=>Array.from(document.querySelectorAll('#choices button')).find(x=>x.textContent==='Proyecto piloto').click());
  await frame.type('#message','¿Cómo valido un cliente?');await frame.click('#compose button[type=submit],#compose button:last-child');
  await frame.waitForFunction(()=>document.body.innerText.includes('Respuesta de prueba'));
  assert.equal(calls,2);
+ await frame.waitForSelector('#guide:not(:disabled)');
+ await frame.evaluate(()=>Array.from(document.querySelectorAll('#choices button')).find(x=>x.textContent==='Revisar plan sugerido').click());
+ assert.equal(await frame.$$eval('#choices li',x=>x.length),7);
+ assert.ok(!(await frame.$eval('#panel',x=>x.textContent)).includes('Visión nueva'));
  await frame.waitForSelector('#guide:not(:disabled)');
  await frame.click('#guide');
  const choose=async title=>frame.evaluate(t=>Array.from(document.querySelectorAll('#choices button')).find(x=>x.textContent===t).click(),title);
@@ -186,6 +203,18 @@ async function test(){
  await frame.waitForSelector('#exit:not([hidden]):not(:disabled)');
  assert.equal(await frame.$eval('#count',x=>x.textContent),'1 / 3');
  assert.ok(!(await frame.$eval('body',x=>x.innerText)).includes('Santiago'));
+ await frame.evaluate(()=>{
+  window.confirm=()=>true;window.countMic=0;
+  window.SpeechRecognition=class{
+   start(){if(++window.countMic===1){this.onresult({results:[[{transcript:'Dame un paso práctico'}]]});this.onend()}}
+   abort(){}
+  };
+ });
+ await frame.click('#hands');
+ await frame.waitForFunction(()=>window.countMic===2);
+ assert.equal(calls,3);
+ await frame.click('#hands');
+ assert.equal(await frame.$eval('#voice',x=>x.getAttribute('aria-pressed')),'false');
  await frame.click('#exit');await frame.click('#recover');
  await frame.waitForSelector('#email');
  assert.equal(await frame.$eval('#keyLabel',x=>x.hidden),true);

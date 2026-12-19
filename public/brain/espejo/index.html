@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi día · URUS</title>
-<link rel="stylesheet" href="day.css?v=10">
+<link rel="stylesheet" href="day.css?v=21">
 <header><a href="../" aria-label="Volver a Brain"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v12a13 13 0 0 0 26 0V4M9 4v12a7 7 0 0 0 14 0V4M16 4v12"/></svg> URUS <span>/</span> Brain</a><h1>Mi día</h1><span id="date"></span><button id="recover" hidden>Entrar a mi cuenta</button><button id="exit" hidden>Salir</button></header>
 <p role="status" id="notice" hidden></p>
 <dialog id="account" aria-label="Cuenta personal">
@@ -19,16 +19,16 @@
 <details id="help"><summary>¿No puedes entrar?</summary><p>Usa el correo y la contraseña que elegiste al crear tu cuenta de Mi día. En Chrome, busca este dominio en el Gestor de contraseñas de Google. Tu plan de esta sesión sigue disponible al cerrar esta ventana.</p><button type="button" id="continueLocal">Seguir sin iniciar sesión</button></details>
 </form></dialog>
 <dialog id="privateDay" aria-labelledby="privateTitle">
-<small>MI DÍA · PERFIL DEL NAVEGADOR</small>
-<h2 id="privateTitle">Memoria y conversación</h2>
-<p>Abre un perfil independiente en este navegador. La primera vez se crea una cuenta nueva. Tus metas anteriores siguen en «Entrar a mi cuenta».</p>
-<p>Úsalo solo en tu navegador personal, fuera del modo incógnito. Quien use este perfil del navegador y pueda entrar a Brain podrá reabrirlo incluso después de salir. Si borras los datos del sitio perderás el acceso.</p>
-<p>Las metas se guardan en el servidor. Al conversar, DeepSeek recibe tu mensaje y contexto reciente. Hasta 8 llamadas y 16 000 tokens estimados al día.</p>
+<small>URUS · MI DÍA</small>
+<h2 id="privateTitle">Continuar con memoria</h2>
+<p>Este navegador abre su propio perfil. Las metas se guardan en el servidor. Al conversar, DeepSeek recibe el mensaje y contexto reciente.</p>
+<p>Úsalo solo en tu equipo personal. Quien entre a Brain aquí podrá reabrirlo. Borrar los datos del sitio elimina el acceso.</p>
 <button id="activate" class="primary">Usar este navegador</button> <button id="backLocal">Volver</button>
 </dialog>
 <main hidden>
 <section class="conversation box">
 <div class="heading"><small id="channel" aria-live="polite"></small><button id="guide">Mis objetivos</button></div>
+<div id="pulse" hidden></div>
 <div class="halo" aria-hidden="true"><canvas id="orb" width="680" height="340"></canvas></div>
 <div id="thread" role="log" aria-label="Conversación"></div>
 <div id="choices"></div>
@@ -38,13 +38,17 @@
 <button data-mode="am">Ancla AM</button><button data-mode="close">Cerrar mi día</button>
 <button data-mode="talk">Conversar</button><button data-mode="decision">Decisión</button><button data-mode="idea">Idea</button>
 </nav>
-<button id="quick" hidden>Activar memoria y DeepSeek</button><div id="hint"></div>
+<button id="quick" hidden>Continuar con memoria →</button><div id="hint"></div>
+<div id="tools" hidden>
+<button id="hands">Conversar por voz</button><button id="projects">Proyectos de Brain</button><button id="rule">Mi regla</button>
+<details id="past"><summary>Historial reciente</summary><div id="turns"></div></details>
+</div>
 <details id="voicePreferences"><summary>Voz</summary>
 <label>Voz en español <select id="voices"></select></label>
 <label><input type="checkbox" id="follow"> Leer las preguntas siguientes en voz alta</label>
 </details>
 </section>
-<aside>
+<aside><div id="brief" hidden></div>
 <section class="box work">
 <div class="heading"><small>ENFOQUE DE HOY</small><span id="count"></span></div>
 <h2 id="target"></h2><div class="meter"><i id="bar"></i></div>
@@ -62,7 +66,7 @@
 <h2 id="pmTitle">Cerrar mi día</h2><p id="pmStatus" role="status"></p>
 <div id="pmFields"></div><button class="primary">Guardar cierre</button></form></dialog>
 <script src="private.js?v=1"></script>
-<script src="focus.js?v=2"></script>
-<script src="voice.js?v=2"></script>
-<script src="day.js?v=11"></script>
+<script src="focus.js?v=21"></script>
+<script src="voice.js?v=21"></script>
+<script src="day.js?v=21"></script>
 </html>

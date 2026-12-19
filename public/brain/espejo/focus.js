@@ -14,6 +14,7 @@ window.focusPanel=function({speak,guide,showPlan,ask,review}){
   try{localStorage.setItem(storage,JSON.stringify({day,marks:items.map((x,i)=>done.has(i)?markKey(x):null)}))}catch{}
  }
  const tracks={
+ start:['Tu próxima decisión','Elegir qué resultado importa hoy.','Reservar un bloque para probarlo.','Comprobar qué cambió antes de cerrar.'],
  sales:['Conseguir mi primer cliente','Elegir una persona a quien pueda ayudar.','Preparar una pregunta sobre lo que le cuesta el problema.','Proponer dos horarios para conversar.'],
  demo:['Preparar una demostración','Elegir un problema concreto del cliente.','Probar el recorrido de principio a fin.','Guardar un ejemplo para enseñar.'],
  focus:['Desbloquear un proyecto','Identificar qué entrega está detenida.','Quitar un paso innecesario.','Comprobar si la entrega avanzó.']
@@ -35,7 +36,7 @@ window.focusPanel=function({speak,guide,showPlan,ask,review}){
  }
  function update(state={},key,actions){
   const m=state.profile?.primary_mission;
-  const t=tracks[key]||(!m||/cliente|venta|ingreso/i.test(m)?tracks.sales:/demo/i.test(m)?tracks.demo:tracks.focus);
+  const t=tracks[key]||(!m?tracks.start:/cliente|venta|ingreso/i.test(m)?tracks.sales:/demo/i.test(m)?tracks.demo:tracks.focus);
   const current=state.priority?.title;
   const goal=state.profile?.primary_mission;
   const next=actions||(current?[current,state.lesson&&!state.lesson.applied_at?'Aplicar la lección de hoy.':state.goals[5].title,
@@ -53,8 +54,8 @@ window.focusPanel=function({speak,guide,showPlan,ask,review}){
   active=!!current;lesson=state.lesson;items=next;
   $('target').textContent=active?state.goals[5].title:goal||t[0];
   $('target').previousElementSibling.firstElementChild.textContent=active?'3 movimientos de hoy':'PLAN SUGERIDO';
-  $('topic').textContent=lesson?.content.principle||'Primero, el cuello de botella';
-  $('tip').textContent=lesson?.content.explanation||'Si solo pudieras terminar una tarea hoy, ¿cuál desbloquearía las demás?';
+  $('topic').textContent=lesson?.content.principle||(t===tracks.demo?'Una demo, un resultado':t===tracks.sales?'Validar antes de vender':'Primero, el cuello de botella');
+  $('tip').textContent=lesson?.content.explanation||(t===tracks.demo?'Ensaya el antes y el después del proceso con un ejemplo real.':t===tracks.sales?'Pregunta cuándo ocurrió el problema por última vez y cuánto tiempo costó.':'Si solo pudieras terminar una tarea hoy, ¿cuál desbloquearía las demás?');
   $('study').textContent=lesson?'Ver ejercicio · '+lesson.content.minutes+' min':'Practicar · 15 min';
   paint();
  }

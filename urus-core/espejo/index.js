@@ -45,7 +45,10 @@ function handlers(accounts,pool,answer){
    const requestId=req.headers['idempotency-key']??randomUUID();
    if(chat && (!message || message.length>4000 || !uuid(requestId))) throw fail(400);
    const state=await run(pool,id,chat?{message,requestId}:null);
-   if(!chat) return res.json(state);
+   if(!chat){
+    const [usage,history]=await Promise.all([budget.usage(pool,id,!!answer),dialogue.history(pool,id)]);
+    return res.json({...state,usage,history});
+   }
    res.set('Idempotency-Key',requestId);
    if(state.brake) return res.json({ok:true,goal_id:state.focus?.id||null,reply:'Guardé la idea en la bóveda. Retoma tu prioridad: '+state.brake.resume});
    if(req.body?.localOnly===true){
@@ -53,6 +56,7 @@ function handlers(accounts,pool,answer){
      ?'Anotado en tu memoria de hoy.':'No pude identificar el dato. Prueba con una frase corta.'});
    }
    const context=await dialogue.contextFor(pool,id,state,requestId);
+   if(typeof req.body?.project==='string')context.selectedBrainProject=req.body.project.slice(0,120);
    const response=await budget.respond(pool,id,requestId,message,context,answer);
    if(response.mode==='model'){
     try{await dialogue.remember(pool,id,state.profile,requestId,message,response.reply)}

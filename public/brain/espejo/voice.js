@@ -61,7 +61,7 @@ window.dayAudio=function(notify){
   const parts=text.match(/[\s\S]{1,170}(?:[.!?\n ]|$)|[\s\S]{1,170}/g)||[];
   button.dataset.speaking='true';button.textContent='■ Detener';
   function next(){
-   if(!parts.length){silence();return}
+   if(!parts.length){silence();window.dispatchEvent(new Event('day:spoken'));return}
    const u=speaking=new SpeechSynthesisUtterance(parts.shift());
    u.lang=voice?.lang||'es-PR';u.rate=0.96;u.pitch=1;
    if(voice)u.voice=voice;
@@ -111,7 +111,7 @@ window.dayAudio=function(notify){
    const mic=new Speech();
    const rec=current={button,input,mic};
    const base=input.value.trim();
-   mic.lang='es-PR';mic.continuous=true;mic.interimResults=true;mic.maxAlternatives=1;
+   mic.lang='es-PR';mic.continuous=!window.dayHands;mic.interimResults=true;mic.maxAlternatives=1;
    button.textContent='■ Detener';button.setAttribute('aria-pressed','true');
    input.readOnly=true;
    mic.onresult=e=>{
@@ -121,7 +121,8 @@ window.dayAudio=function(notify){
     input.dispatchEvent(new Event('input'));input.scrollTop=input.scrollHeight;
    };
    mic.onerror=()=>{if(current===rec){cancel();notify('No se pudo dictar. Verifica el permiso del micrófono.')}};
-   mic.onend=()=>{if(current===rec){cancel();input.focus()}};
+   mic.onend=()=>{if(current===rec){cancel();input.focus();
+    if(window.dayHands&&input.id==='message'&&input.value.trim()&&input.value.trim()!==base)input.form.requestSubmit()}};
    rec.timer=setTimeout(()=>{if(current===rec)mic.stop()},90000);
    mic.start();if(input.id==='message')startCapture(rec);
   }catch{cancel();notify('No se pudo iniciar el micrófono.')}

@@ -19,6 +19,9 @@ function extract(message){
  const events=[];
  for(const quote of message.split(/[;\n]+|(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean)){
   const s=quote.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(/^regla:\s+.{4,400}$/.test(s)){
+   events.push({kind:'rule',quote,data:{source:'confirmed'},confidence:1});continue;
+  }
   if(/\?|\b(nunca|quizas|supongamos|ejemplo|ayer|planeo|voy a|podria|si tuviera)\b/.test(s)) continue;
   if(/\bno\b/.test(s) && !/^(decision|decidi|estoy evaluando)\b/.test(s)) continue;
   const add=(kind,data,confidence)=>events.push({kind,quote,data,confidence});

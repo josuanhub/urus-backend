@@ -7,7 +7,7 @@ if(embedded){
  $('exit').textContent='Cambiar cuenta';
  window.addEventListener('message',e=>{
   if(e.source!==parent||e.origin!==location.origin)return;
-  if(e.data==='urus:pause'){stopVoice();audio.clearClip()}
+  if(e.data==='urus:pause'){stopHands();audio.clearClip()}
   if(e.data==='urus:resume'&&jwt&&!main.hidden)task(refresh);
  });
 }
@@ -27,6 +27,7 @@ function credentials(){
 credentials();
 $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
 function logout(){
+ stopHands();project='';lastStatus='';$('turns').replaceChildren();$('brief').replaceChildren();$('pulse').textContent='';
  audio.reset();handoff='';previous=null;mission='';plan=[];spoken='';answer=null;$('choices').replaceChildren();$('checkout').close();$('pmFields').replaceChildren();
  formMode(false);
  jwt='';studio=embedded?(sessionStorage.getItem('brain_pw')||''):'';state={};retry=null;mode='talk';
@@ -44,7 +45,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)logout()});
 async function task(fn){
  if(busy)return;
  busy=true;stopVoice();notify('');
- const buttons=[...document.querySelectorAll('button:not(:disabled)')];
+ const buttons=[...document.querySelectorAll('button:not(:disabled)')].filter(b=>b.id!=='hands'||!window.dayHands);
  buttons.forEach(b=>b.disabled=true);
  try{await fn()}catch(e){
   if(e.status===401){logout();notify('Verifica tu cuenta individual. La sesión de Mi día venció.')}
@@ -78,7 +79,7 @@ async function refresh(){
   previous=null;
   if(fresh.profile.day_number>1)previous=(await initiative('am').catch(()=>null))?.previous||null;
  }
- state=fresh;render();focusPanel.update(state,undefined,state.priority?moves():null);
+ state=fresh;render();overview(state);focusPanel.update(state,undefined,state.priority?moves():null);
  $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:state.profile?.time_zone||'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
  const lead=$('thread').querySelector('p');if(lead&&state.priority)lead.textContent=state.priority.title;
 }
@@ -205,11 +206,12 @@ function select(next){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  const next=b.dataset.mode;
  stopVoice();
- if(next==='close'){task(openCheckout);return}
+ if(next==='close'){stopHands();task(openCheckout);return}
  ask(({talk:state.focus?.title?'Tu próximo paso es «'+state.focus.title+'». ¿Qué te está frenando?':'¿Qué quieres resolver hoy?',idea:'¿Qué idea quieres guardar?',decision:'¿Qué decisión estás considerando?',am:'Tu ancla de hoy'})[next]);
  select(next);
- if(next==='talk')$('hint').textContent='DeepSeek · Se usan fragmentos recientes de tu cuenta.';
+ if(next==='talk')$('hint').textContent='Se usará tu contexto reciente.';
  if(next==='am'){task(morning);return}
+ if(next==='decision')$('choices').append(btn('Comparar escenarios a 12 meses',simulate));
  $('message').focus();
 });
 $('message').onkeydown=e=>{
@@ -224,7 +226,10 @@ $('compose').onsubmit=e=>{
   if(answer&&answer!==appendReply&&/(?:anal[ií]za(?:me)?|hazme (?:una )?pregunta|dir[ií]geme|ay[uú]dame|qu[eé] me (?:frena|recomiendas)|[¿?])/i.test(raw)){
    answer=null;select('talk');$('choices').replaceChildren();$('thread').replaceChildren();
   }
-  if(guest&&!answer){guestReply(raw);return}
+  if(guest&&!answer){
+   if(studio){$('privateDay').showModal();return}
+   guestReply(raw);return
+  }
   if(answer){
    if(raw.length>500){notify('Resume tu respuesta en 500 caracteres.');return}
    $('message').value='';await answer(raw);return;
@@ -235,19 +240,62 @@ $('compose').onsubmit=e=>{
   if(retry?.message!==message)retry={message,key:crypto.randomUUID()};
   $('message').readOnly=true;notify('URUS está procesando tu mensaje…');
   try{
-   const out=await api('/api/chat','POST',{message,localOnly:mode!=='talk'},retry.key);
-   if(mode==='talk')$('channel').textContent=out.mode==='model'?'DeepSeek · Respuesta recibida':'Respuesta local';
-   notify(out.memory_warning?'Respuesta disponible. No se pudo guardar el extracto.':'');bubble(raw,true);bubble(out.reply);retry=null;$('message').value='';if(mode==='talk')$('hint').textContent=out.mode==='model'?'DeepSeek · Conversación activa':'Modo local';
+   const out=await api('/api/chat','POST',{message,localOnly:mode==='idea'||mode==='am',project:mode==='talk'||mode==='decision'?project:undefined},retry.key);
+   if(mode==='talk'||mode==='decision'){
+    lastStatus=out.mode==='model'?'IA · Respuesta recibida':out.reason==='unavailable'?'IA sin respuesta · Guía local':out.reason?.startsWith('budget')?'Límite o reintento · Guía local':'Guía local';
+    $('channel').textContent=lastStatus;
+   }
+   if(out.proposal){
+    const draft=out.proposal.map((title,i)=>({level:levels[i],title}));
+    $('choices').append(btn('Revisar plan sugerido',()=>{plan=draft;reviewPlan()}));
+   }
+   notify(out.memory_warning?'Respuesta disponible. No se pudo guardar el extracto.':'');bubble(raw,true);bubble(out.reply);retry=null;$('message').value='';if(mode==='talk')$('hint').textContent=out.mode==='model'?'Conversación activa':'Modo local';
   }finally{$('message').readOnly=false}
   await refresh();
+  if(!state.priority&&mode==='talk')focusPanel.update(state,track(raw+' '+outTopic()));
  });
 };
+function simulate(){
+ const draft=[];
+ const prompts=['¿Qué decisión quieres evaluar?','¿En qué unidad compararás los resultados? Por ejemplo, dólares o clientes.',
+ 'Si actúas, ¿qué tres resultados estimas a 12 meses? Escribe conservador, base y acelerado separados por espacios.',
+ 'Si esperas, ¿qué tres resultados estimas en la misma unidad?'];
+ function step(){
+  const i=draft.length;
+  if(i<4){
+   ask(prompts[i],[['Cancelar',enter]],x=>{
+    if(i<2){
+     if(!/^[^;?!()\n]{1,140}$/.test(x)||/\.\s/.test(x))return notify('Usa una frase corta sin signos de puntuación.');
+     draft.push(x);
+    }else{
+     const values=x.trim().split(/[ /]+/);
+     if(values.length!==3||values.some(v=>!/^[-+]?\d{1,10}(?:\.\d{1,2})?$/.test(v)))return notify('Usa tres cantidades, por ejemplo 200 400 650.');
+     draft.push(values.map(Number));
+    }
+    step();
+   });return;
+  }
+  const [title,unit,a,b]=draft;
+  const message='Decisión: '+title+' 12 meses ('+unit+') tomar: '+a.join('/')+' omitir: '+b.join('/');
+  const result=['Conservador','Base','Acelerado'].map((k,i)=>k+' · '+a[i]+' frente a '+b[i]+' → '+Number((a[i]-b[i]).toFixed(2))).join('\n');
+  ask('Actuar frente a esperar · '+unit+'\n'+result+'\nSon tus estimaciones. ¿Las guardamos?',[
+   ['Guardar escenarios',()=>task(async()=>{
+    await api('/api/chat','POST',{message,localOnly:true},crypto.randomUUID());
+    await refresh();enter();notify(state.decisions?.some(x=>x.decision===message)?'Escenarios guardados.':'No se pudieron registrar los seis valores.');
+   })],['Cambiar',simulate],['Cancelar',enter]]);
+ }
+ step();
+}
+function outTopic(){return state.history?.filter(x=>x.reply).at(-1)?.message||''}
 function moves(){
  const l=state.lesson,r=state.next_review;
  if(!state.priority)return ['Elige un resultado concreto para hoy.','Reserva 15 minutos para el primer paso.','Anota qué cambió al terminar.'];
+ const kind=track(state.goals[5].title);
+ const proof={sales:'Validar con el cliente cuánto le cuesta el problema.',demo:'Probar el recorrido con un ejemplo de principio a fin.',focus:'Eliminar el mayor bloqueo en un bloque de 15 minutos.'};
+ const close={sales:'Proponer dos horarios y registrar la respuesta.',demo:'Guardar el resultado y pedir una observación concreta.',focus:'Registrar qué cambió y qué sigue pendiente.'};
  return [state.priority.title,
-  l&&!l.applied_at?'Aplicar '+l.content.principle+' · '+l.content.minutes+' min':'Comprobar qué cambió y guardar una evidencia.',
-  r?.due&&r.lesson_id!==l?.id?'Repasar '+r.lesson:state.active_habits[0]?.habit||'Anotar el resultado de la acción en el chat.'];
+  l&&!l.applied_at?'Aplicar '+l.content.principle+' · '+l.content.minutes+' min':proof[kind],
+  r?.due&&r.lesson_id!==l?.id?'Repasar '+r.lesson:state.active_habits[0]?.habit||close[kind]];
 }
 function render(){
  const p=$('panel'),s=state,l=s.lesson,r=s.next_review;
@@ -291,6 +339,18 @@ function render(){
   const d=add('details','');d.append(el('summary','Hábitos activos · '+s.active_habits.length));
   for(const h of s.active_habits){d.append(el('p',h.habit));habitControls(d,h.id,h.status,h.habit)}
  }
+ const group=(name,rows)=>{
+  if(!rows?.length)return;
+  const d=add('details','');d.append(el('summary',name));
+  for(const text of rows)d.append(el('p',text));
+ };
+ group('Tiempo registrado hoy',s.daily?.map(x=>({sold:'Venta',construction:'Construcción',position:'Posicionamiento',consumption:'Consumo'}[x.hour_type]+' · '+Number(x.hours_total)+' h'+(x.weighted_return!=null?' · Retorno '+Number(x.weighted_return).toFixed(1)+'/10':''))));
+ group('Bóveda de ideas',s.ideas?.map(x=>x.idea));
+ group('Decisiones · 12 meses',s.decisions?.map(x=>x.decision));
+ group('Mis reglas recientes',s.history?.filter(t=>t.tags.includes('rule')).map(t=>t.message));
+ if(s.skills?.projected_30d!=null)group('Proyección de habilidades · escenario',[
+  'Índice estimado sobre 100 si mantienes la frecuencia actual.',
+  ...['30d','90d','365d','5y'].map((k,i)=>['30 días','90 días','365 días','5 años'][i]+' · '+Number(s.skills['projected_'+k]).toFixed(1))]);
 }
 function practice(parent,r,minutes){
  const form=el('form','','actions'),label=el('label','Minutos practicados');
@@ -315,6 +375,68 @@ function habitControls(parent,id,status,text){
 const audio=window.dayAudio(notify);
 const stopVoice=()=>audio.cancel();
 let handoff='',answer=null,spoken='',plan=[],mission='',guest=true,previous=null;
+let project='',lastStatus='';
+const track=text=>/demo|prototipo|producto|plataforma/i.test(text)?'demo':/cliente|ingreso|venta|reuni|vender/i.test(text)?'sales':'focus';
+function overview(s){
+ const u=s.usage, h=s.history||[];
+ $('turns').replaceChildren();
+ for(const t of h.slice().reverse()){
+  $('turns').append(el('small',t.day),el('p',t.message+(t.reply?'\n\nURUS · '+t.reply:'')));
+ }
+ $('past').hidden=!h.length;
+ const available=u?.enabled&&u.calls<u.maxCalls&&u.tokens<u.maxTokens;
+ if(!available)lastStatus='Guía local';
+ $('pulse').textContent=[lastStatus||(available?'IA configurada':'Guía local'),u?u.calls+' de '+u.maxCalls+' consultas · '+u.tokens+' / '+u.maxTokens+' tokens reservados':'',project].filter(Boolean).join(' · ');
+ const b=$('brief');
+ const time=new Intl.DateTimeFormat('en-US',{timeZone:'America/Puerto_Rico',hour:'numeric',hourCycle:'h23'}).format(new Date());
+ const greeting=+time<12?'Buenos días':+time<18?'Buenas tardes':'Buenas noches';
+ const prev=previous?.tomorrow_adjustment;
+ const last=h.filter(t=>t.reply).at(-1);
+ b.replaceChildren(el('strong',greeting+(s.started?' · Día '+s.profile.day_number+(s.calibrating?' · Calibración':' · Operación'):' · Empecemos')));
+ const ideas=s.ideas?.length||0;
+ const insight=ideas>=3?'Hay '+ideas+' ideas aparcadas en tu lista reciente. Antes de abrir otra, revisa tu prioridad.':null;
+ b.append(el('div',prev?'Ayer decidiste retomar «'+prev.slice(0,160)+'».':insight||s.profile?.primary_mission||(last?'Último tema · '+last.message.slice(0,120):'Cuéntame qué tienes pendiente. Prepararemos una acción que puedas comprobar hoy.')));
+}
+function stopHands(){
+ window.dayHands=false;$('hands').textContent='Conversar por voz';$('follow').checked=false;stopVoice();
+}
+$('hands').onclick=()=>{
+ if(window.dayHands)return stopHands();
+ if(busy)return;
+ if(!(window.SpeechRecognition||window.webkitSpeechRecognition)||!window.speechSynthesis)return notify('Este navegador no admite conversación por voz. Puedes escribir.');
+ if(!confirm('Al terminar de hablar se enviará tu transcripción. URUS leerá la respuesta y volverá a escuchar. Pulsa Terminar voz para parar.'))return;
+ window.dayHands=true;$('follow').checked=true;$('hands').textContent='Terminar voz';
+ if($('message').value.trim()){$('message').focus();return}
+ audio.record($('message'),$('voice'));
+};
+window.addEventListener('day:spoken',()=>{
+ if(!window.dayHands)return;
+ function listen(){
+  if(!window.dayHands||document.hidden||document.querySelector('dialog[open]')||$('message').value.trim()&&!busy||$('voice').getAttribute('aria-pressed')==='true')return;
+  if(busy){setTimeout(listen,250);return}
+  if(!$('listen').hasAttribute('data-speaking')&&$('voice').getAttribute('aria-pressed')!=='true')audio.record($('message'),$('voice'));
+ }
+ setTimeout(listen,420);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&window.dayHands)stopHands()});
+$('projects').onclick=()=>task(async()=>{
+ const data=await api('/v1/os-brain/projects');
+ const choices=(data.projects||[]).filter(x=>typeof x.name==='string').slice(0,20).map(x=>[x.name,()=>{
+  project=x.name.slice(0,120);select('talk');overview(state);
+  ask('Trabajemos en '+project+'. ¿Qué entrega te gustaría dejar lista hoy?');
+ }]);
+ choices.push(['Sin proyecto',()=>{project='';enter()}]);
+ ask(choices.length>1?'¿Qué proyecto quieres incluir en la conversación? Solo se compartirá el nombre que elijas.':'No hay proyectos disponibles en Brain.',choices);
+});
+$('rule').onclick=()=>ask('¿Qué regla quieres que tenga en cuenta al orientarte?',[],text=>{
+ if(text.length>400||text.length<4||/[;\n]/.test(text))return notify('Escribe una regla breve en una sola línea.');
+ ask('¿Guardo esta regla? «'+text+'»',[
+ ['Guardar regla',()=>task(async()=>{
+  const result=await api('/api/chat','POST',{message:'Regla: '+text,localOnly:true},crypto.randomUUID());
+  await refresh();enter();notify(result.reply);
+ })],['Cancelar',enter]]);
+});
+
 const device='urus.day.device';
 const focusPanel=window.focusPanel({
  speak:text=>audio.speak(text,$('listen')),showPlan,guide,ask,
@@ -339,7 +461,7 @@ function ask(text,options=[],fn=null){
  for(const [title,act] of options)$('choices').append(btn(title,()=>{if(!busy){stopVoice();act()}}));
 }
 function askForSend(queued){
- ask('Tu mensaje está listo. ¿Quieres enviarlo a DeepSeek?',[['Enviar ahora',()=>$('compose').requestSubmit()]]);
+ ask('Tu mensaje está listo. ¿Quieres enviarlo a URUS?',[['Enviar ahora',()=>$('compose').requestSubmit()]]);
  $('message').value=queued;
 }
 function guestReply(raw){
@@ -403,13 +525,25 @@ $('continueLocal').onclick=$('skip').onclick=cancelAccount;
 $('account').oncancel=e=>{e.preventDefault();cancelAccount()};
 function enter(){
  handoff='';$('login').hidden=true;main.hidden=false;
- guest=!jwt;$('quick').hidden=!guest||!studio;$('recover').hidden=!guest;$('exit').hidden=guest;
+ guest=!jwt;
+ for(const id of ['brief','tools','pulse'])$(id).hidden=guest;
+ if(!guest)overview(state);
+ $('quick').hidden=!guest||!studio;$('recover').hidden=!guest;$('exit').hidden=guest;
  $('mirror').hidden=guest;$('mirror').open=false;focusPanel.update(state,undefined,state.priority?moves():null);
  $('guide').hidden=false;
  document.querySelector('nav').hidden=guest;
  select('talk');
  plan=state.goals?.map(x=>({...x}))||[];
  if(guest){
+  if(studio){
+   $('channel').textContent='URUS · Vista previa';
+   $('quick').textContent='Abrir mi día con memoria →';
+   ask('¿Qué quieres resolver hoy?',[
+    ['Preparar mi día',guide],['Ensayar una demo',()=>{mission='Preparar una demo';chooseToday()}]
+   ]);
+   $('hint').textContent='Vista previa local. Para recibir orientación personalizada, abre tu perfil.';
+   return;
+  }
   ask('¿Qué quieres resolver hoy?',[
    ['Conseguir mi primer cliente',()=>guestReply('Quiero conseguir mi primer cliente.')],
    ['Preparar una demo',()=>{focusPanel.update(state,'demo');ask('¿Qué problema quieres resolver en la demostración?',[],x=>{mission=x;setToday('Preparar una demo')})}],
@@ -419,12 +553,18 @@ function enter(){
   return;
  }
  if(!state.priority){
+  const last=state.history?.filter(x=>x.reply).at(-1);
+  if(last){
+   focusPanel.update(state,track(last.message));
+   ask('Retomemos el último tema. '+last.reply.slice(-280),[['Definir mi plan',guide],['Nuevo tema',()=>ask('¿Qué quieres resolver hoy?')]]);
+   return;
+  }
   const goal=state.profile?.primary_mission||'';
   const sales=/cliente|ingreso|venta|vender/i.test(goal);
   ask(sales?'¿Ya tienes un posible cliente en mente o necesitas encontrar a quién contactar?':
    goal?'¿Qué obstáculo te impide avanzar con tu misión hoy?':'¿Qué quieres resolver hoy?',
    [['Preparar mi plan',guide],['Conseguir mi primer cliente',()=>{mission='Conseguir mi primer cliente';chooseToday()}],['Preparar una demo',()=>{mission='Preparar una demostración funcional';chooseToday()}]]);
-  $('hint').textContent='Habla con DeepSeek o elige una meta para construir tu plan.';
+  $('hint').textContent='Habla con URUS o elige una meta para construir tu plan.';
   return;
  }
  const focus=state.priority.title;
@@ -433,7 +573,7 @@ function enter(){
   ['Conversar con URUS',()=>document.querySelector('[data-mode=talk]').click()],['Escuchar mi plan',()=>audio.speak(moves().join('. '),$('listen'))],
   ['Ver mi plan',showPlan],['Me falta tiempo',()=>prioritize('tiempo')],['Ajustar mi día',()=>edit(6)]
  ]);
- $('hint').textContent='DeepSeek · Se usan fragmentos recientes de tu cuenta.';
+ $('hint').textContent='Se usará tu contexto reciente.';
 }
 function prioritize(obstacle){
  const action=state.priority.title;
@@ -464,6 +604,7 @@ function guide(){
 }
 function setMission(text){mission=text;chooseToday()}
 function chooseToday(){
+ focusPanel.update({},track(mission));
  const sales=/cliente|vend|venta|factur|ingreso|contrato|cobrar/i.test(mission);
  const build=/termin|funcional|plataforma|proyecto|producto|urus/i.test(mission);
  const picks=[];
@@ -474,6 +615,7 @@ function chooseToday(){
  ask('¿Qué resultado concreto quieres tener hoy?',picks,setToday);
 }
 function setToday(today){
+ focusPanel.update({},track(today));
  const sales=/cliente|reuni|vend|venta|contact|prospect/i.test(today);
  const demo=/demo|producto|prototipo|funcional/i.test(today);
  const next=sales?'Elegir un posible cliente y enviarle dos horarios para hablar':

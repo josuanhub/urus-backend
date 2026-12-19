@@ -60,6 +60,9 @@ async function main(){
  assert.equal((await run(pool,b)).recent.length,0);
  await require('./learning.test.cjs')(db,pool,a,b);
  await require('./daily.test.cjs')(db,pool,a,b);
+ const {unpack}=require('./budget');
+ assert.deepEqual(unpack('Respuesta\nPLAN: [1,2]'),{reply:'Respuesta'});
+ assert.deepEqual(unpack('Respuesta\nPLAN: {'),{reply:'Respuesta'});
  const {contextFor}=require('./dialogue');
  const context=await contextFor(pool,a,await run(pool,a),'new');
  assert.deepEqual(context.dialogue,[['Aprendí a vender','respuesta']]);
