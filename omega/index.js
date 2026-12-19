@@ -218,7 +218,7 @@ if (require.main === module && process.env.SMOKE_A33 === "1") {
         message: "Cita el primer resultado",
         file: "",
         query: "PostgreSQL documentation",
-        model: "OpenAI",
+        model: "DeepSeek",
       });
       console.log("A33 web", out.sources.length);
     } catch {
