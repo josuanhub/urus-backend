@@ -17,9 +17,17 @@
     utter,
     autoSend = false;
   let wake = 0;
+  function promptHome(active) {
+    $("#home p").textContent = active ? "Manos libres" : "¿Qué pasó hoy?";
+    $("#talk").setAttribute(
+      "aria-label",
+      active ? "Interrumpir o terminar turno" : "Iniciar manos libres",
+    );
+  }
   window.leaveHands = () => {
     clearTimeout(wake);
     window.handsFree = false;
+    promptHome(false);
     $("#handsOff").hidden = true;
   };
   $("#handsOff").onclick = () => {
@@ -29,6 +37,7 @@
   function listenAgain() {
     clearTimeout(wake);
     if (!window.handsFree) return;
+    status("Preparando el micrófono…");
     wake = setTimeout(() => {
       if (
         window.handsFree &&
@@ -97,6 +106,8 @@
         return;
       }
       playing = true;
+      if (window.handsFree)
+        status("Shadow está hablando · toca para interrumpir");
       controls();
       const u = (utter = new SpeechSynthesisUtterance(queue.shift()));
       if (chosen) u.voice = chosen;
@@ -133,7 +144,28 @@
     else synth.resume();
     controls();
   };
-  $("#talk").onclick = $("#voice").onclick = () => {
+  function startHands() {
+    if (busy) return;
+    if (!Speech || !synth || !window.SpeechSynthesisUtterance) {
+      status("Este navegador no admite manos libres. Usa el teclado.");
+      return;
+    }
+    if ($("#msg").value || $("#query").value || $("#file").files.length) {
+      alert("Termina el borrador antes de iniciar.");
+      return;
+    }
+    if (dialog.open) dialog.close();
+    screenView("home");
+    window.handsFree = true;
+    promptHome(true);
+    $("#handsOff").hidden = false;
+    synth.resume();
+    synth.speak(new SpeechSynthesisUtterance(""));
+    $("#voice").click();
+  }
+  $("#talk").onclick = () =>
+    window.handsFree ? $("#voice").click() : startHands();
+  $("#voice").onclick = () => {
     if (busy) return;
     if (recognition) {
       recognition.stop();
@@ -156,7 +188,11 @@
     r.onstart = () => {
       if (r === recognition) {
         controls();
-        status("Escuchando · toca de nuevo para terminar");
+        status(
+          window.handsFree
+            ? "Escuchando · responde cuando quieras"
+            : "Escuchando · toca de nuevo para terminar",
+        );
       }
     };
     r.onresult = (e) => {
@@ -179,6 +215,7 @@
       );
     };
     r.onerror = (e) => {
+      if (e.error === "no-speech" && window.handsFree) return;
       failure =
         e.error === "not-allowed"
           ? "Autoriza el micrófono en el navegador o escribe."
@@ -188,7 +225,7 @@
       if (r !== recognition) return;
       recognition = null;
       controls();
-      screenView("chat");
+      if (!window.handsFree) screenView("chat");
       if (
         window.handsFree &&
         /^(salir|parar|terminar manos libres|detener)[.?!]?$/i.test(
@@ -200,6 +237,7 @@
         return;
       }
       if (!final.trim()) {
+        if (window.handsFree && !failure) return listenAgain();
         window.leaveHands();
         status(failure || "No detecté palabras.");
         return;
@@ -218,6 +256,7 @@
       r.start();
     } catch {
       stop();
+      window.leaveHands();
       status("No se pudo iniciar el micrófono.");
     }
   };
@@ -265,39 +304,23 @@
       panel.append(l);
     }
     toggle(
-      "Leer respuestas en voz alta",
+      "Leer también las respuestas del chat",
       localStorage.readOut === "yes",
       (x) => (localStorage.readOut = x ? "yes" : "no"),
     );
     toggle(
-      "Enviar al terminar de hablar en esta sesión",
+      "Enviar el dictado del chat automáticamente",
       autoSend,
       (x) => (autoSend = x),
     );
     panel.append(
       el(
         "p",
-        "En manos libres se envía el dictado y se vuelve a escuchar después de cada respuesta. Di «terminar manos libres» o usa el botón para cerrar. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
+        "El micrófono del eclipse inicia manos libres. Se envía el dictado y se vuelve a escuchar después de cada respuesta. Di «terminar manos libres» o usa el botón para cerrar. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
       ),
     );
     if (Speech && synth)
-      panel.append(
-        button("Iniciar manos libres", () => {
-          if (
-            busy ||
-            $("#msg").value ||
-            $("#query").value ||
-            $("#file").files.length
-          ) {
-            alert("Termina el borrador antes de iniciar.");
-            return;
-          }
-          dialog.close();
-          window.handsFree = true;
-          $("#handsOff").hidden = false;
-          $("#voice").click();
-        }),
-      );
+      panel.append(button("Iniciar manos libres", startHands));
     dialog.addEventListener(
       "close",
       () => {
@@ -311,8 +334,13 @@
   window.addEventListener("pagehide", stop);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      const active = window.handsFree;
       window.leaveHands();
       stop();
+      if (active)
+        status(
+          "Manos libres detenido al salir de la pestaña. Toca el micrófono para volver.",
+        );
     }
   });
   for (const id of [

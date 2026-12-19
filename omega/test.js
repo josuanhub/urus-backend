@@ -32,6 +32,12 @@ const assert = require("node:assert/strict"),
         window.SpeechRecognition = class {
           start() {
             this.onstart();
+            if (window.handsFree && !window.silentTest) {
+              window.silentTest = true;
+              this.onerror({ error: "no-speech" });
+              this.onend();
+              return;
+            }
             this.onresult({
               results: [{ 0: { transcript: "prueba de voz" }, isFinal: true }],
             });
@@ -47,6 +53,7 @@ const assert = require("node:assert/strict"),
         Object.defineProperty(window, "speechSynthesis", {
           value: {
             speak(u) {
+              if (!u.text) return;
               window.voiceTest = u.text;
               window.lastUtter = u;
             },
@@ -148,9 +155,19 @@ const assert = require("node:assert/strict"),
       await page.click("#close");
       await page.click("#menu");
       await page.click("#settings");
+      await page.evaluate(() => (window.lastUtter = null));
       await page.click("text=Iniciar manos libres");
       await page.waitForSelector("#handsOff:visible");
-      await page.waitForSelector("#stop:visible");
+      await page.waitForFunction(() => window.lastUtter && window.silentTest);
+      assert.ok(await page.isVisible("#home"));
+      assert.equal(await page.isVisible("#chat"), false);
+      assert.equal(
+        await page
+          .locator("#log")
+          .getByText(/Escuchar|Ver participación/)
+          .count(),
+        0,
+      );
       const n = await page.locator(".me").count();
       await page.evaluate(() => window.lastUtter.onend());
       await page.waitForFunction(
@@ -159,6 +176,13 @@ const assert = require("node:assert/strict"),
       );
       await page.click("#handsOff");
       assert.equal(await page.evaluate(() => window.handsFree), false);
+      await page.evaluate(() => (window.lastUtter = null));
+      await page.click("#talk");
+      await page.waitForFunction(() => window.lastUtter);
+      await page.click("#handsOff");
+      await page.evaluate(() => window.lastUtter.onend());
+      await page.waitForTimeout(550);
+      assert.equal(await page.isVisible("#handsOff"), false);
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.click("#menu");
       await page.click("#research");

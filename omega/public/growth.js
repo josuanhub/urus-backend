@@ -25,32 +25,7 @@ function launch(mode, facet, prompt) {
   if (prompt) $("#compose").requestSubmit();
   else $("#msg").focus();
 }
-function addTrace(log, t) {
-  const d = el("details", "");
-  d.append(el("summary", "Ver participación · " + t.model));
-  for (const x of t.trace)
-    d.append(
-      el(
-        "div",
-        x.agent +
-          (x.ok ? " ✓" : " · sin respuesta") +
-          (x.ms ? " · " + (x.ms / 1000).toFixed(1) + " s" : ""),
-      ),
-    );
-  if (t.usage?.length)
-    d.append(
-      el(
-        "p",
-        t.usage.length +
-          " llamadas registradas · " +
-          t.usage.reduce((s, v) => s + v.tokens, 0) +
-          " tokens parciales" +
-          (t.usage.some((x) => x.fallback)
-            ? " · Se usó un modelo alternativo"
-            : ""),
-      ),
-    );
-  log.append(d);
+function addActions(log, t) {
   if (
     labels[t.mode] &&
     t.mode !== "calibration" &&

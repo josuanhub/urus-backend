@@ -76,8 +76,8 @@ $("#file").onchange = () => {
   $("#status").textContent = $("#file").files[0]?.name || "";
 };
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-function render(t) {
-  screenView("chat");
+function render(t, spoken = false) {
+  if (!spoken) screenView("chat");
   $("#listen").hidden = false;
   latest = t.reply;
   $("#chat h2").textContent =
@@ -104,12 +104,12 @@ function render(t) {
     log.append(
       button("Revisar mi reflexión", () => growth("calibration", t.reflection)),
     );
-  log.append(button("▷ Escuchar", () => window.readShadow(t.reply)));
+
   if (t.id && t.mode !== "calibration")
     log.append(
       button("Evaluar consejo", () => window.evaluateTurn(t.id, t.reply)),
     );
-  if (t.trace) addTrace(log, t);
+  addActions(log, t);
   t.sources.forEach((s, i) => {
     let l = el("a", "[" + (i + 1) + "] " + s.title);
     l.href = s.url;
@@ -126,6 +126,7 @@ $("#compose").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
   window.endVoice?.();
+  const spoken = !!window.handsFree;
   busy = true;
   $("#msg").readOnly = true;
   $("#send").disabled = true;
@@ -148,14 +149,18 @@ $("#compose").onsubmit = async (e) => {
       mode: sessionMode,
       facet: sessionFacet,
     });
-    render(out);
+    render(out, spoken);
     $("#msg").value =
       $("#query").value =
       $("#file").value =
       $("#status").textContent =
         "";
     $("#query").hidden = true;
-    if (window.handsFree || localStorage.readOut === "yes")
+    if (
+      !document.hidden &&
+      !dialog.open &&
+      (spoken ? window.handsFree : localStorage.readOut === "yes")
+    )
       window.readShadow(out.reply);
   } catch (err) {
     window.leaveHands?.();
@@ -283,6 +288,7 @@ $("nav").onclick = (e) => {
 };
 $("#keyboard").onclick = () => {
   screenView("chat");
+  $("#log").scrollTop = $("#log").scrollHeight;
   $("#msg").focus();
 };
 for (const wave of document.querySelectorAll(".wave")) {
