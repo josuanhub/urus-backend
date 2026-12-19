@@ -34,3 +34,11 @@ const { recall } = require("./mentor");
   );
   console.log("OK enrutamiento, pausa y selección de memoria");
 })();
+;(async()=>{
+const data={solicitud:'Pospuse la demo.',profile:{mode:'auto',day:'Historia y realidad actual'},history:[{mode:'calibration'}],fuentes:[]}
+for(const newRequest of [false,true]){
+ const team=await coordinate(async(t,x,json)=>json?JSON.stringify({mode:'simulate',newRequest}):'aporte',data)
+ assert.equal(team.mode,newRequest?'simulate':'calibration')
+ if(!newRequest)assert.equal(team.summary,data.solicitud)
+}
+})()
