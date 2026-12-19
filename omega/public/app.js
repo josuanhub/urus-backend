@@ -26,6 +26,7 @@ async function api(path, data, method = data ? "POST" : "GET") {
   return r.json();
 }
 function fresh() {
+  resetMode();
   thread = crypto.randomUUID();
   $("#log").replaceChildren();
   $("#listen").hidden = true;
@@ -80,6 +81,7 @@ function render(t) {
   a.className = "me";
   const log = $("#log");
   log.append(a, el("article", t.reply));
+  if (t.trace) addTrace(log, t);
   t.sources.forEach((s, i) => {
     let l = el("a", "[" + (i + 1) + "] " + s.title);
     l.href = s.url;
@@ -106,6 +108,8 @@ $("#compose").onsubmit = async (e) => {
       model: $("#model").value,
       file: f ? await f.text() : "",
       thread,
+      mode: sessionMode,
+      facet: sessionFacet,
     });
     render(out);
     $("#msg").value =
@@ -131,6 +135,7 @@ const panel = $("#panel"),
   };
 $("#close").onclick = () => dialog.close();
 async function show(memory) {
+  panel.className = "";
   if (busy) return;
   const data = await api("state");
   panel.replaceChildren(el("h2", memory ? "Memoria" : "Conversaciones"));

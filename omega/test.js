@@ -38,7 +38,7 @@ const assert = require("node:assert/strict"),
       await page.waitForSelector("#panel article");
       await page.click("#close");
       async function send() {
-        await page.screenshot({path:"/tmp/home.png"});
+        await page.screenshot({ path: "/tmp/home.png" });
         await page.click("#keyboard");
         await page.fill("#msg", "hola");
         await page.click("#send");
@@ -76,6 +76,24 @@ const assert = require("node:assert/strict"),
       await page.click("#mem");
       await page.waitForSelector('article:has-text("Probar demo")');
       await page.click("#close");
+      await page.click("#menu");
+      await page.click("#growth");
+      await page.waitForSelector(".dimension");
+      await page.screenshot({ path: "/tmp/growth.png" });
+      await page.click("text=Entrenar una habilidad");
+      await page.fill("#panel label:first-of-type textarea", "Practicar");
+      await page.fill("#panel label:last-of-type textarea", "Un caso");
+      await page.click("#panel .accent");
+      await page.waitForSelector("text=Guardado en Evolución.");
+      await page.fill(
+        'textarea[placeholder="Resultado observado y evidencia"]',
+        "Caso real",
+      );
+      await page.click("text=Cumplido");
+      await page.waitForSelector("text=Dificultad 2");
+      await page.click("text=Empezar práctica");
+      await page.waitForSelector("#log article");
+      assert.equal(seen.profile.level, 2);
       await page.click("#exit");
       await page.waitForSelector("#login:visible");
       console.log(

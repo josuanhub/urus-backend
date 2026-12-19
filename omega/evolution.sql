@@ -59,3 +59,10 @@ CREATE INDEX IF NOT EXISTS idx_omega_reviews_target
   ON ms_omega_independent_reviews (user_id, target_type, target_id, created_at DESC);
 
 COMMIT;
+CREATE TABLE IF NOT EXISTS omega_a33.progress(
+ id bigserial PRIMARY KEY, kind text NOT NULL, facet text NOT NULL, note text NOT NULL,
+ achieved int, planned int, created timestamptz DEFAULT now(),
+ day date DEFAULT (now() AT TIME ZONE 'America/Puerto_Rico')::date);
+CREATE UNIQUE INDEX IF NOT EXISTS daily_baseline ON omega_a33.progress(day) WHERE kind='calibration';
+CREATE UNIQUE INDEX IF NOT EXISTS unique_baseline ON omega_a33.progress(facet) WHERE kind='calibration';
+ALTER TABLE omega_a33.ms_omega_identity_drills ADD COLUMN IF NOT EXISTS difficulty int DEFAULT 1;

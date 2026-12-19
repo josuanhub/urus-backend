@@ -393,3 +393,68 @@ small {
 #decision {
   text-shadow: 0 1px 7px #080306;
 }
+nav {
+  max-height: 80dvh;
+  overflow: auto;
+}
+.growth {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.growth h3 {
+  font: normal 26px Georgia;
+  margin: 14px 0;
+  color: #ffcfaf;
+}
+.growth p {
+  white-space: pre-wrap;
+  margin: 5px 0;
+  color: #e4cfcb;
+}
+.growth button,
+.growth select {
+  border: 1px solid #875058;
+  border-radius: 16px;
+  padding: 13px;
+  text-align: left;
+}
+.growth label {
+  font: 14px system-ui;
+  padding: 0;
+  color: #efbfb1;
+}
+.growth textarea,
+.growth input {
+  display: block;
+  margin-top: 7px;
+  font: 16px system-ui;
+  min-height: 60px;
+  color: #fff;
+  color-scheme: dark;
+}
+.dimension {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.dimension small {
+  letter-spacing: 0;
+  color: #efb298;
+}
+.dimension progress {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 6px;
+  accent-color: #f39484;
+}
+details,
+#log button,
+#sessionMode {
+  font: 14px/1.6 system-ui;
+  color: #e2b29d;
+}
+summary {
+  cursor: pointer;
+}

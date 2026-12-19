@@ -77,6 +77,8 @@ async function build(db, password, answer = core.answer) {
       ),
     }),
   );
+  const growth = require("./growth");
+  const contextFor = growth.install(app, rows);
   const valid = (s) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
   app.get("/api/thread/:id", async (req, res) =>
     valid(req.params.id)
@@ -127,6 +129,13 @@ async function build(db, password, answer = core.answer) {
     rateLimit({ limit: 30, windowMs: 600000 }),
     async (req, res) => {
       const { thread, message, model, query = "", file = "" } = req.body;
+      const { mode = "auto", facet = "" } = req.body;
+      if (
+        !growth.modes.includes(mode) ||
+        typeof facet !== "string" ||
+        (facet && !Object.hasOwn(growth.metrics, facet))
+      )
+        return res.sendStatus(400);
       if (
         !valid(thread) ||
         ![message, query, file].every((s) => typeof s === "string") ||
@@ -148,6 +157,7 @@ async function build(db, password, answer = core.answer) {
       let output;
       try {
         output = await answer({
+          profile: await contextFor(mode, facet),
           history,
           memory: (await memories()).slice(0, 25),
           message,
@@ -156,12 +166,10 @@ async function build(db, password, answer = core.answer) {
           file,
         });
       } catch {
-        return res
-          .status(502)
-          .json({
-            error:
-              "No se completó la consulta. Revisa el proveedor o la búsqueda.",
-          });
+        return res.status(502).json({
+          error:
+            "No se completó la consulta. Revisa el proveedor o la búsqueda.",
+        });
       }
       const body = { message, model, query, ...output };
       await rows("INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2)", [
