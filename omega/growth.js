@@ -166,6 +166,7 @@ function install(app, q) {
       mode,
       facet,
       level: s.levels[facet],
+      levels: s.levels,
       day: s.next,
       done: s.done,
       baseline: select("calibration"),
@@ -184,4 +185,4 @@ function install(app, q) {
     };
   };
 }
-module.exports = { install, modes, metrics };
+module.exports = { install, modes, metrics, days };

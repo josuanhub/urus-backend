@@ -163,7 +163,11 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
         output = await answer({
           profile: { ...(await contextFor(mode, facet)), adaptation },
           history,
-          memory: (await memories()).slice(0, 25),
+          memory: require("./mentor").recall(
+            await memories(),
+            message,
+            history,
+          ),
           message,
           model,
           query,

@@ -38,7 +38,7 @@ function addTrace(log, t) {
       ),
     );
   log.append(d);
-  if (labels[t.mode])
+  if (labels[t.mode] && t.mode !== "calibration")
     log.append(
       button(
         t.mode === "train"
@@ -199,6 +199,7 @@ async function growth(tab = "home", draft = "") {
         ),
       );
       const n = input("Lo que quiero conservar de hoy");
+      if (draft?.day === s.next) n.value = draft.note;
       save("Confirmar día " + (records(tab).length + 1), () => ({
         kind: tab,
         facet: s.next,

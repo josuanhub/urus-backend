@@ -27,6 +27,7 @@ async function api(path, data, method = data ? "POST" : "GET") {
 }
 function fresh() {
   resetMode();
+  $("#chat h2").textContent = "Contrapunto";
   thread = crypto.randomUUID();
   $("#log").replaceChildren();
   $("#listen").hidden = true;
@@ -79,12 +80,31 @@ function render(t) {
   screenView("chat");
   $("#listen").hidden = false;
   latest = t.reply;
+  $("#chat h2").textContent =
+    {
+      calibration: "Calibración",
+      train: "Entrenamiento",
+      simulate: "Mi decisión",
+      identity: "Identidad",
+    }[t.mode] || "Contrapunto";
   let a = el("article", t.message);
   a.className = "me";
   const log = $("#log");
-  log.append(a, el("article", t.reply));
+  const answer = el("article", "");
+  t.reply
+    .split(/(\*\*[^*]+\*\*)/g)
+    .forEach((part, i) =>
+      answer.append(
+        i % 2 ? el("b", part.slice(2, -2)) : document.createTextNode(part),
+      ),
+    );
+  log.append(a, answer);
+  if (t.reflection)
+    log.append(
+      button("Revisar mi reflexión", () => growth("calibration", t.reflection)),
+    );
   log.append(button("▷ Escuchar", () => window.readShadow(t.reply)));
-  if (t.id)
+  if (t.id && t.mode !== "calibration")
     log.append(
       button("Evaluar consejo", () => window.evaluateTurn(t.id, t.reply)),
     );
@@ -97,6 +117,9 @@ function render(t) {
     log.append(l);
   });
   log.scrollTop = log.scrollHeight;
+  if (answer.offsetHeight > log.clientHeight * 0.7)
+    log.scrollTop +=
+      answer.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
 }
 $("#compose").onsubmit = async (e) => {
   e.preventDefault();
@@ -158,7 +181,7 @@ async function show(memory) {
     panel.append(
       el(
         "p",
-        "Solo se guardan aquí las notas que eliges. El modelo recibe las 25 más recientes. Borrar una nota conserva los chats anteriores.",
+        "Solo se guardan aquí las notas que eliges. El modelo recibe hasta 25 notas recientes o relacionadas con el tema. Borrar una nota conserva los chats anteriores.",
       ),
       kind,
       note,
