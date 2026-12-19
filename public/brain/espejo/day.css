@@ -120,3 +120,14 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
 .bubble{line-height:1.55;overflow-wrap:anywhere}
 #panel details{margin-top:14px}
 #panel p{white-space:pre-line}
+
+main.startHere{display:block;max-width:620px;margin:8vh auto}
+main.startHere aside,main.startHere .conversation>:not(#welcome){display:none!important}
+#welcome h2{font-size:30px;margin:12px 0}
+#welcome p{line-height:1.55}
+#welcome #quick,#audio #hands{background:var(--gold);color:#171e24;font-weight:650}
+#welcome #quick{padding:15px 24px}
+#preview{display:block;margin:12px auto;color:var(--mute);background:transparent;border:0}
+main:not(.startHere) #welcome :is(h2,p){display:none}
+#audio:has(#hands:not([hidden])) button{min-width:0;flex:1 1 auto;font-size:15px}
+#audio:has(#hands:not([hidden])) #voice{background:transparent;color:var(--ink);border:1px solid var(--line)}

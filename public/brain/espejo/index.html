@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi día · URUS</title>
-<link rel="stylesheet" href="day.css?v=21">
+<link rel="stylesheet" href="day.css?v=22">
 <header><a href="../" aria-label="Volver a Brain"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v12a13 13 0 0 0 26 0V4M9 4v12a7 7 0 0 0 14 0V4M16 4v12"/></svg> URUS <span>/</span> Brain</a><h1>Mi día</h1><span id="date"></span><button id="recover" hidden>Entrar a mi cuenta</button><button id="exit" hidden>Salir</button></header>
 <p role="status" id="notice" hidden></p>
 <dialog id="account" aria-label="Cuenta personal">
@@ -28,19 +28,22 @@
 <main hidden>
 <section class="conversation box">
 <div class="heading"><small id="channel" aria-live="polite"></small><button id="guide">Mis objetivos</button></div>
+<section id="welcome" hidden><h2>Tu día con URUS</h2><p>Retoma tus metas o empieza un plan nuevo en este navegador.</p>
+<button id="quick">Abrir mi día con memoria →</button>
+<button id="preview">Probar sin guardar</button></section>
 <div id="pulse" hidden></div>
 <div class="halo" aria-hidden="true"><canvas id="orb" width="680" height="340"></canvas></div>
 <div id="thread" role="log" aria-label="Conversación"></div>
 <div id="choices"></div>
-<div id="audio"><button id="listen">Escuchar</button><button type="button" id="voice" aria-pressed="false">● Grabar</button></div>
+<div id="audio"><button id="hands" hidden>Conversar por voz</button><button id="listen">Escuchar</button><button type="button" id="voice" aria-pressed="false">● Grabar</button></div>
 <form id="compose"><textarea id="message" aria-label="Mensaje para URUS" placeholder="O responde por escrito…" maxlength="3980" rows="1"></textarea><button class="primary" aria-label="Enviar mensaje">↑</button></form>
 <nav aria-label="Acciones rápidas">
 <button data-mode="am">Ancla AM</button><button data-mode="close">Cerrar mi día</button>
 <button data-mode="talk">Conversar</button><button data-mode="decision">Decisión</button><button data-mode="idea">Idea</button>
 </nav>
-<button id="quick" hidden>Continuar con memoria →</button><div id="hint"></div>
+<div id="hint"></div>
 <div id="tools" hidden>
-<button id="hands">Conversar por voz</button><button id="projects">Proyectos de Brain</button><button id="rule">Mi regla</button>
+<button id="projects">Proyectos de Brain</button><button id="rule">Mi regla</button>
 <details id="past"><summary>Historial reciente</summary><div id="turns"></div></details>
 </div>
 <details id="voicePreferences"><summary>Voz</summary>
@@ -68,5 +71,5 @@
 <script src="private.js?v=1"></script>
 <script src="focus.js?v=21"></script>
 <script src="voice.js?v=21"></script>
-<script src="day.js?v=21"></script>
+<script src="day.js?v=22"></script>
 </html>

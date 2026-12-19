@@ -483,6 +483,7 @@ function appendReply(text){
  const next=commercial?'Prepara una conversación de 15 minutos. Pregunta cuánto tiempo pierde hoy y qué ha intentado resolver.':'Reserva 15 minutos para quitar un bloqueo y comprobar si la tarea avanzó.';
  ask(next,[['Preparar mi plan',guide],studio?['Conversar con memoria',()=>$('quick').click()]:['Entrar para usar DeepSeek',connect],['Empezar de nuevo',enter]],guestReply);
 }
+$('preview').onclick=()=>{main.classList.remove('startHere');$('preview').hidden=true};
 $('quick').onclick=()=>{stopVoice();$('privateDay').showModal()};
 $('backLocal').onclick=()=>$('privateDay').close();
 $('activate').onclick=()=>{
@@ -523,12 +524,17 @@ function cancelAccount(){
 }
 $('continueLocal').onclick=$('skip').onclick=cancelAccount;
 $('account').oncancel=e=>{e.preventDefault();cancelAccount()};
+function beginConversation(text){
+ if($('message').value.trim()){notify('Ya tienes un mensaje escrito. Envíalo o bórralo antes de elegir otro tema.');return}
+ answer=null;select('talk');$('message').value=text;
+ $('compose').requestSubmit();
+}
 function enter(){
  handoff='';$('login').hidden=true;main.hidden=false;
  guest=!jwt;
- for(const id of ['brief','tools','pulse'])$(id).hidden=guest;
+ for(const id of ['brief','tools','pulse','hands'])$(id).hidden=guest;
  if(!guest)overview(state);
- $('quick').hidden=!guest||!studio;$('recover').hidden=!guest;$('exit').hidden=guest;
+ $('welcome').hidden=!guest||!studio;main.classList.toggle('startHere',guest&&!!studio);$('recover').hidden=!guest;$('exit').hidden=guest;
  $('mirror').hidden=guest;$('mirror').open=false;focusPanel.update(state,undefined,state.priority?moves():null);
  $('guide').hidden=false;
  document.querySelector('nav').hidden=guest;
@@ -536,7 +542,7 @@ function enter(){
  plan=state.goals?.map(x=>({...x}))||[];
  if(guest){
   if(studio){
-   $('channel').textContent='URUS · Vista previa';
+   $('preview').hidden=false;$('channel').textContent='URUS · Vista previa';
    $('quick').textContent='Abrir mi día con memoria →';
    ask('¿Qué quieres resolver hoy?',[
     ['Preparar mi día',guide],['Ensayar una demo',()=>{mission='Preparar una demo';chooseToday()}]
@@ -556,15 +562,17 @@ function enter(){
   const last=state.history?.filter(x=>x.reply).at(-1);
   if(last){
    focusPanel.update(state,track(last.message));
-   ask('Retomemos el último tema. '+last.reply.slice(-280),[['Definir mi plan',guide],['Nuevo tema',()=>ask('¿Qué quieres resolver hoy?')]]);
+   ask('Retomemos el último tema. '+last.reply.slice(-280),[['Definir mi plan',()=>beginConversation('Usa lo que ya hablamos para proponer mi plan. Si falta un dato clave, hazme una sola pregunta.')],['Nuevo tema',()=>ask('¿Qué quieres resolver hoy?')]]);
    return;
   }
   const goal=state.profile?.primary_mission||'';
   const sales=/cliente|ingreso|venta|vender/i.test(goal);
   ask(sales?'¿Ya tienes un posible cliente en mente o necesitas encontrar a quién contactar?':
    goal?'¿Qué obstáculo te impide avanzar con tu misión hoy?':'¿Qué quieres resolver hoy?',
-   [['Preparar mi plan',guide],['Conseguir mi primer cliente',()=>{mission='Conseguir mi primer cliente';chooseToday()}],['Preparar una demo',()=>{mission='Preparar una demostración funcional';chooseToday()}]]);
-  $('hint').textContent='Habla con URUS o elige una meta para construir tu plan.';
+   [['Preparar mi plan',()=>beginConversation('Ayúdame a preparar mi plan de hoy según mi situación. Si aún no conoces mi prioridad, pregúntame qué tengo pendiente y qué tiene fecha límite.')],
+    ['Conseguir mi primer cliente',()=>beginConversation('Quiero conseguir mi primer cliente. Guíame a validar una venta hoy. Averigua qué me frena con una pregunta a la vez.')],
+    ['Preparar una demo',()=>beginConversation('Quiero preparar una demo. Ayúdame a demostrar un resultado concreto para el cliente. Hazme una sola pregunta a la vez.')]]);
+  $('hint').textContent='Elige un tema para enviarlo a URUS o pulsa Conversar por voz. Grabar solo dicta.';
   return;
  }
  const focus=state.priority.title;
