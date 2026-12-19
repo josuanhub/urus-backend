@@ -27,8 +27,10 @@ async function api(path, data, method = data ? "POST" : "GET") {
 }
 function fresh() {
   thread = crypto.randomUUID();
-  $("#log").innerHTML =
-    '<div id="intro"><div class="orb">Ω</div><small>MS-Ω　 /　 SESIÓN PRIVADA</small><h1>¿Qué tienes en mente, Josuan?</h1><p>Podemos explorar una idea, practicar una conversación o analizar una decisión.</p></div>';
+  $("#log").replaceChildren();
+  $("#listen").hidden = true;
+  screenView("home");
+  $("#decision").reset();
   $("#compose").reset();
   $("#status").textContent = "";
   $("#query").hidden = true;
@@ -59,28 +61,25 @@ $("#fresh").onclick = () => {
   if (!busy) fresh();
 };
 $("#web").onclick = () => {
+  screenView("chat");
   let q = $("#query");
   q.hidden = !q.hidden;
   q.value = "";
   q.focus();
 };
-$("#file").onchange = () =>
-  ($("#status").textContent = $("#file").files[0]?.name || "");
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-$("#voice").hidden = !Speech;
-$("#voice").onclick = () => {
-  const r = new Speech();
-  r.lang = "es-PR";
-  r.onresult = (e) => ($("#msg").value += e.results[0][0].transcript);
-  r.onerror = () => ($("#status").textContent = "Dictado no disponible");
-  r.start();
+$("#file").onchange = () => {
+  screenView("chat");
+  $("#status").textContent = $("#file").files[0]?.name || "";
 };
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 function render(t) {
-  $("#intro")?.remove();
+  screenView("chat");
+  $("#listen").hidden = false;
+  latest = t.reply;
   let a = el("article", t.message);
   a.className = "me";
   const log = $("#log");
-  log.append(a, el("small", "Ω   /   " + t.model), el("article", t.reply));
+  log.append(a, el("article", t.reply));
   t.sources.forEach((s, i) => {
     let l = el("a", "[" + (i + 1) + "] " + s.title);
     l.href = s.url;
@@ -94,6 +93,7 @@ $("#compose").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
   busy = true;
+  $("#msg").readOnly = true;
   $("#send").disabled = true;
   $("#status").textContent = "Consultando…";
   try {
@@ -118,6 +118,7 @@ $("#compose").onsubmit = async (e) => {
     $("#status").textContent = err.message;
   } finally {
     busy = false;
+    $("#msg").readOnly = false;
     $("#send").disabled = false;
   }
 };
@@ -197,3 +198,137 @@ async function show(memory) {
 $("#mem").onclick = () => show(true);
 $("#past").onclick = () => show(false);
 window.onunhandledrejection = (e) => alert(e.reason.message);
+let latest = "",
+  recognition,
+  playing = false;
+function screenView(id) {
+  window.speechSynthesis?.cancel();
+  playing = false;
+  $("#play").textContent = "▶";
+  document.body.classList.remove("active");
+  for (const v of ["chat", "decision", "home"]) $("#" + v).hidden = v !== id;
+  $("nav").hidden = true;
+}
+$("#menu").onclick = () => ($("nav").hidden = !$("nav").hidden);
+$("nav").onclick = (e) => {
+  if (e.target.matches("button,label")) $("nav").hidden = true;
+};
+$("#keyboard").onclick = () => {
+  screenView("chat");
+  $("#msg").focus();
+};
+for (const wave of document.querySelectorAll(".wave")) {
+  [
+    6, 13, 22, 32, 16, 30, 45, 65, 33, 12, 33, 71, 98, 88, 57, 24, 13, 26, 45,
+    69, 42, 26, 17, 32, 16, 8,
+  ].forEach((h, i) => {
+    const b = el("b", "");
+    b.style.height = h + "%";
+    b.style.animationDelay = -(i % 7) * 0.11 + "s";
+    wave.append(b);
+  });
+}
+$("#talk").onclick = $("#voice").onclick = () => {
+  if (busy) return;
+  if (recognition) {
+    recognition.stop();
+    return;
+  }
+  window.speechSynthesis?.cancel();
+  if (!Speech) {
+    $("#keyboard").click();
+    $("#status").textContent =
+      "Dictado no disponible en este navegador. Puedes escribir.";
+    return;
+  }
+  const r = (recognition = new Speech()),
+    id = thread;
+  r.lang = "es-PR";
+  r.onstart = () => {
+    document.body.classList.add("active");
+    $("#status").textContent = "Escuchando…";
+  };
+  r.onresult = (e) => {
+    if (thread !== id) return;
+    const text = e.results[0][0].transcript;
+    screenView("chat");
+    $("#msg").value += text;
+    $("#status").textContent = "Revisa y pulsa ↑ para enviar.";
+    $("#msg").focus();
+  };
+  r.onerror = () => {
+    screenView("chat");
+    $("#status").textContent =
+      "Comprueba el permiso del micrófono o escribe tu respuesta.";
+  };
+  r.onend = () => {
+    recognition = null;
+    document.body.classList.remove("active");
+    if ($("#status").textContent === "Escuchando…")
+      $("#status").textContent = "Toca el micrófono para volver a intentar.";
+  };
+  r.start();
+};
+$("#play").onclick = () => {
+  if (!window.speechSynthesis) {
+    $("#status").textContent = "Lectura de voz no disponible.";
+    return;
+  }
+  if (playing) {
+    speechSynthesis.cancel();
+    playing = false;
+    $("#play").textContent = "▶";
+    document.body.classList.remove("active");
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(latest);
+  u.lang = "es-PR";
+  u.onend = u.onerror = () => {
+    playing = false;
+    $("#play").textContent = "▶";
+    document.body.classList.remove("active");
+  };
+  playing = true;
+  $("#play").textContent = "■";
+  document.body.classList.add("active");
+  speechSynthesis.speak(u);
+};
+$("#decide").onclick = () => {
+  if (!busy) {
+    screenView("decision");
+    $("#status").textContent = "";
+  }
+};
+$("#back").onclick = () => screenView("chat");
+$("#decision").onsubmit = async (e) => {
+  e.preventDefault();
+  const action = $("#action").value.trim(),
+    proof = $("#proof").value.trim(),
+    review = $("#review").value;
+  if (!action || !proof || Date.parse(review + ":00-04:00") <= Date.now()) {
+    $("#status").textContent =
+      "Completa la acción, la evidencia y una fecha futura.";
+    return;
+  }
+  const btn = $("#decision .accent");
+  btn.disabled = true;
+  try {
+    await api("memory", {
+      kind: "Estratégica",
+      note:
+        "Mi decisión · " +
+        action +
+        "\nEvidencia · " +
+        proof +
+        "\nRevisión · " +
+        review.replace("T", " ") +
+        " (Puerto Rico)",
+    });
+    screenView("chat");
+    $("#decision").reset();
+    $("#status").textContent =
+      "Compromiso guardado en Memoria. Sin aviso automático.";
+  } finally {
+    btn.disabled = false;
+  }
+};

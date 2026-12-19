@@ -3,12 +3,21 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>MS-Ω · A33</title
+  /><title>URUS / SHADOW</title
   ><link rel="stylesheet" href="/style.css" />
   <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <svg width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="mic" viewBox="0 0 32 32">
+          <rect x="11" y="2" width="10" height="18" rx="5" />
+          <path d="M6 13v2a10 10 0 0020 0v-2M16 25v5m-5 0h10" />
+        </symbol>
+      </defs>
+    </svg>
     <form id="login">
-      <div class="orb">Ω</div>
-      <small>MS-Ω　 /　 A33</small>
+      <div class="planet"></div>
+      <small>URUS　 /　 SHADOW</small>
       <h1>Tu espacio privado</h1>
       <input
         id="key"
@@ -21,46 +30,108 @@
     </form>
     <main hidden>
       <header>
-        <strong>Ω　 A33</strong><button id="fresh">＋ Nueva</button
-        ><button id="past">Historial</button><button id="mem">Memoria</button
-        ><button id="exit">Salir</button>
+        <button id="menu" aria-label="Menú">☰</button>URUS　/　SHADOW<button
+          id="exit"
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+        >
+          <svg viewBox="0 0 32 32">
+            <rect x="7" y="13" width="18" height="15" rx="2" />
+            <path d="M10 13V9a6 6 0 0112 0v4M16 19v3" />
+          </svg>
+        </button>
       </header>
-      <section id="log"></section>
-      <form id="compose">
-        <textarea
-          id="msg"
-          required
-          maxlength="5000"
-          placeholder="Escribe o dicta tu mensaje…"
-          rows="2"
-        ></textarea>
-        <input
-          hidden
-          id="query"
-          maxlength="300"
-          placeholder="Consulta pública para Tavily (solo se envía este texto)"
-        />
-        <footer>
-          <select id="model">
-            <option>DeepSeek</option>
-            <option>OpenAI</option></select
-          ><label
-            >Adjuntar<input
-              type="file"
-              id="file"
-              hidden
-              accept=".txt,.md,.csv,.json" /></label
-          ><button type="button" id="web">Web</button
-          ><button type="button" id="voice">Dictar</button
-          ><button class="accent" id="send">Enviar ↑</button>
-        </footer>
-        <small id="status"></small>
+      <nav hidden>
+        <button id="motion">Pausar movimiento</button>
+        <button id="fresh">Nueva conversación</button
+        ><button id="past">Historial</button
+        ><button id="mem">Memoria y compromisos</button
+        ><select id="model">
+          <option>DeepSeek</option>
+          <option>OpenAI</option></select
+        ><label
+          >Adjuntar texto<input
+            type="file"
+            id="file"
+            hidden
+            accept=".txt,.md,.csv,.json" /></label
+        ><button id="web">Buscar en la web</button>
+      </nav>
+      <section id="home">
+        <div class="planet"></div>
+        <h1>Te escucho, Josuan.</h1>
+        <p>¿Qué pasó hoy?</p>
+        <div class="wave"></div>
+        <div class="controls">
+          <button id="talk" aria-label="Hablar">
+            <svg><use href="#mic" /></svg></button
+          ><button id="keyboard" aria-label="Escribir">⌨</button>
+        </div>
+      </section>
+      <section id="chat" hidden>
+        <div class="planet"></div>
+        <h2>Contrapunto</h2>
+        <div id="log"></div>
+        <div id="listen" hidden>
+          <button id="play" aria-label="Escuchar respuesta">▶</button>
+          <div class="wave"></div>
+          <button id="decide">Mi decisión →</button>
+        </div>
+        <form id="compose">
+          <input
+            hidden
+            id="query"
+            maxlength="300"
+            placeholder="Consulta pública para Tavily"
+          />
+          <div class="bar">
+            <textarea
+              id="msg"
+              required
+              maxlength="5000"
+              placeholder="Responder"
+              rows="1"
+            ></textarea
+            ><button type="button" id="voice" aria-label="Dictar">
+              <svg><use href="#mic" /></svg></button
+            ><button id="send" aria-label="Enviar">↑</button>
+          </div>
+        </form>
+      </section>
+      <form id="decision" hidden>
+        <button type="button" id="back">← Contrapunto</button>
+        <div class="rings"></div>
+        <h2>Mi decisión</h2>
+        <label
+          >Acción<textarea
+            required
+            maxlength="330"
+            id="action"
+            placeholder="¿Qué vas a hacer?"
+          ></textarea>
+        </label>
+        <label
+          >Evidencia<textarea
+            required
+            maxlength="300"
+            id="proof"
+            placeholder="¿Cómo lo comprobarás?"
+          ></textarea>
+        </label>
+        <label
+          >Revisión · Puerto Rico<input
+            required
+            type="datetime-local"
+            id="review" /></label
+        ><button class="accent">Guardar compromiso</button>
       </form>
+      <div role="status" id="status"></div>
     </main>
     <dialog>
       <button id="close">Cerrar ×</button>
       <div id="panel"></div>
     </dialog>
     <script src="/app.js"></script>
+    <script src="/sky.js"></script>
   </body>
 </html>

@@ -31,12 +31,15 @@ const assert = require("node:assert/strict"),
       await page.goto(url);
       await page.fill("#key", pass);
       await page.click("#login button");
+      await page.click("#menu");
       await page.click("#mem");
       await page.fill("#panel textarea", "ejemplo");
-      await page.click("text=Guardar");
+      await page.click("#panel button");
       await page.waitForSelector("#panel article");
       await page.click("#close");
       async function send() {
+        await page.screenshot({path:"/tmp/home.png"});
+        await page.click("#keyboard");
         await page.fill("#msg", "hola");
         await page.click("#send");
         await page.waitForSelector("#log article");
@@ -44,14 +47,17 @@ const assert = require("node:assert/strict"),
       await send();
       assert.equal(seen.memory.length, 1);
       await page.reload();
+      await page.click("#menu");
       await page.click("#past");
       await page.click("text=hola");
       await page.waitForSelector("#log article");
       page.on("dialog", (d) => d.accept());
+      await page.click("#menu");
       await page.click("#mem");
       await page.click("text=Eliminar");
       await page.waitForSelector("#panel article", { state: "detached" });
       await page.click("#close");
+      await page.click("#menu");
       await page.click("#fresh");
       await send();
       assert.equal(seen.memory.length, 0);
@@ -59,6 +65,17 @@ const assert = require("node:assert/strict"),
       assert(
         await page.evaluate(() => document.body.scrollWidth <= innerWidth),
       );
+      await page.click("#decide");
+      await page.fill("#action", "Probar demo");
+      await page.fill("#proof", "Notas");
+      await page.fill("#review", "2032-01-01T09:00");
+      await page.click("#decision .accent");
+      await page.waitForSelector("#chat:visible");
+      await page.reload();
+      await page.click("#menu");
+      await page.click("#mem");
+      await page.waitForSelector('article:has-text("Probar demo")');
+      await page.click("#close");
       await page.click("#exit");
       await page.waitForSelector("#login:visible");
       console.log(
