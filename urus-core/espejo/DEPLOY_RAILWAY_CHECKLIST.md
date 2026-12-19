@@ -118,7 +118,7 @@ api "$ORIGIN/api/espejo/live" | jq -e '{started,learning_status}'
 
 ### Topes independientes
 
-Solo con autorización de gasto, dos cuentas nuevas, mismo día local, sin tráfico paralelo ni mensajes anteriores. Conservar la sesión Bash. Estas pruebas pueden generar hasta 11 solicitudes facturables. Si mode=local por disabled o unavailable detenerse, pues eso no demuestra agotamiento. No usar ideas como prueba del tope, ya que el freno evita inferencia.
+Solo con autorización de gasto, dos cuentas nuevas, mismo día local, sin tráfico paralelo ni mensajes anteriores. Conservar la sesión Bash. Estas pruebas pueden generar hasta 10 solicitudes facturables. Si mode=local por disabled o unavailable detenerse, pues eso no demuestra agotamiento. No usar ideas como prueba del tope, ya que el freno evita inferencia.
 
 ~~~bash
 # A: ocho respuestas model y la novena local.
@@ -128,7 +128,7 @@ api "$ORIGIN/api/espejo/live" | jq -e 'any(.recent[]; .event_text=="Aprendí a v
 # B: iniciar sesión con la segunda cuenta, todavía sin reservas.
 login
 payload=$(printf '%03900d' 0)
-for i in {1..3}; do chat "Responde OK $payload" | jq -e '.mode=="model"'; done
+for i in {1..2}; do chat "Responde OK $payload" | jq -e '.mode=="model"'; done
 chat "Responde OK $payload" | jq -e '.mode=="local" and .reason=="budget_or_retry"'
 exit
 ~~~
@@ -145,7 +145,7 @@ WHERE r.local_day=(now() AT TIME ZONE u.time_zone)::date GROUP BY r.local_day;
 ROLLBACK;
 ~~~
 
-- [ ] A debe tener 8 reservas. B debe tener 3 y disponible menor que minimo. Ambos con reservado ≤ 16000. La cuarta solicitud larga de B excedería el presupuesto aun sin llegar a ocho llamadas. El cálculo reserva bytes UTF-8 del JSON + 256 de margen + 450 de salida. No equivale al uso facturado. Una falla del proveedor consume su reserva. El límite corresponde solo a /api/chat de Espejo. Confirmar el costo real en la consola del proveedor.
+- [ ] A debe tener 8 reservas. B debe tener 2 y disponible menor que minimo. Ambos con reservado ≤ 16000. La tercera solicitud larga de B excedería el presupuesto aun sin llegar a ocho llamadas. El cálculo reserva bytes UTF-8 del JSON + 256 de margen + 450 de salida. No equivale al uso facturado. Una falla del proveedor consume su reserva. El límite corresponde solo a /api/chat de Espejo. Confirmar el costo real en la consola del proveedor.
 
 ## 5. Micrófono físico y paso de fecha
 
@@ -162,3 +162,8 @@ ROLLBACK;
 4. Conservar esquema y registros para diagnóstico. Si hay daño confirmado de datos, verificar SHA256 del respaldo, restaurarlo en otra base vacía con extensiones y roles adecuados, validar conteos y permisos, y cambiar ambas conexiones de prueba solo con autorización. No sobrescribir la base original. Registrar las escrituras posteriores al respaldo antes de cualquier cambio de destino.
 
 Referencias operativas: [Railway Deployment Actions](https://docs.railway.com/deployments/deployment-actions), [pg_dump](https://www.postgresql.org/docs/15/app-pgdump.html) y [pg_restore](https://www.postgresql.org/docs/15/app-pgrestore.html).
+
+## Conversar · revisión con contexto personal
+
+ESPEJO_PROVIDER=deepseek y ESPEJO_MODEL=deepseek-flash solo en studio-pruebas. Se usa DEEPSEEK_API_KEY del servicio. Cada mensaje al modelo incluye la misión, metas confirmadas, dos eventos recientes, pendientes y ajuste de ayer, señales de bajo retorno observadas en al menos dos fechas y extractos de hasta dos intercambios de los últimos siete días. El usuario entrega el mensaje actual. No se incluyen claves de sesión, email ni audio. El chat conserva fragmentos de texto (160 caracteres de usuario y 210 de respuesta) en memory_events con etiqueta dialogue bajo RLS. La ventana de consulta no elimina los registros. No usar para secretos.
+Ideas, ancla, cierre, objetivos y lecciones funcionan sin inferencia. El presupuesto estimado de tokens puede agotarse antes de ocho mensajes. En la prueba B usar una cuenta nueva sin contexto previo. Validar que dos preguntas consecutivas mantienen el tema y que una segunda cuenta no recibe contexto de la primera. Antes de producción revisar retención y consentimiento.

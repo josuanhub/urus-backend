@@ -1,5 +1,6 @@
 'use strict';
 const daily=require('./daily');
+const dialogue=require('./dialogue');
 const budget=require('./budget');
 const learning=require('./learning');
 const {run,uuid,fail,transact}=require('./service');
@@ -47,10 +48,16 @@ function handlers(accounts,pool,answer){
    if(!chat) return res.json(state);
    res.set('Idempotency-Key',requestId);
    if(state.brake) return res.json({ok:true,goal_id:state.focus?.id||null,reply:'Guardé la idea en la bóveda. Retoma tu prioridad: '+state.brake.resume});
-   const context={day:state.profile.day_number,calibrating:state.calibrating,
-    mission:state.profile.primary_mission,focus:state.focus?.title,
-    recent:state.recent.slice(0,4).map(x=>x.event_text.slice(0,300))};
+   if(req.body?.localOnly===true){
+    return res.json({ok:true,mode:'local',reply:state.recent.some(x=>x.evidence.request_id===requestId)
+     ?'Anotado en tu memoria de hoy.':'No pude identificar el dato. Prueba con una frase corta.'});
+   }
+   const context=await dialogue.contextFor(pool,id,state,requestId);
    const response=await budget.respond(pool,id,requestId,message,context,answer);
+   if(response.mode==='model'){
+    try{await dialogue.remember(pool,id,state.profile,requestId,message,response.reply)}
+    catch{response.memory_warning=true}
+   }
    return res.json({ok:true,goal_id:state.focus?.id||null,...response});
   }catch(e){
    const code=[400,401,404,409,503].includes(e.status)?e.status:503;

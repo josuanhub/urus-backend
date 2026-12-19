@@ -65,14 +65,14 @@ function run(pool,id,input=null){
    }
   }
   const recent=await q(`SELECT day_number,event_text,tags,evidence,confidence_level::float8,occurred_at
-   FROM espejo.memory_events WHERE user_id=$1 ORDER BY day_number DESC,occurred_at DESC,id LIMIT 15`);
+   FROM espejo.memory_events WHERE user_id=$1 AND NOT (tags ? 'dialogue') ORDER BY day_number DESC,occurred_at DESC,id LIMIT 15`);
   const daily=await q('SELECT * FROM espejo.efficiency WHERE user_id=$1 AND local_day=$2',[profile.local_day]);
   const leaks=await q('SELECT * FROM espejo.leaks WHERE user_id=$1 AND local_day=$2',[profile.local_day]);
   const learningState=input?{}:await learning.live(q,profile,goals);
   const [skills]=await q('SELECT * FROM espejo.skill_compound WHERE user_id=$1');
   const ideas=await q("SELECT id,idea FROM espejo.idea_vault WHERE user_id=$1 AND status='parked' ORDER BY created_at DESC LIMIT 5");
   const decisions=await q('SELECT * FROM espejo.decision_logs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5');
-  return {...learningState,started:true,profile,calibrating:profile.day_number<=profile.calibration_days,
+  return {goals,...learningState,started:true,profile,calibrating:profile.day_number<=profile.calibration_days,
    calibration_days_remaining:Math.max(0,profile.calibration_days-profile.day_number+1),
    focus:focus||null,brake,recent,daily,leaks,skills:skills||null,ideas,decisions};
  });

@@ -70,7 +70,6 @@ async function test(){
  await wait('Guardar plan');assert.equal(await page.$$('#choices li').then(x=>x.length),7);
  await click('Guardar plan');await wait('3 movimientos de hoy');
  assert.equal(calls,0);
- await click('Conversar');await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
  await wait('Día 1');
  for(let i=2;i<=7;i++){
   await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
@@ -79,6 +78,7 @@ async function test(){
  await wait('3 movimientos de hoy');await wait('Calibración de 7 días');
  await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
  await click('Actualizar ↻');await wait('Día 8 · Operación');
+ await click('Conversar');await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
  await click('Idea');await page.type('#message','Nueva aplicación');await click('↑');await wait('Idea aparcada.');
  await click('Aceptar');await wait('Hábitos activos');
  await click('Modificar');await page.type('#panel input[aria-label]',' cada lunes');await click('Guardar hábito');

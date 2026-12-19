@@ -185,8 +185,9 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  const next=b.dataset.mode;
  stopVoice();
  if(next==='close'){task(openCheckout);return}
- ask(({talk:'¿Qué quieres resolver?',idea:'¿Qué idea quieres guardar?',decision:'¿Qué decisión estás considerando?',am:'Tu ancla de hoy'})[next]);
+ ask(({talk:state.focus?.title?'Tu próximo paso es «'+state.focus.title+'». ¿Qué te está frenando?':'¿Qué quieres resolver hoy?',idea:'¿Qué idea quieres guardar?',decision:'¿Qué decisión estás considerando?',am:'Tu ancla de hoy'})[next]);
  select(next);
+ if(next==='talk')$('hint').textContent='DeepSeek · Se usan fragmentos recientes de tu cuenta.';
  if(next==='am'){task(morning);return}
  $('message').focus();
 });
@@ -209,8 +210,8 @@ $('compose').onsubmit=e=>{
   if(retry?.message!==message)retry={message,key:crypto.randomUUID()};
   $('message').readOnly=true;notify('URUS está procesando tu mensaje…');
   try{
-   const out=await api('/api/chat','POST',{message},retry.key);
-   notify('');bubble(raw,true);bubble(out.reply);retry=null;$('message').value='';select('talk');
+   const out=await api('/api/chat','POST',{message,localOnly:mode!=='talk'},retry.key);
+   notify(out.memory_warning?'Respuesta disponible. No se pudo guardar el extracto.':'');bubble(raw,true);bubble(out.reply);retry=null;$('message').value='';if(mode==='talk')$('hint').textContent=out.mode==='model'?'DeepSeek · Conversación activa':'Modo local';
   }finally{$('message').readOnly=false}
   await refresh();
  });
@@ -321,9 +322,10 @@ function enter(){
  const focus=state.priority.title;
  const continuity=previous?.tomorrow_adjustment?'Ayer elegiste este ajuste: '+previous.tomorrow_adjustment.slice(0,160)+'\n':'';
  ask(continuity+'Hoy te propusiste '+focus+'. ¿Qué necesitas para avanzar?',[
-  ['Escuchar mi plan',()=>audio.speak(moves().join('. '),$('listen'))],
+  ['Conversar con URUS',()=>document.querySelector('[data-mode=talk]').click()],['Escuchar mi plan',()=>audio.speak(moves().join('. '),$('listen'))],
   ['Ver mi plan',showPlan],['Me falta tiempo',()=>prioritize('tiempo')],['Ajustar mi día',()=>edit(6)]
- ],prioritize);
+ ]);
+ $('hint').textContent='DeepSeek · Se usan fragmentos recientes de tu cuenta.';
 }
 function prioritize(obstacle){
  const action=state.priority.title;

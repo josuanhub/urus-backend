@@ -60,6 +60,17 @@ async function main(){
  assert.equal((await run(pool,b)).recent.length,0);
  await require('./learning.test.cjs')(db,pool,a,b);
  await require('./daily.test.cjs')(db,pool,a,b);
+ const {contextFor}=require('./dialogue');
+ const context=await contextFor(pool,a,await run(pool,a),'new');
+ assert.deepEqual(context.dialogue,[['Aprendí a vender','respuesta']]);
+ assert.equal(context.yesterday[1],'Llamar a las 9');
+ assert.equal(context.goals.length,6);
+ assert.equal(context.focus,'Preparar contrato');
+ const other=await contextFor(pool,b,await run(pool,b),'new');
+ assert.deepEqual(other.dialogue,[]);
+ assert.equal(other.yesterday,undefined);
+ assert.equal(JSON.stringify(other).includes('vender'),false);
+ console.log('OK: diálogo por usuario, cierre previo y objetivos');
  await db.exec('RESET ROLE');
  assert.equal((await db.query('SELECT * FROM public.os_operator_direction')).rows.length,1);
  console.log('OK: seed rollback, preview, roles, RLS, days 1/7/8, extraction, replay, handlers');
