@@ -25,6 +25,15 @@ async function api(path, data, method = data ? "POST" : "GET") {
     );
   return r.json();
 }
+const sideDrafts = new Map();
+function switchDraft(id) {
+  if (thread && $("#sideText").value)
+    sideDrafts.set(thread, $("#sideText").value);
+  else sideDrafts.delete(thread);
+  thread = id;
+  $("#sideText").value = sideDrafts.get(id) || "";
+  sideControls();
+}
 function fresh() {
   showTranscript(false);
   $("#turns").replaceChildren();
@@ -34,7 +43,7 @@ function fresh() {
   $("#figure").replaceChildren();
   refreshGuide();
   $("#chat h2").textContent = "Contrapunto";
-  thread = crypto.randomUUID();
+  switchDraft(crypto.randomUUID());
   $("#log").replaceChildren();
   $("#listen").hidden = true;
   screenView("home");
@@ -144,13 +153,46 @@ function render(t, spoken = false) {
     log.scrollTop +=
       answer.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
 }
-$("#compose").onsubmit = async (e) => {
+const sideText = $("#sideText");
+function sideControls(hint = "") {
+  $("#sideSend").disabled = busy || !sideText.value.trim();
+  sideText.style.height = "auto";
+  sideText.style.height = Math.min(140, sideText.scrollHeight) + "px";
+  $("#sideHint").textContent =
+    hint ||
+    (busy
+      ? "Shadow está pensando…"
+      : sideText.value && window.handsFree
+        ? "Micrófono en pausa · envía o borra para continuar"
+        : "");
+}
+sideText.oninput = () => {
+  sideControls();
+  window.syncTyping?.();
+};
+sideText.onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    if (!e.repeat && !$("#sideSend").disabled) $("#sideForm").requestSubmit();
+  }
+};
+$("#sideForm").onsubmit = $("#compose").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
+  const side = e.currentTarget.id === "sideForm",
+    source = side ? sideText : $("#msg");
+  const message = source.value;
+  if (!message.trim()) return;
+  if (side) {
+    showTranscript(true);
+    bottomChat();
+  }
   window.endVoice?.();
   const spoken = !!window.handsFree;
-  if (spoken) draft($("#msg").value);
+  if (spoken || side) draft(message);
   busy = true;
+  sideText.readOnly = side;
+  sideControls();
   $("#msg").readOnly = true;
   $("#send").disabled = true;
   $("#status").textContent = $("#query").value
@@ -159,12 +201,12 @@ $("#compose").onsubmit = async (e) => {
       ? "Analizando a fondo…"
       : "Consultando…";
   try {
-    let f = $("#file").files[0];
+    let f = side ? null : $("#file").files[0];
     if (f && (f.size > 18000 || !/[.](txt|md|csv|json)$/i.test(f.name)))
       throw Error("Usa un archivo de texto de hasta 18 KB.");
     const out = await api("chat", {
-      message: $("#msg").value,
-      query: $("#query").value,
+      message,
+      query: side ? "" : $("#query").value,
       model: $("#model").value,
       across: localStorage.shadowAcross === "yes",
       research: localStorage.autoWeb === "yes",
@@ -173,13 +215,18 @@ $("#compose").onsubmit = async (e) => {
       mode: sessionMode,
       facet: sessionFacet,
     });
-    render(out, spoken);
+    render(out, spoken || side);
     refreshGuide();
-    $("#msg").value =
-      $("#query").value =
-      $("#file").value =
-      $("#status").textContent =
-        "";
+    if (side) {
+      sideText.value = "";
+      sideDrafts.delete(thread);
+      $("#status").textContent = "";
+    } else
+      $("#msg").value =
+        $("#query").value =
+        $("#file").value =
+        $("#status").textContent =
+          "";
     $("#query").hidden = true;
     if (
       !document.hidden &&
@@ -189,9 +236,14 @@ $("#compose").onsubmit = async (e) => {
       window.readShadow(out.reply);
   } catch (err) {
     window.leaveHands?.();
+    draft("");
     $("#status").textContent = err.message;
   } finally {
     busy = false;
+    sideText.readOnly = false;
+    sideControls(
+      side && sideText.value ? "No se envió. Tu borrador sigue aquí." : "",
+    );
     $("#msg").readOnly = false;
     $("#send").disabled = false;
   }
@@ -280,7 +332,7 @@ async function show(memory) {
         button(t.title, async () => {
           let rows = await api("thread/" + t.thread);
           fresh();
-          thread = t.thread;
+          switchDraft(t.thread);
           rows.forEach((x) => render({ ...x.body, id: x.id }));
           dialog.close();
         }),
@@ -288,6 +340,7 @@ async function show(memory) {
           if (confirm("¿Eliminar esta conversación?")) {
             await api("thread/" + t.thread, {}, "DELETE");
             if (thread === t.thread) fresh();
+            sideDrafts.delete(t.thread);
             show(false);
           }
         }),
@@ -331,6 +384,11 @@ $("nav").onclick = (e) => {
   if (e.target.matches("button,label")) $("nav").hidden = true;
 };
 $("#keyboard").onclick = () => {
+  if (window.handsFree || sideText.value) {
+    showTranscript(true);
+    sideText.focus();
+    return;
+  }
   screenView("chat");
   $("#log").scrollTop = $("#log").scrollHeight;
   $("#msg").focus();
@@ -411,7 +469,10 @@ function showTranscript(open) {
   $("#turns").hidden = false;
   $("#transcript").hidden = !open;
   $("#seeChat").setAttribute("aria-expanded", String(open));
-  if (open) bottomChat();
+  if (open) {
+    sideControls();
+    bottomChat();
+  }
 }
 $("#seeChat").onclick = () =>
   showTranscript($("#transcript").hidden || $("#turns").hidden);

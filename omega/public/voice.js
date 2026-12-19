@@ -30,14 +30,27 @@
     promptHome(false);
     draft("");
     $("#handsOff").hidden = true;
+    sideControls();
   };
   $("#handsOff").onclick = () => {
     window.leaveHands();
     stop();
   };
+  window.syncTyping = () => {
+    if (!window.handsFree || busy || playing) return;
+    if (sideText.value) {
+      stop();
+      draft("");
+      status("Micrófono en pausa mientras escribes");
+    } else if (!recognition) listenAgain();
+  };
   function listenAgain() {
     clearTimeout(wake);
     if (!window.handsFree) return;
+    if (sideText.value) {
+      window.syncTyping();
+      return;
+    }
     status("Preparando el micrófono…");
     wake = setTimeout(() => {
       if (
@@ -47,6 +60,7 @@
         !busy &&
         !recognition &&
         !playing &&
+        !sideText.value &&
         !$("#msg").value
       )
         $("#voice").click();
@@ -168,6 +182,12 @@
     window.handsFree ? $("#voice").click() : startHands();
   $("#voice").onclick = () => {
     if (busy) return;
+    if (window.handsFree && sideText.value) {
+      showTranscript(true);
+      sideText.focus();
+      sideControls();
+      return;
+    }
     if (recognition) {
       recognition.stop();
       return;
@@ -347,14 +367,7 @@
         );
     }
   });
-  for (const id of [
-    "menu",
-    "exit",
-    "decide",
-    "speakHome",
-    "keyboard",
-    "notice",
-  ])
+  for (const id of ["menu", "exit", "decide", "speakHome", "notice"])
     $("#" + id).addEventListener("click", () => {
       window.leaveHands();
       stop();

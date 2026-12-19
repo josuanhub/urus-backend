@@ -705,3 +705,57 @@ body.active #chat .planet {
   border-radius: 16px;
   border: 1px solid #92546177;
 }
+#sideForm {
+  flex: none;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.sideBar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  background: #ffffff08;
+  border: 1px solid #925962;
+  border-radius: 22px;
+  padding: 5px;
+}
+.sideBar:focus-within {
+  border-color: #ecaf9b;
+}
+#sideText {
+  padding: 8px 10px;
+  min-height: 38px;
+  max-height: 140px;
+  font: 16px/22px system-ui;
+  outline: none;
+  scrollbar-width: thin;
+}
+#sideText::placeholder {
+  color: #cfb7be;
+}
+#sideSend {
+  width: 39px;
+  height: 39px;
+  flex: none;
+  font: 23px/1 system-ui;
+  padding: 0;
+}
+#sideHint {
+  color: #ffd4bc;
+  font: 13px/1.35 system-ui;
+  text-align: center;
+}
+#sideHint:not(:empty) {
+  margin-bottom: 8px;
+}
+#draft:before {
+  content: "TÚ · EN CURSO";
+}
+#figure {
+  min-height: 0;
+}
+@media (max-width: 959px) {
+  #transcript {
+    bottom: 24dvh;
+  }
+}

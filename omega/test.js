@@ -205,12 +205,49 @@ const assert = require("node:assert/strict"),
       await page.evaluate(() => window.lastUtter.onend());
       await page.waitForTimeout(550);
       assert.equal(await page.isVisible("#handsOff"), false);
+      await page.click("#seeChat");
+      await page.fill("#sideText", "Mi pregunta");
+      await page.press("#sideText", "Shift+Enter");
+      await page.type("#sideText", "segunda línea");
+      await page.click("#hideChat");
+      await page.click("#seeChat");
+      assert.equal(
+        await page.inputValue("#sideText"),
+        "Mi pregunta\nsegunda línea",
+      );
+      await page.click("#sideSend");
+      await page.waitForFunction(
+        () => !document.querySelector("#sideText").value,
+      );
+      assert.equal(seen.message, "Mi pregunta\nsegunda línea");
+      assert.ok(await page.isVisible("#home"));
+      await page.click("#hideChat");
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.evaluate(() => (window.lastUtter = null));
       await page.click("#talk");
       await page.waitForFunction(() => window.lastUtter);
       assert.equal(await page.isVisible("#transcript"), false);
+      await page.click("#keyboard");
+      await page.fill("#sideText", "Mensaje con voz");
+      await page.evaluate(() => {
+        window.lastUtter.onend();
+        window.lastUtter = null;
+      });
+      const count = await page.locator(".me").count();
+      await page.waitForTimeout(650);
+      assert.equal(await page.locator(".me").count(), count);
+      await page.press("#sideText", "Enter");
+      await page.waitForFunction(() => window.lastUtter);
+      assert.equal(seen.message, "Mensaje con voz");
+      assert.equal(await page.locator(".me").count(), count + 1);
+      assert.ok(await page.isVisible("#transcript"));
+      await page.evaluate(() => window.lastUtter.onend());
+      await page.waitForFunction(
+        (n) => document.querySelectorAll(".me").length === n + 2,
+        count,
+      );
       await page.click("#handsOff");
+      await page.click("#hideChat");
       await page.click("#progress");
       await page.waitForSelector('#panel h3:has-text("Tu recorrido")');
       await page.click("#close");
