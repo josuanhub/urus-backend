@@ -149,6 +149,10 @@
     });
   }
   function showLogin(msg) {
+    if(pw && localStorage.getItem('urus.day.device')){
+      localStorage.removeItem('urus.day.device');
+      fetch('/api/espejo/session',{method:'DELETE',headers:{'x-studio-password':pw},keepalive:true}).catch(()=>{});
+    }
     window.resetPersonalDay?.();
     businessScan.reset();
     current = null; rememberProject(null);

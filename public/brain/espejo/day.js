@@ -7,14 +7,14 @@ if(embedded){
  $('exit').textContent='Cambiar cuenta';
  window.addEventListener('message',e=>{
   if(e.source!==parent||e.origin!==location.origin)return;
-  if(e.data==='urus:pause')stopVoice();
+  if(e.data==='urus:pause'){stopVoice();audio.clearClip()}
   if(e.data==='urus:resume'&&jwt&&!main.hidden)task(refresh);
  });
 }
 const levels=['vision','five_year','annual','90_days','weekly','today','next_action'];
 const names=['Visión','En 5 años','Este año','En 90 días','Esta semana','Hoy','Próxima acción'];
-const groups=[[0,1],[2,3,4],[5,6]];
-let jwt='',studio=sessionStorage.getItem('brain_pw')||'',state={},draft=[],step=0,busy=false,mode='talk',retry=null;
+
+let jwt='',studio=sessionStorage.getItem('brain_pw')||'',state={},busy=false,mode='talk',retry=null;
 const el=(tag,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x};
 const btn=(text,fn)=>{const x=el('button',text);x.type='button';x.onclick=fn;return x};
 const notify=text=>{$('notice').textContent=text;$('notice').hidden=!text};
@@ -24,15 +24,19 @@ function credentials(){
 credentials();
 $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
 function logout(){
- stopVoice();consent=false;$('checkout').close();$('pmFields').replaceChildren();
- $('welcome').hidden=true;$('welcome').reset();formMode(false);
- jwt='';studio=embedded?(sessionStorage.getItem('brain_pw')||''):'';state={};draft=[];retry=null;mode='talk';
- $('wizard').close();$('fields').replaceChildren();$('login').reset();$('compose').reset();
+ audio.reset();previous=null;mission='';plan=[];spoken='';answer=null;$('choices').replaceChildren();$('checkout').close();$('pmFields').replaceChildren();
+ formMode(false);
+ jwt='';studio=embedded?(sessionStorage.getItem('brain_pw')||''):'';state={};retry=null;mode='talk';
+ $('login').reset();$('compose').reset();
  $('panel').replaceChildren();$('thread').replaceChildren();$('hint').textContent='';
- $('login').hidden=false;main.hidden=$('exit').hidden=true;credentials();notify('');
+ $('panel').replaceChildren();credentials();notify('');enter();
  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
 }
-$('exit').onclick=logout;
+$('exit').onclick=()=>{
+ localStorage.removeItem(device);
+ fetch('/api/espejo/session',{method:'DELETE',headers:{'x-studio-password':studio},keepalive:true}).catch(()=>{});
+ logout();
+};
 window.addEventListener('pageshow',e=>{if(e.persisted)logout()});
 async function task(fn){
  if(busy)return;
@@ -43,7 +47,7 @@ async function task(fn){
   if(e.status===401){logout();notify('Verifica tu cuenta individual. La sesión de Mi día venció.')}
   else{
    const text=e.status===409?'Este registro cambió o el repaso aún no vence. Actualiza el espejo.':e.committed?'Los datos se guardaron. La respuesta de URUS no está disponible.':'No se pudo completar la solicitud. Revisa la conexión y vuelve a intentar.';
-   if($('checkout').open)$('pmStatus').textContent=e.status===409?'Cambió el día. Vuelve a abrir el cierre.':text;else if($('wizard').open)$('step').textContent=text;else notify(text);
+   if($('checkout').open)$('pmStatus').textContent=e.status===409?'Cambió el día. Vuelve a abrir el cierre.':text;else notify(text);
   }
  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
@@ -52,12 +56,13 @@ async function api(path,method='GET',body,key){
  const headers={'Content-Type':'application/json'};
  if(!login){
   if(!studio||(!jwt&&path!=='/api/espejo/access'))throw {status:401};
-  if(jwt)headers.Authorization='Bearer '+jwt;
+  if(jwt==='cookie')headers['x-day-device']=localStorage.getItem(device)||'';
+  else if(jwt)headers.Authorization='Bearer '+jwt;
   headers['x-studio-password']=studio;
  }
  if(key)headers['Idempotency-Key']=key;
  const res=await fetch(path,{headers,method,body:body?JSON.stringify(body):undefined,
-  cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(60000)});
+  cache:'no-store',redirect:'error',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
  if(res.status===401)throw {status:401};
  const data=await res.json();
  if(!res.ok)throw {status:res.status,committed:data.transaction_committed};
@@ -65,7 +70,12 @@ async function api(path,method='GET',body,key){
 }
 const base='/api/espejo/';
 async function refresh(){
- state=await api(base+'live');render();
+ const fresh=await api(base+'live');
+ if(fresh.started&&fresh.profile?.local_day!==state.profile?.local_day){
+  previous=null;
+  if(fresh.profile.day_number>1)previous=(await initiative('am').catch(()=>null))?.previous||null;
+ }
+ state=fresh;render();
  $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:state.profile?.time_zone||'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
  const lead=$('thread').querySelector('p');if(lead&&state.priority)lead.textContent=state.priority.title;
 }
@@ -78,25 +88,9 @@ function formMode(create){
  $('password').value='';
  $('submitLogin').textContent=create?'Crear cuenta y entrar →':'Entrar a Mi día →';
  $('switchLogin').textContent=create?'Ya tengo cuenta':'Crear mi cuenta';
- $('intro').textContent=create?'Elige un correo y una contraseña personal de al menos 8 caracteres.':'Usa tu cuenta personal de URUS. Si es tu primera vez, crea una aquí.';
+ $('intro').textContent=create?'Elige un correo y una contraseña personal de al menos 8 caracteres.':'Conecta tu cuenta una vez en este navegador privado para recordar tus metas durante 7 días.';
 }
 $('switchLogin').onclick=()=>{notify('');formMode(!creating);$('email').focus()};
-function enter(){
- $('welcome').hidden=true;main.hidden=false;
- $('thread').replaceChildren(el('div','¿Qué quieres avanzar hoy?','intro'),
-  el('p',state.priority?.title||state.profile?.primary_mission||'Puedes conversar ahora o definir tu rumbo en Espejo Vivo.'));
- select('talk');
-}
-$('later').onclick=enter;
-$('welcome').onsubmit=e=>{
- e.preventDefault();
- const mission=$('mission').value.trim();
- if(!mission){notify('Escribe tu misión en una frase.');return}
- task(async()=>{
-  await api(base+'start','POST',{mission});
-  await refresh();enter();
- });
-};
 $('login').onsubmit=e=>{
  e.preventDefault();task(async()=>{
   const password=$('password').value;
@@ -126,12 +120,18 @@ $('login').onsubmit=e=>{
    notify((registering?'Tu cuenta ya se creó. ':'Tu cuenta es válida. ')+'No se pudo abrir el perfil de Espejo. Vuelve a entrar sin crear otra cuenta.');
    return;
   }
-  $('login').hidden=true;$('exit').hidden=false;
-  if(state.started)enter();
-  else{$('welcome').hidden=false;$('mission').focus()}
+  try{
+   const session=await api(base+'session','POST',{});
+   if(session.handle)localStorage.setItem(device,session.handle);
+  }catch{notify('Acceso válido para esta sesión. Este navegador no pudo recordar la cuenta.')}
+  const pending=guest&&plan.length===7&&!state.priority?plan:null;
+  enter();
+  if(pending&&!state.profile?.primary_mission){plan=pending;reviewPlan()}
+
  });
 };
 function bubble(text,mine=false){
+ if(!mine){spoken=text;if($('follow').checked)audio.speak(text,$('listen'))}
  const log=$('thread');log.append(el('div',text,mine?'bubble me':'bubble'));log.scrollTop=log.scrollHeight;
 }
 const checkoutFields={achievements:'Logros',pending:'Pendientes',leaks:'Fugas de tiempo o energía',
@@ -158,10 +158,12 @@ async function openCheckout(){
   input.name=name;input.rows=2;input.required=true;input.maxLength=1200;
   input.value=data.checkout?.[name]||'';
   input.oninput=()=>input.setCustomValidity(input.value.trim()?'':'Escribe una respuesta.');
-  label.append(input);$('pmFields').append(label);
+  const mic=btn('● Grabar',()=>audio.record(input,mic));
+  label.append(input,mic);$('pmFields').append(label);
  }
  $('checkout').showModal();
 }
+$('checkout').onclose=()=>stopVoice();
 $('cancelPM').onclick=()=>$('checkout').close();
 $('pm').onsubmit=e=>{
  e.preventDefault();
@@ -173,34 +175,6 @@ $('pm').onsubmit=e=>{
   await refresh();
  });
 };
-let recognition=null,consent=false;
-function stopVoice(){
- const active=recognition;recognition=null;
- if(active)active.abort();
- $('voice').textContent='Dictar';$('voice').setAttribute('aria-pressed','false');
-}
-$('voice').onclick=()=>{
- if(recognition){stopVoice();return}
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!Speech||!window.isSecureContext){notify('Dictado no disponible aquí. Puedes escribir en el chat.');$('message').focus();return}
- if(!consent&&!window.confirm('El navegador puede enviar audio a su servicio de reconocimiento. El texto queda como borrador hasta que lo envíes. ¿Activar el micrófono?'))return;
- consent=true;notify('');
- try{
-  const mic=recognition=new Speech();
-  mic.lang='es-PR';mic.continuous=false;mic.interimResults=false;
-  mic.onresult=e=>{
-   if(recognition!==mic)return;
-   const input=$('message');
-   input.value=(input.value+' '+e.results[0][0].transcript).trim().slice(0,input.maxLength);
-   input.focus();
-  };
-  mic.onerror=()=>{if(recognition===mic){stopVoice();notify('No se pudo dictar. Puedes seguir escribiendo.')}};
-  mic.onend=()=>{if(recognition===mic)stopVoice()};
-  mic.start();$('voice').textContent='Detener';$('voice').setAttribute('aria-pressed','true');
- }catch{stopVoice();notify('Dictado no disponible. Sigue por texto.')}
-};
-window.addEventListener('pagehide',stopVoice);
-
 const hints={talk:'',am:'Escribe tu intención para hoy.',decision:'Describe la decisión, las alternativas y lo que está en juego.',
  idea:'Escribe una idea breve para aparcarla.'};
 function select(next){
@@ -209,8 +183,9 @@ function select(next){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  const next=b.dataset.mode;
- if(next==='mirror'){$('mirror').focus();$('mirror').scrollIntoView({block:'start'});return}
+ stopVoice();
  if(next==='close'){task(openCheckout);return}
+ ask(({talk:'¿Qué quieres resolver?',idea:'¿Qué idea quieres guardar?',decision:'¿Qué decisión estás considerando?',am:'Tu ancla de hoy'})[next]);
  select(next);
  if(next==='am'){task(morning);return}
  $('message').focus();
@@ -223,6 +198,12 @@ $('compose').onsubmit=e=>{
  const raw=$('message').value.trim();
  if(!raw)return;
  task(async()=>{
+  audio.clearClip();
+  if(answer){
+   if(raw.length>500){notify('Resume tu respuesta en 500 caracteres.');return}
+   $('message').value='';await answer(raw);return;
+  }
+  if(guest){guide();return}
   const prefix={idea:'Idea: ',decision:'Decisión: ',am:'Recuerda: ',talk:''}[mode];
   const message=prefix+raw;
   if(retry?.message!==message)retry={message,key:crypto.randomUUID()};
@@ -253,7 +234,7 @@ function render(){
  const parked=s.recent?.find(x=>x.day_number===s.profile.day_number&&x.tags?.includes('idea'));
  if(parked||s.leaks?.length)add('div',(parked?'Idea aparcada. ':'Fuga registrada. ')+(s.priority?'Vuelve a '+s.priority.title:'Define tu próximo paso.'),'alert');
  if(!s.priority){
-  add('p','Completa tu rumbo en tres pasos. El chat sigue disponible.');
+
   const start=btn('Definir mis objetivos →',openGoals);start.className='primary';p.append(start);
  }else{
   block('3 movimientos de hoy');
@@ -266,6 +247,7 @@ function render(){
   const c=l.content;
   block('Microlección · '+c.minutes+' min');
   add('small',c.principle);add('p',c.explanation);add('div',l.application);
+  p.append(btn('Escuchar lección',e=>audio.speak(c.principle+'. '+c.explanation+' '+l.application,e.currentTarget)));
   if(l.applied_at)add('p','✓ Práctica registrada');
   else if(l.review_id===r?.id&&r.due&&r.interval_days===0)practice(p,r,c.minutes);
   else if(l.review_id&&l.review_id!==r?.id)add('p','Completa el repaso pendiente para ver la siguiente práctica.');
@@ -305,28 +287,129 @@ function habitControls(parent,id,status,text){
  }),btn('Descartar',()=>update('discarded')));
  parent.append(bar);
 }
-function openGoals(){
- task(async()=>{
-  const data=await api(base+'goals');
-  draft=levels.map((level,i)=>({...data.goals[i],level,title:data.goals[i]?.title||''}));
-  step=0;showStep();$('wizard').showModal();
+const audio=window.dayAudio(notify);
+const stopVoice=()=>audio.cancel();
+let answer=null,spoken='',plan=[],mission='',guest=true,previous=null;
+const device='urus.day.device';
+$('listen').onclick=()=>audio.speak(spoken,$('listen'));
+$('voice').onclick=()=>audio.record($('message'),$('voice'));
+window.addEventListener('pagehide',stopVoice);
+window.addEventListener('storage',e=>{if(e.key===device&&!guest)logout()});
+function ask(text,options=[],fn=null){
+ stopVoice();audio.clearClip();spoken=text;answer=fn;
+ if($('follow').checked)queueMicrotask(()=>{if(!main.hidden)audio.speak(spoken,$('listen'))});
+ $('thread').replaceChildren(el('div',text,'intro'));
+ $('thread').scrollTop=0;$('choices').replaceChildren();
+ $('message').value='';
+ for(const [title,act] of options)$('choices').append(btn(title,()=>{if(!busy){stopVoice();act()}}));
+}
+function connect(){
+ stopVoice();audio.clearClip();main.hidden=true;$('login').hidden=false;$('recover').hidden=true;
+ $('email').focus();
+}
+$('recover').onclick=connect;
+$('skip').onclick=()=>{$('login').reset();formMode(false);notify('');enter()};
+function enter(){
+ $('login').hidden=true;main.hidden=false;
+ guest=!jwt;$('recover').hidden=!guest;$('exit').hidden=guest;
+ $('mirror').hidden=guest;$('mirror').open=false;
+ $('guide').hidden=guest;
+ document.querySelector('nav').hidden=guest;
+ select('talk');
+ plan=state.goals?.map(x=>({...x}))||[];
+ if(!state.priority){guide();return}
+ const focus=state.priority.title;
+ const continuity=previous?.tomorrow_adjustment?'Ayer elegiste este ajuste: '+previous.tomorrow_adjustment.slice(0,160)+'\n':'';
+ ask(continuity+'Hoy te propusiste '+focus+'. ¿Qué necesitas para avanzar?',[
+  ['Escuchar mi plan',()=>audio.speak(moves().join('. '),$('listen'))],
+  ['Ver mi plan',showPlan],['Me falta tiempo',()=>prioritize('tiempo')],['Ajustar mi día',()=>edit(6)]
+ ],prioritize);
+}
+function prioritize(obstacle){
+ const action=state.priority.title;
+ const suggestion=/tiempo|prisa|cansad|agotad/i.test(obstacle)?
+  'Reserva 15 minutos para «'+action+'». ¿Qué parte puedes terminar en ese tiempo?':
+  /miedo|insegur|confianza/i.test(obstacle)?
+  'Ensaya una versión en privado de «'+action+'». ¿Con quién podrías probarla sin compromiso?':
+  /cliente|vend|contact|reunión/i.test(obstacle)?
+  'Empieza con una persona concreta. ¿A quién puedes preguntar cuánto le cuesta hoy el problema?':
+  'Para avanzar con «'+action+'», ¿qué puedes hacer ahora para resolver «'+obstacle+'»?';
+ ask(suggestion,[['Mantener mi plan',enter]],text=>{plan[6].title=text;reviewPlan()});
+}
+function showPlan(){
+ $('mirror').open=true;$('mirror').scrollIntoView({block:'start',behavior:'smooth'});
+}
+function guide(){
+ mission=state.profile?.primary_mission||state.goals?.[0]?.title||'';
+ plan=state.goals?.map(x=>({...x}))||[];
+ if(plan.length){reviewPlan();return}
+ if(mission){chooseToday();return}
+ ask('¿Qué es lo más importante que quieres lograr?',[
+  ['Conseguir mi primer cliente',()=>setMission('Conseguir mi primer cliente')],
+  ['Terminar un proyecto',()=>setMission('Terminar mi proyecto principal')]
+ ],setMission);
+}
+function setMission(text){mission=text;chooseToday()}
+function chooseToday(){
+ const sales=/cliente|vend|venta|factur|ingreso|contrato|cobrar/i.test(mission);
+ const build=/termin|funcional|plataforma|proyecto|producto|urus/i.test(mission);
+ const picks=[];
+ if(previous?.pending&&!/^ningun[oa]s?[.!]?$/i.test(previous.pending))picks.push(['Retomar lo de ayer',()=>setToday(previous.pending)]);
+ if(sales)picks.push(['Conseguir una reunión',()=>setToday('Conseguir una reunión con un posible cliente')]);
+ if(build||!sales)picks.push(['Preparar una demo',()=>setToday('Preparar una demostración que pueda enseñar')]);
+ picks.push(['Resolver un bloqueo',()=>ask('¿Qué te está frenando hoy?',[],x=>setToday('Resolver este bloqueo: '+x))]);
+ ask('Tu objetivo es «'+mission+'». ¿Qué resultado concreto quieres tener hoy?',picks,setToday);
+}
+function setToday(today){
+ const sales=/cliente|reuni|vend|venta|contact|prospect/i.test(today);
+ const demo=/demo|producto|prototipo|funcional/i.test(today);
+ const next=sales?'Elegir un posible cliente y enviarle dos horarios para hablar':
+  demo?'Ensayar el recorrido de un cliente y anotar el primer fallo':'Identificar el primer obstáculo y probar una solución en 15 minutos';
+ const weekly=sales?'Validar una necesidad en una conversación y acordar el siguiente paso':
+  demo?'Mostrar la demo a una persona y registrar qué le falta':'Comprobar el resultado y registrar lo que cambió';
+ const business=/cliente|empresa|negocio|ingreso|vend/i.test(mission);
+ const titles=[mission,business?'Sostener un negocio rentable con clientes recurrentes':'Mantener el resultado de forma sostenible',
+  business?'Validar una oferta que se pueda vender repetidamente':'Convertir el avance en una práctica repetible',
+  business?'Completar un piloto y obtener una decisión de compra':'Validar una primera versión del resultado',weekly,today,next];
+ plan=levels.map((level,i)=>({level,title:titles[i].slice(0,500)}));
+ ask('Para hoy propongo empezar por esto. '+next+'. ¿Qué paso darías tú?',[
+  ['Usar ese paso',reviewPlan],['Cambiar el resultado',chooseToday]
+ ],x=>{plan[6].title=x;reviewPlan()});
+}
+function edit(i){
+ plan=plan.length?plan:state.goals.map(x=>({...x}));
+ ask(names[i]+' · '+plan[i].title+'\n¿Qué prefieres poner aquí?',[
+  ['Dejar como está',reviewPlan]
+ ],x=>{plan[i].title=x;reviewPlan()});
+}
+function reviewPlan(){
+ ask('Este es mi plan sugerido. ¿Lo guardamos?',[],x=>{
+  if(/^(s[ií]|guardar|aceptar|adelante|guardar plan)[.!]?$/i.test(x))return savePlan();
+  const index=names.findIndex(n=>x.toLowerCase().includes(n.toLowerCase()));
+  if(index>=0)edit(index);else notify('Elige un nivel para ajustarlo o responde «sí» para guardar.');
  });
+ const list=el('ol');
+ plan.forEach((x,i)=>{
+  const row=el('li',names[i]+' · '+x.title+' ');
+  row.append(btn('Cambiar',()=>edit(i)));list.append(row);
+ });
+ $('choices').append(list,btn('Guardar plan',()=>task(savePlan)));
+ spoken+=' '+plan.map((x,i)=>names[i]+'. '+x.title).join('. ');
 }
-function showStep(){
- $('fields').replaceChildren();$('step').textContent='PASO '+(step+1)+' DE 3';
- $('question').textContent=['¿Hacia dónde vas?','¿Qué quieres conseguir?','¿Qué harás hoy?'][step];
- $('back').hidden=!step;$('next').textContent=step===2?'Guardar objetivos':'Continuar →';
- for(const i of groups[step]){
-  const label=el('label',names[i]),input=el('input');input.required=true;input.maxLength=500;input.value=draft[i].title;
-  input.oninput=()=>{draft[i].title=input.value.trim();input.setCustomValidity(draft[i].title?'':'Completa este nivel.')};
-  label.append(input);$('fields').append(label);
- }
- $('fields').querySelector('input').focus();
+async function savePlan(){
+ if(guest){connect();return}
+ if(!state.started)await api(base+'start','POST',{mission:plan[0].title});
+ await api(base+'goals','PUT',{goals:plan});
+ await refresh();enter();showPlan();
 }
-$('back').onclick=()=>{if(step){step--;showStep()}};
-$('cancel').onclick=()=>$('wizard').close();
-$('goals').onsubmit=e=>{
- e.preventDefault();if(step<2){step++;showStep();return}
- task(async()=>{await api(base+'goals','PUT',{goals:draft});$('wizard').close();await refresh()});
-};
+$('guide').onclick=guide;
+function openGoals(){guide();window.scrollTo(0,0)}
+async function resume(){
+ if(!studio||!localStorage.getItem(device)){enter();return}
+ jwt='cookie';
+ try{await refresh();enter()}
+ catch(e){jwt='';state={};enter();notify(e.status===401?'Vincula tu cuenta para recuperar tus metas.':'No pude recuperar tus metas. Intenta de nuevo.')}
+}
+task(resume);
+
 })();

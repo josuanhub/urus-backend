@@ -21,12 +21,16 @@ async function test(){
  app.post('/v1/auth/signup',(req,res)=>req.body.email.startsWith('second')?res.status(409).json({}):res.json({token:'demo-jwt'}));
  app.post('/v1/auth/login',(req,res)=>req.body.password==='incorrecta'?res.status(401).json({}):res.json({token:req.body.email.startsWith('second')?'second-jwt':'demo-jwt'}));
  const routes=require('./index').handlers({query:async()=>({rows:[{id:uid}]})},pool,async()=>{calls++;return 'Respuesta de prueba'});
- app.use('/api',(req,res,next)=>{
+ process.env.JWT_SECRET=randomUUID();
+ const session=require('./browser');
+ app.use('/api',(req,res,next)=>{if(req.headers['x-studio-password']!=='demo-key')return res.sendStatus(401);next()});
+ app.use('/api',session.identity((req,res,next)=>{
   requests++;
   if(!['Bearer demo-jwt','Bearer second-jwt'].includes(req.headers.authorization)||req.headers['x-studio-password']!=='demo-key'){invalid++;return res.sendStatus(401)}
   if(expire)return res.status(401).json({});
   req.user={id:req.headers.authorization==='Bearer demo-jwt'?uid:second,email:'demo@example.invalid'};next();
- });
+ }));
+ app.post('/api/espejo/session',session.save);
  app.post('/api/espejo/start',routes.start);
  app.get('/api/espejo/live',routes.live);
  app.get('/api/espejo/goals',routes.goals);
@@ -38,7 +42,7 @@ async function test(){
  server=app.listen(0,'127.0.0.1');
  browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||await require('@sparticuz/chromium').default.executablePath(),headless:true,args:['--no-sandbox']});
  const page=await browser.newPage(),errors=[];
- page.setDefaultTimeout(8000);
+ page.setDefaultTimeout(4500);
  page.on('pageerror',e=>errors.push(e.message));
  await page.setViewport({width:1360,height:880});
  const wait=text=>page.waitForFunction(t=>document.body.innerText.includes(t),{},text);
@@ -46,32 +50,36 @@ async function test(){
   await page.waitForFunction(t=>Array.from(document.querySelectorAll('button')).some(b=>b.innerText===t&&b.offsetWidth&&!b.disabled),{},text);
   await page.evaluate(t=>Array.from(document.querySelectorAll('button')).find(b=>b.innerText===t&&b.offsetWidth&&!b.disabled).click(),text);
  };
- await page.evaluateOnNewDocument(()=>{window.SpeechRecognition=window.webkitSpeechRecognition=undefined});
+ await page.evaluateOnNewDocument(()=>{window.SpeechRecognition=window.webkitSpeechRecognition=undefined;
+ Object.defineProperty(window,'speechSynthesis',{value:{addEventListener(){},getVoices:()=>[],speak(u){window.spoken=u.text;u.onend()},cancel(){}}});
+ window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}}});
  await page.goto('http://127.0.0.1:'+server.address().port+'/brain/espejo/');
+ await wait('¿Qué es lo más importante');
+ await click('Escuchar');assert.ok(await page.evaluate(()=>window.spoken.includes('importante')));
+ await click('Conseguir mi primer cliente');await click('Conseguir una reunión');
+ await click('Usar ese paso');await wait('Guardar plan');
+ assert.equal(requests,0);
+ await page.reload();await wait('¿Qué es lo más importante');
+ await click('Recuperar mis metas');
  await page.type('#email','demo@example.invalid');await page.type('#password','incorrecta');await page.type('#key','demo-key');
  await click('Entrar a Mi día →');await wait('Correo o contraseña personal incorrectos');
  await click('Crear mi cuenta');await page.type('#password','test-demo-123');
- await click('Crear cuenta y entrar →');await wait('¿Qué quieres lograr?');
- await page.type('#mission','Conseguir un cliente');await click('Comenzar mi día →');
- await wait('Definir mis objetivos');await wait('Conseguir un cliente');
+ await click('Crear cuenta y entrar →');await wait('¿Qué es lo más importante');
+ await click('Conseguir mi primer cliente');await click('Conseguir una reunión');
+ await page.type('#message','Validar el costo con Santiago');await click('↑');
+ await wait('Guardar plan');assert.equal(await page.$$('#choices li').then(x=>x.length),7);
+ await click('Guardar plan');await wait('3 movimientos de hoy');
  assert.equal(calls,0);
- await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
+ await click('Conversar');await page.type('#message','Hola');await click('↑');await wait('Respuesta de prueba');
  await wait('Día 1');
  for(let i=2;i<=7;i++){
   await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
   await click('Actualizar ↻');await wait('Día '+i+' · Calibración');
  }
- await click('Definir mis objetivos →');await page.waitForSelector('dialog[open] input');
- for(const group of [['Autonomía','Negocio propio'],['Ventas','Piloto URUS','Presentar demo'],['Preparar la reunión','Validar el costo con Santiago']]){
-  const fields=await page.$$('#fields input');
-  assert.equal(fields.length,group.length);
-  for(const [i,text] of group.entries())await fields[i].type(text);
-  await click(group.length===2&&group[0]==='Preparar la reunión'?'Guardar objetivos':'Continuar →');
- }
  await wait('3 movimientos de hoy');await wait('Calibración de 7 días');
  await db.exec("RESET ROLE; UPDATE espejo.users SET day_one_date=day_one_date-1; SET ROLE espejo_app;");
  await click('Actualizar ↻');await wait('Día 8 · Operación');
- await click('Capturar idea');await page.type('#message','Nueva aplicación');await click('↑');await wait('Idea aparcada.');
+ await click('Idea');await page.type('#message','Nueva aplicación');await click('↑');await wait('Idea aparcada.');
  await click('Aceptar');await wait('Hábitos activos');
  await click('Modificar');await page.type('#panel input[aria-label]',' cada lunes');await click('Guardar hábito');
  await wait('cada lunes');await click('Descartar');await page.waitForFunction(()=>!document.querySelector('#panel').innerText.includes('Hábitos activos'));
@@ -87,12 +95,12 @@ async function test(){
  await click('Actualizar ↻');await wait('Operación');
  await click('Marcar repaso');await page.waitForFunction(()=>!document.body.innerText.includes('Marcar repaso'));
  await page.evaluate(()=>{window.confirm=()=>true});
- await click('Dictar');await wait('Dictado no disponible');
+ await click('● Grabar');await wait('Dictado no disponible');
  await page.evaluate(()=>{window.SpeechRecognition=class{
   start(){this.onresult({results:[[{transcript:'Dictado de prueba'}]]});this.onend()}
   abort(){}
  }});
- await click('Dictar');assert.equal(await page.$eval('#message',x=>x.value),'Dictado de prueba');
+ await click('● Grabar');assert.equal(await page.$eval('#message',x=>x.value),'Dictado de prueba');
  await page.$eval('#message',x=>x.value='');
  await click('Cerrar mi día');await page.waitForSelector('#checkout[open] textarea');
  const notes=['Demo realizada','Enviar propuesta','Redes','Cotización','Validar','Primero llamar'];
@@ -101,20 +109,20 @@ async function test(){
  for(const [i,text] of notes.entries())await fields[i].type(text);
  await click('Guardar cierre');await wait('Cierre guardado');
  await db.exec('RESET ROLE; UPDATE espejo.daily_checkouts SET local_day=local_day-1; SET ROLE espejo_app;');
- await click('Comenzar mi día · Ancla AM');await wait('Ancla de hoy');await wait('Cierre de ayer');for(const note of notes)await wait(note);
- await click('Chequear decisión');await wait('alternativas');
- await click('Ver mi espejo');
+ await click('Ancla AM');await wait('Ancla de hoy');await wait('Cierre de ayer');for(const note of notes)await wait(note);
+ await click('Decisión');await wait('alternativas');
+
  const n=requests;await new Promise(r=>setTimeout(r,400));assert.equal(requests,n);
  assert.equal(invalid,0);assert.equal(calls,1);
  expire=true;await click('Actualizar ↻');await wait('Verifica tu cuenta');
- assert.equal(await page.$eval('#thread',x=>x.textContent),'');
+ assert.ok(!(await page.$eval('#thread',x=>x.textContent)).includes('Santiago'));await click('Recuperar mis metas');
  expire=false;
  await page.type('#email','second@example.invalid');await page.type('#password','demo');await page.type('#key','demo-key');
  await click('Crear mi cuenta');await page.type('#password','test-demo-123');
  await click('Crear cuenta y entrar →');await wait('Ese correo ya tiene cuenta');
  await page.type('#password','demo');await click('Entrar a Mi día →');
- await click('Ahora solo quiero conversar');await wait('Definir mis objetivos');
- await click('Comenzar mi día · Ancla AM');await wait('Sin cierre de ayer.');
+ await wait('¿Qué es lo más importante');
+ await click('Ancla AM');await wait('Sin cierre de ayer.');
  assert.ok(!(await page.$eval('body',x=>x.innerText)).includes('Santiago'));
  assert.equal(invalid,0);assert.equal(calls,1);
  await page.setViewport({width:1360,height:880});
@@ -122,6 +130,9 @@ async function test(){
  await page.type('#pw','demo-key');await page.keyboard.press('Enter');
  await page.waitForSelector('#daily',{visible:true});await page.click('#daily');
  const frame=await (await page.waitForSelector('#personalDay iframe')).contentFrame();
+ await frame.waitForSelector('#guide:not([hidden])');
+ assert.equal(await frame.$eval('#login',x=>x.hidden),true);
+ await frame.click('#exit');await frame.click('#recover');
  await frame.waitForSelector('#email');
  assert.equal(await frame.$eval('#keyLabel',x=>x.hidden),true);
  await frame.type('#email','demo@example.invalid');await frame.type('#password','demo');

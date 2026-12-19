@@ -40,3 +40,31 @@ body.embedded #date{margin-left:0}
 body.embedded main{height:calc(100dvh - 74px)}
 body.embedded #login,body.embedded #welcome{margin:3vh auto}
 @media(max-width:850px){body.embedded main{height:auto}}
+body{max-width:1000px}
+main,body.embedded main{display:block;height:auto;min-height:0;max-width:740px;margin:auto}
+.conversation{height:auto;min-height:0;background:linear-gradient(148deg,#142831,#0e1721 65%)}
+#thread{flex:auto;min-height:120px;max-height:36dvh;overflow:auto;margin:12px 0}
+#thread .intro{margin:8px 0;max-width:none;font-weight:550;line-height:1.35;white-space:pre-wrap}
+#choices,#audio{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+#choices button{color:var(--mint);background:#162e34}
+#audio{margin:16px 0}
+#audio button{flex:1;font-size:17px;border-radius:30px;padding:14px}
+#voice{background:var(--mint);color:#092f28}
+#voice[aria-pressed=true]{background:#7d342c;color:white}
+#compose textarea{min-height:42px}
+#hint{margin-top:10px}
+nav button{border:0;background:none;color:var(--dim);padding:7px}
+.mirror{margin:14px 0;padding:16px 20px}
+.mirror>summary{font-size:16px;font-weight:600}
+#skip{background:none;border:none;color:var(--dim)}
+#login #switchLogin{margin:0}
+#login #skip{margin-top:6px}
+#choices ol{width:100%;margin:0}
+#choices li{color:var(--ink)}
+#choices li button{margin-left:6px;padding:3px 8px}
+@media(max-width:520px){#audio button{font-size:15px}#thread{max-height:40dvh}.intro{font-size:21px}nav{gap:2px}}
+audio{display:block;width:100%;height:38px;margin:5px auto 10px}
+#voicePreferences{margin-top:8px;padding-top:8px}
+#voicePreferences summary{font-size:12px;color:var(--dim)}
+#voices{max-width:100%;font:inherit;padding:6px}
+#follow{display:inline;width:auto}
