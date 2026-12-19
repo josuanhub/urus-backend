@@ -60,6 +60,12 @@ async function coordinate(call, data) {
       : { extra: [] };
   if (mode === "auto" || (mode === "calibration" && data.history.length))
     mode = plan.mode;
+  if (p.orientation) mode = "direct";
+  if (plan.cycle) {
+    plan.extra.unshift("Entrenamiento");
+    data.practica = plan.cycle;
+    if (mode === "direct") mode = "train";
+  }
   data.focus = plan.focus;
   if (!fuentes.length && data.topics?.includes(plan.research) && data.search) {
     try {
@@ -123,12 +129,20 @@ async function coordinate(call, data) {
     visual: plan.visual,
     deep: plan.deep,
     remember: plan.remember,
-    practice: mode !== "calibration" ? plan.practice : null,
+    cycle: plan.cycle,
+    practice:
+      !plan.cycle && !p.active && mode !== "calibration" ? plan.practice : null,
     trace,
     advice,
     focus: plan.focus,
     summary: mode === "calibration" && p.day && !p.done ? plan.summary : "",
-    goal: mode === "calibration" ? mentor.dayGoal(p) : goals[mode] || "",
+    goal: p.orientation
+      ? "La aplicación ya muestra el día, fase y estado de herramientas. Omite números de día y herramientas. Explica tu misión de entrenador proactivo. Distingue lo que sabes del hilo, las notas confirmadas, hipótesis y evidencia faltante. Explica cómo medirás identidad y resultados de consejos. Si hay práctica activa, retómala. Si no, inicia ahora un ensayo diagnóstico específico basado en su caso con criterio observable. Sin pedir permiso para comenzar."
+      : plan.cycle
+        ? "Da una breve devolución sobre el fallo, con una explicación alternativa. El servidor añadirá el ejercicio y su criterio, no los repitas ni hagas preguntas."
+        : mode === "calibration" && !p.active
+          ? mentor.dayGoal(p)
+          : goals[mode] || "",
   };
 }
 module.exports = { coordinate, roles };

@@ -157,30 +157,57 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
       );
       const notes = await memories();
       const adaptation = await evolution.context(mode);
+      const coach = require("./coach");
+      const profile = await contextFor(mode, facet);
+      profile.totalNotas = notes.length;
+      profile.research = req.body.research === true;
+      profile.entreHilos = req.body.across === true;
+      await coach.enrich(rows, profile);
       let output;
       try {
-        output = await answer({
-          profile: {
-            ...(await contextFor(mode, facet)),
-            historialRelacionado: excerpts,
-            totalNotas: notes.length,
-            research: req.body.research === true,
-            adaptation,
-          },
-          history,
-          memory: require("./mentor").recall(notes, message, history),
-          message,
-          model,
-          query,
-          file,
-        });
+        output =
+          (!file &&
+            !query &&
+            (await coach.command(rows, profile, message, thread))) ||
+          (await answer({
+            profile: {
+              ...profile,
+              historialRelacionado: excerpts,
+              totalNotas: notes.length,
+              research: req.body.research === true,
+              adaptation,
+            },
+            history,
+            memory: require("./mentor").recall(notes, message, history),
+            message,
+            model,
+            query,
+            file,
+          }));
       } catch {
         return res.status(502).json({
           error:
             "No se completó la consulta. Revisa el proveedor o la búsqueda.",
         });
       }
-      const { plan, ...response } = output;
+      const { plan, cycle, ...response } = output;
+      if (profile.orientation)
+        response.reply = profile.overview + "\n\n" + response.reply;
+      if (cycle)
+        response.reply +=
+          "\n\nVamos a entrenar " +
+          cycle.facet +
+          " durante " +
+          cycle.duration +
+          " días. " +
+          cycle.note +
+          "\n\nLo mediremos así. " +
+          cycle.criterion;
+      if (response.reflection?.note)
+        response.reply +=
+          "\n\nMi borrador para hoy es «" +
+          response.reflection.note +
+          "». Si te representa, di «confirmo mi reflexión» o corrígelo.";
       const body = {
         message,
         model,
@@ -190,17 +217,25 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
       };
       const [saved] = await rows(
         `WITH turn AS (INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2) RETURNING id),
+      assigned AS (INSERT INTO omega_a33.ms_omega_identity_drills(drill_id,user_id,identity_facet,blind_spot_summary,challenge_prompt,observable_criterion,difficulty,cycle_days)
+      SELECT 'auto-'||id,'owner',$5::text,'Hipótesis de práctica',$6,$7,$8,$9 FROM turn WHERE $5 IS NOT NULL ON CONFLICT DO NOTHING RETURNING id),
       tracked AS (INSERT INTO omega_a33.audits(turn_id,version,plan) SELECT id,$3,$4::jsonb FROM turn WHERE $4::jsonb IS NOT NULL)
-      SELECT id FROM turn`,
+      SELECT id,EXISTS(SELECT 1 FROM assigned) AS assigned FROM turn`,
         [
           thread,
           JSON.stringify(body),
           adaptation.version,
           plan ? JSON.stringify(plan) : null,
+          cycle?.facet || null,
+          cycle?.note || null,
+          cycle?.criterion || null,
+          cycle?.level || null,
+          cycle?.duration || null,
         ],
       );
       res.json({
         ...body,
+        assigned: saved.assigned,
         id: saved.id,
         tracked: !!plan,
         contextCount: history.length,

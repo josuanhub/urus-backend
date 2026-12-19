@@ -11,6 +11,23 @@ const assert = require("node:assert/strict"),
     pass,
     async (data) => {
       seen = data;
+      if (data.message === "ensayo sin fecha")
+        return {
+          mode: "calibration",
+          reply: "probemos",
+          cycle: {
+            facet: "Ejecución",
+            note: "Fija una fecha",
+            criterion: "Fecha acordada",
+            level: 1,
+            duration: 3,
+          },
+          reflection: {
+            note: "No fijé una fecha",
+            day: "Historia y realidad actual",
+          },
+          sources: [],
+        };
       return { reply: "respuesta de prueba", sources: [] };
     },
   );
@@ -265,6 +282,7 @@ const assert = require("node:assert/strict"),
           data: { thread: tid, model: "Auto", message, across },
         });
         assert.equal(res.status(), 200);
+        return res.json();
       };
       for (let i = 0; i < 24; i++)
         await db.query(
@@ -300,6 +318,37 @@ const assert = require("node:assert/strict"),
       await page.click("#research");
       await page.click("text=Activar en este dispositivo");
       assert.equal(await page.evaluate(() => localStorage.autoWeb), "yes");
+      const coach = require("./coach");
+      assert.match(
+        coach.stage({ day: "Historia y realidad actual" }),
+        /día 1 de 7/,
+      );
+      const pick = {
+        facet: "Ejecución",
+        evidence: "no fijé una fecha",
+        challenge: "Pide una fecha",
+        criterion: "Una fecha acordada",
+      };
+      assert.ok(coach.propose({}, pick, "Ayer no fijé una fecha"));
+      assert.equal(coach.propose({}, pick, "algo distinto"), null);
+      assert.equal(
+        coach.propose({ active: {} }, pick, "no fijé una fecha"),
+        null,
+      );
+      const intro = await postTurn("¿Quién eres y cómo vas a entrenarme?");
+      assert.match(intro.reply, /día 1 de 7/);
+      assert.ok(seen.profile.orientation);
+      const assigned = await postTurn("ensayo sin fecha");
+      assert.equal(assigned.assigned, true);
+      const day = await postTurn("Confirmo mi reflexión");
+      assert.match(day.reply, /Día 1 confirmado/);
+      assert.equal((await postTurn("ensayo sin fecha")).assigned, false);
+      const state = await postTurn("En qué día estamos");
+      assert.match(state.reply, /Ejecución/);
+      assert.match(
+        (await postTurn("Completé la práctica, acordamos el jueves")).reply,
+        /Registré/,
+      );
       await page.click("#exit");
       await page.waitForSelector("#login:visible");
       console.log(

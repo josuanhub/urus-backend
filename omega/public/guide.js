@@ -10,7 +10,9 @@ async function refreshGuide() {
       currentTurn?.remember ||
       currentTurn?.practice;
     $("#progress").textContent =
-      "Mi avance · " +
+      (s.training.some((x) => x.cycle_days && x.status === "assigned")
+        ? "Reto activo · "
+        : "Mi avance · ") +
       s.records.filter((r) => r.kind === "calibration").length +
       "/7" +
       (pending ? " · Revisar" : "");
@@ -37,7 +39,7 @@ async function showGuide() {
   }
   panel.append(track);
   line(
-    "Habla de una decisión real. Shadow explora un punto contigo y propone qué conservar. Tú revisas y confirmas cada día. Después puedes practicar, contrastar resultados y ajustar la estrategia.",
+    "El entrenamiento empieza durante la calibración. Shadow puede asignar una práctica automáticamente. Para cerrar el día después de escuchar el borrador, di «confirmo mi reflexión».",
   );
   line(
     s.next
@@ -45,6 +47,23 @@ async function showGuide() {
           s.next
       : "Calibración completa. Elige una habilidad y prueba lo aprendido fuera del chat.",
   );
+  const active = s.training.find(
+    (x) => x.cycle_days && x.status === "assigned",
+  );
+  if (active) {
+    line(
+      "Práctica activa · " +
+        active.identity_facet +
+        " · " +
+        active.cycle_days +
+        " días",
+    );
+    line(active.challenge_prompt);
+    line("Criterio · " + active.observable_criterion);
+    line(
+      "Di «Completé la práctica» o «Necesito repetir la práctica» seguido del resultado concreto. También puedes eliminarla en Entrenamiento.",
+    );
+  }
   if (days.length) line("Última reflexión confirmada · " + days[0].note);
   line(
     m.memory.length +

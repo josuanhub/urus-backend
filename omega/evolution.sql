@@ -81,3 +81,5 @@ ALTER TABLE omega_a33.progress ADD COLUMN IF NOT EXISTS effort int CHECK(effort>
 ALTER TABLE omega_a33.strategies ADD COLUMN IF NOT EXISTS source_id bigint REFERENCES omega_a33.strategies(id);
 ALTER TABLE omega_a33.policy ADD COLUMN IF NOT EXISTS research_topic text;
 ALTER TABLE omega_a33.inbox ADD COLUMN IF NOT EXISTS sources jsonb DEFAULT '[]'::jsonb;
+ALTER TABLE omega_a33.ms_omega_identity_drills ADD COLUMN IF NOT EXISTS cycle_days int CHECK(cycle_days IN (3,5,7));
+CREATE UNIQUE INDEX IF NOT EXISTS single_active_cycle ON omega_a33.ms_omega_identity_drills(user_id) WHERE cycle_days IS NOT NULL AND status='assigned';
