@@ -414,7 +414,7 @@ app.get("/v1/intelligence/opportunities", async (req, res) => {
         summary,
         metadata,
         created_at
-      FROM opportunity_events
+      FROM public.opportunity_events
       ORDER BY severity DESC, created_at DESC
       LIMIT 100
     `);
@@ -451,7 +451,7 @@ app.get("/v1/intelligence/top", async (req, res) => {
         summary,
         metadata,
         created_at
-      FROM opportunity_events
+      FROM public.opportunity_events
       WHERE severity >= 7
       ORDER BY severity DESC, created_at DESC
       LIMIT 20
@@ -490,7 +490,7 @@ app.get("/v1/intelligence/opportunities", async (req, res) => {
         severity,
         metadata,
         created_at
-      FROM opportunity_events
+      FROM public.opportunity_events
       ORDER BY created_at DESC
       LIMIT 50
     `);
@@ -557,7 +557,7 @@ app.post("/v1/intelligence/analyze-organization/:id", async (req, res) => {
         summary,
         severity,
         created_at
-      FROM opportunity_events
+      FROM public.opportunity_events
       ORDER BY severity DESC, created_at DESC
       LIMIT 20
     `);
@@ -655,26 +655,26 @@ app.get("/v1/intelligence/summary", async (req, res) => {
         severity,
         event_type,
         created_at
-      FROM opportunity_events
+      FROM public.opportunity_events
       ORDER BY severity DESC, created_at DESC
       LIMIT 10
     `);
 
     const topFunding = await pool.query(`
       SELECT COUNT(*) AS total
-      FROM opportunity_events
+      FROM public.opportunity_events
       WHERE event_type = 'FUNDING'
     `);
 
     const topGovernment = await pool.query(`
       SELECT COUNT(*) AS total
-      FROM opportunity_events
+      FROM public.opportunity_events
       WHERE event_type = 'GOVERNMENT'
     `);
 
     const topAI = await pool.query(`
       SELECT COUNT(*) AS total
-      FROM opportunity_events
+      FROM public.opportunity_events
       WHERE event_type = 'AI'
     `);
 
@@ -687,7 +687,7 @@ app.get("/v1/intelligence/summary", async (req, res) => {
   recommended_action,
   strategic_priority,
   created_at
-FROM market_intelligence
+FROM public.market_intelligence
 ORDER BY created_at DESC
 LIMIT 10
     `);
@@ -8086,7 +8086,7 @@ async function claudeWithRetry(params) {
 
 const factoryAuth = (req, res, next) => {
   const key = req.headers['x-factory-key'];
-  if (key !== process.env.FACTORY_API_KEY) {
+  if (!process.env.FACTORY_API_KEY || key !== process.env.FACTORY_API_KEY) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   next();
@@ -8103,7 +8103,7 @@ app.post('/v1/factory/session/start', factoryAuth, async (req, res) => {
   }
   try {
     const result = await pool.query(
-      `INSERT INTO factory_sessions (client_name, company, industry, status)
+      `INSERT INTO public.factory_sessions (client_name, company, industry, status)
        VALUES ($1, $2, $3, 'iniciada') RETURNING id, created_at`,
       [client_name, company, industry || '']
     );
@@ -8122,7 +8122,7 @@ app.post('/v1/factory/session/transcribe', factoryAuth, async (req, res) => {
   }
   try {
     await pool.query(
-      `UPDATE factory_sessions SET transcript = $1, status = 'transcrita', updated_at = NOW() WHERE id = $2`,
+      `UPDATE public.factory_sessions SET transcript = $1, status = 'transcrita', updated_at = NOW() WHERE id = $2`,
       [transcript, session_id]
     );
     res.json({ ok: true, session_id, chars: transcript.length });
@@ -8139,7 +8139,7 @@ app.post('/v1/factory/session/analyze', async (req, res) => {
 
   try {
     const row = await pool.query(
-      `SELECT transcript, company, industry FROM factory_sessions WHERE id = $1`,
+      `SELECT transcript, company, industry FROM public.factory_sessions WHERE id = $1`,
       [session_id]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Sesión no encontrada' });
@@ -8193,7 +8193,7 @@ Extrae y devuelve ÚNICAMENTE este JSON, sin texto adicional, sin markdown:
     const analysis = JSON.parse(raw);
 
     await pool.query(
-      `UPDATE factory_sessions SET analysis = $1, status = 'analizada', updated_at = NOW() WHERE id = $2`,
+      `UPDATE public.factory_sessions SET analysis = $1, status = 'analizada', updated_at = NOW() WHERE id = $2`,
       [JSON.stringify(analysis), session_id]
     );
 
@@ -8211,7 +8211,7 @@ app.post('/v1/factory/session/proposal', factoryAuth, async (req, res) => {
 
   try {
     const row = await pool.query(
-      `SELECT analysis, company, industry FROM factory_sessions WHERE id = $1`,
+      `SELECT analysis, company, industry FROM public.factory_sessions WHERE id = $1`,
       [session_id]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Sesión no encontrada' });
@@ -8275,7 +8275,7 @@ const Anthropic = require('@anthropic-ai/sdk');
     const proposal = JSON.parse(raw);
 
     await pool.query(
-      `UPDATE factory_sessions SET proposal = $1, answers = $2, status = 'propuesta', updated_at = NOW() WHERE id = $3`,
+      `UPDATE public.factory_sessions SET proposal = $1, answers = $2, status = 'propuesta', updated_at = NOW() WHERE id = $3`,
       [JSON.stringify(proposal), JSON.stringify(answers || {}), session_id]
     );
 
@@ -8300,7 +8300,7 @@ app.post('/v1/factory/session/research', factoryAuth, async (req, res) => {
 
   try {
     const row = await pool.query(
-      `SELECT company, industry FROM factory_sessions WHERE id = $1`,
+      `SELECT company, industry FROM public.factory_sessions WHERE id = $1`,
       [session_id]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Sesión no encontrada' });
@@ -8338,7 +8338,7 @@ app.post('/v1/factory/session/research', factoryAuth, async (req, res) => {
     }
 
     await pool.query(
-      `UPDATE factory_sessions SET research = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE public.factory_sessions SET research = $1, updated_at = NOW() WHERE id = $2`,
       [JSON.stringify(research), session_id]
     );
 
@@ -8357,7 +8357,7 @@ app.post('/v1/factory/session/diagnostic-master', factoryAuth, async (req, res) 
 
   try {
     const row = await pool.query(
-      `SELECT analysis, proposal, research, company, industry, client_name FROM factory_sessions WHERE id = $1`,
+      `SELECT analysis, proposal, research, company, industry, client_name FROM public.factory_sessions WHERE id = $1`,
       [session_id]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Sesión no encontrada' });
@@ -8428,7 +8428,7 @@ Devuelve ÚNICAMENTE este JSON, sin markdown ni texto extra:
     const diagnosticoMaestro = JSON.parse(raw);
 
     await pool.query(
-      `UPDATE factory_sessions SET diagnostic_master = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE public.factory_sessions SET diagnostic_master = $1, updated_at = NOW() WHERE id = $2`,
       [JSON.stringify(diagnosticoMaestro), session_id]
     );
 
@@ -8464,7 +8464,7 @@ class BuilderRegistry {
 
   async select(type) {
     const result = await pool.query(
-      `SELECT name FROM factory_builders 
+      `SELECT name FROM public.factory_builders 
        WHERE (type = $1 OR type = 'fullstack') AND active = true 
        ORDER BY priority ASC`,
       [type]
@@ -8508,8 +8508,8 @@ async function runOrchestrator(project_id) {
     // Leer sesión y análisis
     const proj = await pool.query(
       `SELECT fp.*, fs.analysis, fs.proposal, fs.transcript, fs.client_name, fs.company, fs.industry
-       FROM factory_projects fp
-       JOIN factory_sessions fs ON fs.id = fp.session_id
+       FROM public.factory_projects fp
+       JOIN public.factory_sessions fs ON fs.id = fp.session_id
        WHERE fp.id = $1`,
       [project_id]
     );
@@ -8524,7 +8524,7 @@ const masterSpec = await masterPlannerAgent(project);
 
     // Guardar spec
     await pool.query(
-      `INSERT INTO factory_specs (project_id, version, spec, status)
+      `INSERT INTO public.factory_specs (project_id, version, spec, status)
        VALUES ($1, '1.0.0', $2, 'building')`,
       [project_id, JSON.stringify(masterSpec)]
     );
@@ -8541,7 +8541,7 @@ const masterSpec = await masterPlannerAgent(project);
       await logAgentMemory(project_id, 'database_architect', masterSpec.database_schema, dbResult, 'done');
 
       await pool.query(
-        `UPDATE factory_projects SET error_log = $1 WHERE id = $2`,
+        `UPDATE public.factory_projects SET error_log = $1 WHERE id = $2`,
         [JSON.stringify({ db_schema: dbResult.schema, tables: dbResult.tables_created }), project_id]
       );
 
@@ -8567,7 +8567,7 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
       await logAgentMemory(project_id, 'deploy_agent', { repo: repoFullName }, deployResult, 'done');
 
       await pool.query(
-        `UPDATE factory_projects SET deployed_url = $1 WHERE id = $2`,
+        `UPDATE public.factory_projects SET deployed_url = $1 WHERE id = $2`,
         [deployResult.custom_domain, project_id]
       );
 
@@ -8585,7 +8585,7 @@ await logAgentMemory(project_id, 'builder_agent', { lovable_prompt: masterSpec.l
   } catch (err) {
     console.error(`[Orchestrator] Error en proyecto ${project_id}:`, err);
     await pool.query(
-      `UPDATE factory_projects SET status = 'failed', error_log = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE public.factory_projects SET status = 'failed', error_log = $1, updated_at = NOW() WHERE id = $2`,
       [JSON.stringify({ error: err.message, stack: err.stack }), project_id]
     );
   }
@@ -8795,7 +8795,8 @@ async function backendEngineerAgent(project_id, masterSpec, schemaName) {
 async function remountAllProjectCRUDs() {
   try {
     const { rows } = await pool.query(
-      `SELECT project_id, spec FROM factory_specs WHERE spec IS NOT NULL`
+      `SELECT DISTINCT ON (project_id) project_id, spec FROM public.factory_specs
+       WHERE spec IS NOT NULL ORDER BY project_id, created_at DESC NULLS LAST`
     );
     let ok = 0, fail = 0;
     for (const r of rows) {
@@ -8810,7 +8811,7 @@ async function remountAllProjectCRUDs() {
     }
     console.log(`[Remount] CRUD re-montado: ${ok} ok, ${fail} fallidos`);
   } catch (e) {
-    console.error('[Remount] Error global:', e.message);
+    throw new Error('Factory remount failed', { cause: e });
   }
 }
 
@@ -8885,7 +8886,7 @@ async function integrationDetectorAgent(project_id, masterSpec) {
       : { nombre: tipo, checklist: ['Revisar manualmente qué requiere esta integración'] };
 
     await pool.query(
-      `INSERT INTO factory_integrations (project_id, tipo, estado, checklist)
+      `INSERT INTO public.factory_integrations (project_id, tipo, estado, checklist)
        VALUES ($1, $2, 'pendiente', $3)
        ON CONFLICT (project_id, tipo) DO UPDATE SET checklist = EXCLUDED.checklist, updated_at = NOW()`,
       [project_id, tipoKey, JSON.stringify(checklistData)]
@@ -9066,7 +9067,7 @@ Devuelve solo el texto del lovable_prompt, sin JSON ni comillas externas.`;
 
 async function initProjectBrain(project_id, project, masterSpec) {
   await pool.query(
-    `INSERT INTO project_brain (
+    `INSERT INTO public.project_brain (
       project_id, business_profile, objectives, 
       conversation_history, business_processes,
       detected_problems, financial_context
@@ -9107,14 +9108,14 @@ async function notifyOperator(project_id, project, masterSpec, buildResult) {
 
 async function updateProjectStatus(project_id, status, agent) {
   await pool.query(
-    `UPDATE factory_projects SET status = $1, current_agent = $2, updated_at = NOW() WHERE id = $3`,
+    `UPDATE public.factory_projects SET status = $1, current_agent = $2, updated_at = NOW() WHERE id = $3`,
     [status, agent, project_id]
   );
 }
 
 async function logAgentMemory(project_id, agent, input, output, status) {
   await pool.query(
-    `INSERT INTO factory_project_memory (project_id, agent, input, output, status, completed_at)
+    `INSERT INTO public.factory_project_memory (project_id, agent, input, output, status, completed_at)
      VALUES ($1, $2, $3, $4, $5, NOW())`,
     [project_id, agent, JSON.stringify(input), JSON.stringify(output), status]
   );
@@ -9127,7 +9128,7 @@ app.post('/v1/factory/project/approve', factoryAuth, async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO factory_projects (session_id, status)
+      `INSERT INTO public.factory_projects (session_id, status)
        VALUES ($1, 'queued') RETURNING id`,
       [session_id]
     );
@@ -9147,13 +9148,13 @@ app.post('/v1/factory/project/approve', factoryAuth, async (req, res) => {
 // GET /v1/factory/project/:id/status
 app.get('/v1/factory/project/:id/status', factoryAuth, async (req, res) => {
   try {
-    const debugCheck = await pool.query('SELECT company, industry, client_name FROM factory_sessions WHERE id = $1', [req.params.id]);
+    const debugCheck = await pool.query('SELECT company, industry, client_name FROM public.factory_sessions WHERE id = $1', [req.params.id]);
     console.log('[StatusDebug]', JSON.stringify(debugCheck.rows));
     const result = await pool.query(
       `SELECT fp.id, fp.status, fp.current_agent, fp.deployed_url, fp.error_log,
               fs.spec, fs.version
-       FROM factory_projects fp
-       LEFT JOIN factory_specs fs ON fs.project_id = fp.id
+       FROM public.factory_projects fp
+       LEFT JOIN public.factory_specs fs ON fs.project_id = fp.id
        WHERE fp.id = $1`,
       [req.params.id]
     );
@@ -9167,7 +9168,7 @@ app.get('/v1/factory/project/:id/status', factoryAuth, async (req, res) => {
 app.get('/v1/factory/project/:id/brain', factoryAuth, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT * FROM project_brain WHERE project_id = $1`,
+      `SELECT * FROM public.project_brain WHERE project_id = $1`,
       [req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Brain no encontrado' });
@@ -9182,7 +9183,7 @@ app.get('/v1/factory/project/:id/integrations', factoryAuth, async (req, res) =>
   try {
     const result = await pool.query(
       `SELECT id, tipo, estado, checklist, credenciales, created_at, updated_at
-       FROM factory_integrations WHERE project_id = $1 ORDER BY created_at ASC`,
+       FROM public.factory_integrations WHERE project_id = $1 ORDER BY created_at ASC`,
       [req.params.id]
     );
     res.json({ ok: true, integraciones: result.rows });
@@ -9197,7 +9198,7 @@ app.post('/v1/factory/project/:id/integrations/:tipo/conectar', factoryAuth, asy
   const credenciales = req.body || {};
   try {
     const result = await pool.query(
-      `UPDATE factory_integrations
+      `UPDATE public.factory_integrations
        SET estado = 'conectada', credenciales = $1, updated_at = NOW()
        WHERE project_id = $2 AND tipo = $3
        RETURNING *`,
@@ -9242,8 +9243,8 @@ app.post('/v1/factory/project/:id/upload-data', factoryAuth, upload.single('file
     // 1. Confirmar que el proyecto existe y traer su schema + spec
     const projRes = await pool.query(
       `SELECT fp.id, fs.spec
-       FROM factory_projects fp
-       LEFT JOIN factory_specs fs ON fs.project_id = fp.id
+       FROM public.factory_projects fp
+       LEFT JOIN public.factory_specs fs ON fs.project_id = fp.id
        WHERE fp.id = $1`,
       [project_id]
     );
@@ -9276,7 +9277,7 @@ if (workbook.SheetNames.length > 1) {
     const targetTable = tables.find(t => t.name === sheetMapping.table_name);
     if (!targetTable) continue;
     await pool.query(
-      `INSERT INTO factory_upload_mappings (project_id, table_name, column_map) VALUES ($1, $2, $3) ON CONFLICT (project_id, table_name) DO UPDATE SET column_map = EXCLUDED.column_map, updated_at = NOW()`,
+      `INSERT INTO public.factory_upload_mappings (project_id, table_name, column_map) VALUES ($1, $2, $3) ON CONFLICT (project_id, table_name) DO UPDATE SET column_map = EXCLUDED.column_map, updated_at = NOW()`,
       [project_id, sheetMapping.table_name, JSON.stringify(sheetMapping.column_map)]
     );
     let inserted = 0, skipped = 0;
@@ -9341,7 +9342,7 @@ rows = XLSX.utils.sheet_to_json(sheet, { defval: null });
 
     // 4. Guardar el mapeo para reusarlo en futuras cargas del mismo proyecto
     await pool.query(
-      `INSERT INTO factory_upload_mappings (project_id, table_name, column_map)
+      `INSERT INTO public.factory_upload_mappings (project_id, table_name, column_map)
        VALUES ($1, $2, $3)
        ON CONFLICT (project_id, table_name) DO UPDATE SET column_map = EXCLUDED.column_map, updated_at = NOW()`,
       [project_id, mapping.table_name, JSON.stringify(mapping.column_map)]
@@ -9506,9 +9507,9 @@ app.get('/v1/factory/projects', factoryAuth, async (req, res) => {
         fs_session.industry,
         fs_spec.spec,
         fs_spec.version
-       FROM factory_projects fp
-       LEFT JOIN factory_sessions fs_session ON fs_session.id = fp.session_id
-       LEFT JOIN factory_specs fs_spec ON fs_spec.project_id = fp.id
+       FROM public.factory_projects fp
+       LEFT JOIN public.factory_sessions fs_session ON fs_session.id = fp.session_id
+       LEFT JOIN public.factory_specs fs_spec ON fs_spec.project_id = fp.id
        ORDER BY fp.created_at DESC`
     );
 
@@ -9560,8 +9561,8 @@ if (!repoFullName) {
   try {
     const projectRes = await pool.query(
       `SELECT fp.id, fs.spec
-       FROM factory_projects fp
-       LEFT JOIN factory_specs fs ON fs.project_id = fp.id
+       FROM public.factory_projects fp
+       LEFT JOIN public.factory_specs fs ON fs.project_id = fp.id
        WHERE fp.id = $1`,
       [project_id]
     );
@@ -9576,7 +9577,7 @@ const masterSpec = projectRes.rows[0].spec;
     await logAgentMemory(project_id, 'deploy_agent', { repo: repoFullName }, deployResult, 'done');
 
     await pool.query(
-      `UPDATE factory_projects SET status = $1, deployed_url = $2, current_agent = NULL WHERE id = $3`,
+      `UPDATE public.factory_projects SET status = $1, deployed_url = $2, current_agent = NULL WHERE id = $3`,
       ['delivered', deployResult.custom_domain, project_id]
     );
 
@@ -9584,7 +9585,7 @@ const masterSpec = projectRes.rows[0].spec;
   } catch (err) {
     console.error('[ConfirmGithub] Error:', err.message);
     await pool.query(
-      `UPDATE factory_projects SET status = 'failed', error_log = $1 WHERE id = $2`,
+      `UPDATE public.factory_projects SET status = 'failed', error_log = $1 WHERE id = $2`,
       [JSON.stringify({ error: err.message }), project_id]
     );
     res.status(500).json({ ok: false, error: err.message });
@@ -9617,11 +9618,12 @@ app.post('/v1/whatsapp/webhook', async (req, res) => {
     const intResult = await pool.query(
       `SELECT fi.project_id, fi.credenciales,
               fp.id as pid,
-              fs.spec, fs.company, fs.industry,
-              fs.client_name
-       FROM factory_integrations fi
-       JOIN factory_projects fp ON fp.id = fi.project_id
-       JOIN factory_specs fs ON fs.project_id = fi.project_id
+              fs.spec, sess.company, sess.industry,
+              sess.client_name
+       FROM public.factory_integrations fi
+       JOIN public.factory_projects fp ON fp.id = fi.project_id
+       JOIN public.factory_specs fs ON fs.project_id = fi.project_id
+       LEFT JOIN public.factory_sessions sess ON sess.id = fp.session_id
        WHERE fi.tipo = 'whatsapp-twilio'
          AND fi.credenciales->>'numero_twilio' = $1
          AND fi.estado = 'conectada'
@@ -9640,7 +9642,7 @@ app.post('/v1/whatsapp/webhook', async (req, res) => {
     // 2. Determinar si quien escribe es el dueño o un cliente final
     const ownerResult = await pool.query(
       `SELECT credenciales->>'telefono_dueno' as telefono_dueno
-       FROM factory_integrations
+       FROM public.factory_integrations
        WHERE project_id = $1 AND tipo = 'whatsapp-twilio'`,
       [project_id]
     );
@@ -9804,7 +9806,7 @@ app.post('/v1/factory/project/:id/integrations/whatsapp-twilio/configurar-dueno'
 
   try {
     await pool.query(
-      `UPDATE factory_integrations
+      `UPDATE public.factory_integrations
        SET credenciales = credenciales || $1::jsonb, updated_at = NOW()
        WHERE project_id = $2 AND tipo = 'whatsapp-twilio'`,
       [JSON.stringify({ telefono_dueno }), project_id]
@@ -10481,7 +10483,7 @@ app.get('/v1/studio/conversations/last', studioAuth, async (req, res) => {
 app.post('/v1/factory/project/:id/test-builder', factoryAuth, async (req, res) => {
   const project_id = req.params.id;
   try {
-    const specRes = await pool.query('SELECT fs.spec, fp.session_id, fsess.client_name, fsess.company, fsess.industry, fsess.transcript FROM factory_specs fs JOIN factory_projects fp ON fp.id = fs.project_id JOIN factory_sessions fsess ON fsess.id = fp.session_id WHERE fs.project_id = $1', [project_id]);
+    const specRes = await pool.query('SELECT fs.spec, fp.session_id, fsess.client_name, fsess.company, fsess.industry, fsess.transcript FROM public.factory_specs fs JOIN public.factory_projects fp ON fp.id = fs.project_id JOIN public.factory_sessions fsess ON fsess.id = fp.session_id WHERE fs.project_id = $1', [project_id]);
     if (!specRes.rows.length) {
       return res.status(404).json({ ok: false, error: 'No hay spec guardado para este project_id' });
     }
@@ -12877,7 +12879,9 @@ app.post('/v1/radar/enviar-austin-auto', async (req, res) => {
 (async () => {
   try {
     await ensureSchema();
-    await remountAllProjectCRUDs();    
+    // These public tables use DATABASE_URL, never the RLS pool of Espejo.
+    await require('./services/runtime/bootstrap')(pool);
+    await remountAllProjectCRUDs();
     app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'trust-landing.html'));
 });
@@ -12948,7 +12952,7 @@ Formato:
     let marketContext = '';
     try {
       const marketResult = await pool.query(`
-        SELECT category, content, source FROM market_intelligence
+        SELECT category, content, source FROM public.market_intelligence
         ORDER BY impact_level DESC, created_at DESC LIMIT 5
       `);
       if (marketResult.rows.length > 0) {
@@ -13426,7 +13430,7 @@ if (
 
   await pool.query(
     `
-    INSERT INTO opportunity_events (
+    INSERT INTO public.opportunity_events (
       event_type,
       severity,
       action_required,
@@ -13458,7 +13462,7 @@ if (
 
   await pool.query(
     `
-    INSERT INTO market_intelligence (
+    INSERT INTO public.market_intelligence (
       category,
       source,
       title,
@@ -13528,10 +13532,10 @@ console.log("✅ Serper query completada:", query);
           for (const article of data.articles) {
             if (!article.title || !article.description) continue;
             const content = `[${q.toUpperCase()}] ${article.title}. ${article.description}. Source: ${article.source?.name || "NewsAPI"}. Date: ${article.publishedAt?.split("T")[0] || "today"}`;
-            const exists = await pool.query("SELECT id FROM market_intelligence WHERE content = $1", [content]);
+            const exists = await pool.query("SELECT id FROM public.market_intelligence WHERE content = $1", [content]);
             if (exists.rows.length === 0) {
               await pool.query(
-                "INSERT INTO market_intelligence (category, content, source, impact_level) VALUES ($1, $2, $3, $4)",
+                "INSERT INTO public.market_intelligence (category, content, source, impact_level) VALUES ($1, $2, $3, $4)",
                 [q.toUpperCase(), content, article.source?.name || "NewsAPI", 4]
               );
               console.log(`✅ NewsAPI: ${article.title.substring(0, 60)}...`);
@@ -13547,14 +13551,12 @@ console.log("✅ Serper query completada:", query);
     // FUENTE 2 — RSS FEEDS
     // ══════════════════════════════════
       const RSS_FEEDS = [
-      // Tech internacional — funcionan
+      // Tech internacional
       { url: "https://techcrunch.com/feed/", category: "TECHCRUNCH" },
       { url: "https://venturebeat.com/feed/", category: "VENTUREBEAT" },
       { url: "https://www.technologyreview.com/feed/", category: "MIT_TECH_REVIEW" },
-      // GovTech
-      { url: "https://www.route-fifty.com/rss/all.xml", category: "ROUTE_FIFTY_GOVTECH" },
-      { url: "https://www.governing.com/rss/all.xml", category: "GOVERNING_MUNICIPAL" },
-      // Prensa PR — URLs verificadas
+      // route-fifty and governing URLs retired after confirmed 404s.
+      // Prensa PR
       { url: "https://periodismoinvestigativo.com/feed", category: "CPI_PR" },
       { url: "https://caribbeanbusiness.com/feed", category: "CARIBBEAN_BUSINESS" },
       { url: "https://noticel.com/rss.xml", category: "NOTICEL_PR" },
@@ -13582,40 +13584,17 @@ console.log("✅ Serper query completada:", query);
   "institutional", "institucional", "federal", "Congress",
 ];
 
-    for (const feed of RSS_FEEDS) {
-      try {
-        const parsed = await rssParser.parseURL(feed.url);
-        const items = parsed.items.slice(0, 5);
-
-        for (const item of items) {
-          if (!item.title) continue;
-          const text = (item.title + " " + (item.contentSnippet || "")).toLowerCase();
-          const isRelevant = AI_KEYWORDS.some(kw => text.includes(kw.toLowerCase()));
-          if (!isRelevant) continue;
-
-          const content = `[${feed.category}] ${item.title}. ${(item.contentSnippet || "").substring(0, 200)}. Source: ${feed.category}. Date: ${item.pubDate ? new Date(item.pubDate).toISOString().split("T")[0] : "today"}`;
-          const exists = await pool.query("SELECT id FROM market_intelligence WHERE content = $1", [content]);
-          if (exists.rows.length === 0) {
-            await pool.query(
-              "INSERT INTO market_intelligence (category, content, source, impact_level) VALUES ($1, $2, $3, $4)",
-              [feed.category, content, feed.category, 4]
-            );
-            console.log(`✅ RSS ${feed.category}: ${item.title.substring(0, 60)}...`);
-          }
-        }
-      } catch (e) {
-        console.error(`❌ RSS feed ${feed.category}:`, e.message);
-      }
-    }
+    const stats = await require('./services/runtime/rss')(pool, rssParser, RSS_FEEDS, AI_KEYWORDS);
+    console.log('[RSS] cycle', stats);
 
     // ══════════════════════════════════
     // LIMPIEZA — mantener últimas 100
     // ══════════════════════════════════
     await pool.query(`
-      DELETE FROM market_intelligence
+      DELETE FROM public.market_intelligence
       WHERE id NOT IN (
-        SELECT id FROM market_intelligence
-        ORDER BY created_at DESC
+        SELECT id FROM public.market_intelligence
+        ORDER BY created_at DESC, id DESC
         LIMIT 100
       )
     `);
@@ -13635,7 +13614,7 @@ async function generateDailyBriefing() {
 
     const result = await pool.query(`
       SELECT category, content, source, created_at
-      FROM market_intelligence
+      FROM public.market_intelligence
       ORDER BY created_at DESC
       LIMIT 3
     `);
