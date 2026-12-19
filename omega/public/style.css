@@ -458,3 +458,45 @@ details,
 summary {
   cursor: pointer;
 }
+#play,
+#voice {
+  width: auto;
+  height: 42px;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 14px system-ui;
+}
+#pause,
+#stop,
+#speakHome,
+#notice {
+  color: #ffc2ad;
+  font: 15px system-ui;
+}
+#listen {
+  gap: 4px;
+  justify-content: space-between;
+}
+#voice.recording {
+  box-shadow: 0 0 16px #ff6677;
+}
+.growth input[type="checkbox"] {
+  display: inline-block;
+  width: 22px;
+  min-height: 18px;
+  margin-right: 10px;
+  accent-color: #ac4358;
+}
+#notice {
+  border: 1px solid #763e50;
+  border-radius: 20px;
+}
+#status {
+  max-height: 12vh;
+  overflow: auto;
+}
+nav {
+  overflow: auto;
+}

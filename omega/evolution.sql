@@ -66,3 +66,12 @@ CREATE TABLE IF NOT EXISTS omega_a33.progress(
 CREATE UNIQUE INDEX IF NOT EXISTS daily_baseline ON omega_a33.progress(day) WHERE kind='calibration';
 CREATE UNIQUE INDEX IF NOT EXISTS unique_baseline ON omega_a33.progress(facet) WHERE kind='calibration';
 ALTER TABLE omega_a33.ms_omega_identity_drills ADD COLUMN IF NOT EXISTS difficulty int DEFAULT 1;
+ALTER TABLE omega_a33.memory ADD COLUMN IF NOT EXISTS review_at timestamptz;
+ALTER TABLE omega_a33.memory ADD COLUMN IF NOT EXISTS outcome text;
+CREATE TABLE IF NOT EXISTS omega_a33.policy(id int PRIMARY KEY CHECK(id=1),enabled boolean DEFAULT false, muted timestamptz);
+INSERT INTO omega_a33.policy(id) VALUES(1) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS omega_a33.strategies(id bigserial PRIMARY KEY, style text NOT NULL, reason text NOT NULL, created timestamptz DEFAULT now());
+INSERT INTO omega_a33.strategies(id,style,reason) VALUES(0,'equilibrio','Inicio') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS omega_a33.audits(turn_id bigint PRIMARY KEY REFERENCES omega_a33.turns(id) ON DELETE CASCADE, version bigint REFERENCES omega_a33.strategies(id), plan jsonb NOT NULL,result text, outcome text, audit jsonb, reviewed timestamptz);
+CREATE TABLE IF NOT EXISTS omega_a33.inbox(slot text PRIMARY KEY, message text NOT NULL,created timestamptz DEFAULT now(),seen boolean DEFAULT false);
+CREATE TABLE IF NOT EXISTS omega_a33.cadence(slot text PRIMARY KEY,reason text NOT NULL,updated timestamptz DEFAULT now());

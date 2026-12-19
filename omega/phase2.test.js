@@ -11,8 +11,17 @@ async function check() {
     pass,
     async (x) => {
       context = x;
-      return { reply: "prueba", sources: [] };
+      return {
+        reply: "prueba",
+        sources: [],
+        plan: {
+          advice: "ejercicio",
+          expected: "ensayo",
+          due: "2020-01-01T00:00:00Z",
+        },
+      };
     },
+    async () => ({ discrepancy: "d", lesson: "l", experiment: "e" }),
   );
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -84,6 +93,44 @@ async function check() {
     assert.equal(context.profile.level, 2);
     assert.equal(context.profile.identity.length, 4);
     assert.equal(context.profile.predictions[0].status, "falsified");
+    const { tick, slots } = require("./follow");
+    const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+    const am = new Date("2035-01-01T12:30:00Z");
+    assert.equal(slots(am).slot, "AM");
+    assert.equal(slots(am).periods.length, 3);
+    assert.equal(await tick(q, am), "desactivado");
+    await api("follow", { op: "policy", enabled: true, hours: 0 });
+    await q("UPDATE omega_a33.policy SET muted='2036-01-01'");
+    assert.equal(await tick(q, am), "silenciado");
+    await api("follow", { op: "policy", enabled: true, hours: 0 });
+    assert.equal(await tick(q, am), "publicado");
+    assert.equal(await tick(q, am), "pausa de diez horas");
+    assert.equal((await api("unread")).n, 1);
+    const r = (await api("follow")).reviews[0];
+    const outcome = {
+      id: r.turn_id,
+      op: "resolve",
+      result: "útil",
+      note: "Se hizo",
+    };
+    await api("follow", outcome);
+    await api("follow", outcome, 409);
+    const ask = () =>
+      api("chat", {
+        message: "hola",
+        model: "DeepSeek",
+        thread: crypto.randomUUID(),
+      });
+    await ask();
+    assert.equal(context.profile.adaptation.lessons[0].audit.lesson, "l");
+    await api("follow", { op: "style", style: "práctica", note: "probar" });
+    await ask();
+    assert.equal(context.profile.adaptation.lessons.length, 0);
+    await api("follow", { op: "style", style: "equilibrio", note: "revertir" });
+    assert.equal((await api("follow")).stats[0].style, "equilibrio");
+    console.log(
+      "OK auditoría, adaptación, versiones, cadencia, silencio y duplicados",
+    );
     const t = await coordinate(
       async (task, data, json) =>
         json ? '{"corregir":"Crítica","observacion":"insuficiente"}' : "prueba",

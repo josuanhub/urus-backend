@@ -41,6 +41,7 @@ async function start() {
   $("#login").hidden = true;
   $("main").hidden = false;
   fresh();
+  window.checkInbox?.();
 }
 start().catch(() => {});
 $("#login").onsubmit = async (e) => {
@@ -55,6 +56,7 @@ $("#login").onsubmit = async (e) => {
   }
 };
 $("#exit").onclick = async () => {
+  window.endVoice?.();
   await api("logout", {});
   location.reload();
 };
@@ -81,6 +83,11 @@ function render(t) {
   a.className = "me";
   const log = $("#log");
   log.append(a, el("article", t.reply));
+  log.append(button("▷ Escuchar", () => window.readShadow(t.reply)));
+  if (t.id)
+    log.append(
+      button("Evaluar consejo", () => window.evaluateTurn(t.id, t.reply)),
+    );
   if (t.trace) addTrace(log, t);
   t.sources.forEach((s, i) => {
     let l = el("a", "[" + (i + 1) + "] " + s.title);
@@ -94,6 +101,7 @@ function render(t) {
 $("#compose").onsubmit = async (e) => {
   e.preventDefault();
   if (busy) return;
+  window.endVoice?.();
   busy = true;
   $("#msg").readOnly = true;
   $("#send").disabled = true;
@@ -118,6 +126,7 @@ $("#compose").onsubmit = async (e) => {
       $("#status").textContent =
         "";
     $("#query").hidden = true;
+    if (localStorage.readOut === "yes") window.readShadow(out.reply);
   } catch (err) {
     $("#status").textContent = err.message;
   } finally {
@@ -185,7 +194,7 @@ async function show(memory) {
           let rows = await api("thread/" + t.thread);
           fresh();
           thread = t.thread;
-          rows.forEach((x) => render(x.body));
+          rows.forEach((x) => render({ ...x.body, id: x.id }));
           dialog.close();
         }),
         button("Eliminar", async () => {
@@ -207,10 +216,7 @@ let latest = "",
   recognition,
   playing = false;
 function screenView(id) {
-  window.speechSynthesis?.cancel();
-  playing = false;
-  $("#play").textContent = "▶";
-  document.body.classList.remove("active");
+  window.endVoice?.();
   for (const v of ["chat", "decision", "home"]) $("#" + v).hidden = v !== id;
   $("nav").hidden = true;
 }
@@ -233,71 +239,6 @@ for (const wave of document.querySelectorAll(".wave")) {
     wave.append(b);
   });
 }
-$("#talk").onclick = $("#voice").onclick = () => {
-  if (busy) return;
-  if (recognition) {
-    recognition.stop();
-    return;
-  }
-  window.speechSynthesis?.cancel();
-  if (!Speech) {
-    $("#keyboard").click();
-    $("#status").textContent =
-      "Dictado no disponible en este navegador. Puedes escribir.";
-    return;
-  }
-  const r = (recognition = new Speech()),
-    id = thread;
-  r.lang = "es-PR";
-  r.onstart = () => {
-    document.body.classList.add("active");
-    $("#status").textContent = "Escuchando…";
-  };
-  r.onresult = (e) => {
-    if (thread !== id) return;
-    const text = e.results[0][0].transcript;
-    screenView("chat");
-    $("#msg").value += text;
-    $("#status").textContent = "Revisa y pulsa ↑ para enviar.";
-    $("#msg").focus();
-  };
-  r.onerror = () => {
-    screenView("chat");
-    $("#status").textContent =
-      "Comprueba el permiso del micrófono o escribe tu respuesta.";
-  };
-  r.onend = () => {
-    recognition = null;
-    document.body.classList.remove("active");
-    if ($("#status").textContent === "Escuchando…")
-      $("#status").textContent = "Toca el micrófono para volver a intentar.";
-  };
-  r.start();
-};
-$("#play").onclick = () => {
-  if (!window.speechSynthesis) {
-    $("#status").textContent = "Lectura de voz no disponible.";
-    return;
-  }
-  if (playing) {
-    speechSynthesis.cancel();
-    playing = false;
-    $("#play").textContent = "▶";
-    document.body.classList.remove("active");
-    return;
-  }
-  const u = new SpeechSynthesisUtterance(latest);
-  u.lang = "es-PR";
-  u.onend = u.onerror = () => {
-    playing = false;
-    $("#play").textContent = "▶";
-    document.body.classList.remove("active");
-  };
-  playing = true;
-  $("#play").textContent = "■";
-  document.body.classList.add("active");
-  speechSynthesis.speak(u);
-};
 $("#decide").onclick = () => {
   if (!busy) {
     screenView("decision");
@@ -320,6 +261,7 @@ $("#decision").onsubmit = async (e) => {
   try {
     await api("memory", {
       kind: "Estratégica",
+      reviewAt: review + ":00-04:00",
       note:
         "Mi decisión · " +
         action +
@@ -332,7 +274,7 @@ $("#decision").onsubmit = async (e) => {
     screenView("chat");
     $("#decision").reset();
     $("#status").textContent =
-      "Compromiso guardado en Memoria. Sin aviso automático.";
+      "Compromiso guardado en Memoria. Configura avisos en Seguimiento.";
   } finally {
     btn.disabled = false;
   }

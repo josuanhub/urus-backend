@@ -5,7 +5,7 @@ const express = require("express"),
 const schema = `CREATE SCHEMA IF NOT EXISTS omega_a33;
 CREATE TABLE IF NOT EXISTS omega_a33.turns(id bigserial primary key,thread uuid not null,body jsonb not null,created timestamptz default now());
 CREATE TABLE IF NOT EXISTS omega_a33.memory(id bigserial primary key,kind text not null,note text not null,updated timestamptz default now());`;
-async function build(db, password, answer = core.answer) {
+async function build(db, password, answer = core.answer, audit = core.audit) {
   if (!password || password.length < 20)
     throw Error("Configura OMEGA_PASSWORD");
   await db.query(schema);
@@ -66,6 +66,9 @@ async function build(db, password, answer = core.answer) {
     res.clearCookie("a33").json({});
   });
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
+  const follow = require("./follow");
+  const evolution = follow.install(app, rows, audit);
+  app.locals.tick = () => follow.tick(rows);
   const memories = () =>
     rows("SELECT * FROM omega_a33.memory ORDER BY updated DESC");
   app.get("/api/state", async (req, res) =>
@@ -114,10 +117,10 @@ async function build(db, password, answer = core.answer) {
         [kind, note, id],
       );
     else
-      await rows("INSERT INTO omega_a33.memory(kind,note) VALUES($1,$2)", [
-        kind,
-        note,
-      ]);
+      await rows(
+        "INSERT INTO omega_a33.memory(kind,note,review_at) VALUES($1,$2,$3)",
+        [kind, note, req.body.reviewAt || null],
+      );
     res.json({});
   });
   app.delete("/api/memory/:id", async (req, res) => {
@@ -154,10 +157,11 @@ async function build(db, password, answer = core.answer) {
       )
         .reverse()
         .map((x) => x.body);
+      const adaptation = await evolution.context(mode);
       let output;
       try {
         output = await answer({
-          profile: await contextFor(mode, facet),
+          profile: { ...(await contextFor(mode, facet)), adaptation },
           history,
           memory: (await memories()).slice(0, 25),
           message,
@@ -171,12 +175,26 @@ async function build(db, password, answer = core.answer) {
             "No se completó la consulta. Revisa el proveedor o la búsqueda.",
         });
       }
-      const body = { message, model, query, ...output };
-      await rows("INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2)", [
-        thread,
-        JSON.stringify(body),
-      ]);
-      res.json(body);
+      const { plan, ...response } = output;
+      const body = {
+        message,
+        model,
+        query,
+        ...response,
+        version: adaptation.version,
+      };
+      const [saved] = await rows(
+        `WITH turn AS (INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2) RETURNING id),
+      tracked AS (INSERT INTO omega_a33.audits(turn_id,version,plan) SELECT id,$3,$4::jsonb FROM turn WHERE $4::jsonb IS NOT NULL)
+      SELECT id FROM turn`,
+        [
+          thread,
+          JSON.stringify(body),
+          adaptation.version,
+          plan ? JSON.stringify(plan) : null,
+        ],
+      );
+      res.json({ ...body, id: saved.id, tracked: !!plan });
     },
   );
   app.use((err, req, res, next) =>
@@ -191,7 +209,15 @@ if (require.main === module) {
     connectionTimeoutMillis: 8000,
   });
   build(db, process.env.OMEGA_PASSWORD)
-    .then((app) => app.listen(process.env.PORT || 3000))
+    .then((app) => {
+      app.listen(process.env.PORT || 3000);
+      const check = () =>
+        app.locals
+          .tick()
+          .catch(() => console.error("No se pudo revisar la cadencia"));
+      check();
+      setInterval(check, 300000).unref();
+    })
     .catch((e) => {
       console.error("Inicio fallido", e.code || e.name);
       process.exit(1);

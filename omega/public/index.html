@@ -42,6 +42,8 @@
         </button>
       </header>
       <nav hidden>
+        <button id="settings">Voz y conversación</button>
+        <button id="reviews">Seguimiento y estrategias</button>
         <button id="growth">Evolución y entrenamiento</button>
         <button id="motion">Pausar movimiento</button>
         <button id="fresh">Nueva conversación</button
@@ -58,6 +60,7 @@
             accept=".txt,.md,.csv,.json" /></label
         ><button id="web">Buscar en la web</button>
       </nav>
+      <button hidden id="notice"></button>
       <section id="home">
         <div class="planet"></div>
         <h1>Te escucho, Josuan.</h1>
@@ -68,6 +71,7 @@
             <svg><use href="#mic" /></svg></button
           ><button id="keyboard" aria-label="Escribir">⌨</button>
         </div>
+        <button id="speakHome">Ajustes de voz</button>
       </section>
       <section id="chat" hidden>
         <button id="sessionMode" hidden></button>
@@ -75,9 +79,10 @@
         <h2>Contrapunto</h2>
         <div id="log"></div>
         <div id="listen" hidden>
-          <button id="play" aria-label="Escuchar respuesta">▶</button>
-          <div class="wave"></div>
-          <button id="decide">Mi decisión →</button>
+          <button id="play" aria-label="Escuchar respuesta">▶ Escuchar</button>
+          <button id="pause" hidden>Pausa</button
+          ><button id="stop" hidden>Detener</button
+          ><button id="decide">Mi decisión →</button>
         </div>
         <form id="compose">
           <input
@@ -94,8 +99,8 @@
               placeholder="Responder"
               rows="1"
             ></textarea
-            ><button type="button" id="voice" aria-label="Dictar">
-              <svg><use href="#mic" /></svg></button
+            ><button type="button" id="voice" aria-label="Hablar">
+              <svg><use href="#mic" /></svg> Hablar</button
             ><button id="send" aria-label="Enviar">↑</button>
           </div>
         </form>
@@ -136,5 +141,7 @@
     <script src="/app.js"></script>
     <script src="/growth.js"></script>
     <script src="/sky.js"></script>
+    <script src="/voice.js"></script>
+    <script src="/follow.js"></script>
   </body>
 </html>

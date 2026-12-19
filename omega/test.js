@@ -28,6 +28,38 @@ const assert = require("node:assert/strict"),
       });
       page.setDefaultTimeout(4500);
       page.on("pageerror", console.error);
+      await page.addInitScript(() => {
+        window.SpeechRecognition = class {
+          start() {
+            this.onstart();
+            this.onresult({
+              results: [{ 0: { transcript: "prueba de voz" }, isFinal: true }],
+            });
+            this.onend();
+          }
+          abort() {}
+        };
+        window.SpeechSynthesisUtterance = class {
+          constructor(t) {
+            this.text = t;
+          }
+        };
+        Object.defineProperty(window, "speechSynthesis", {
+          value: {
+            speak(u) {
+              window.voiceTest = u.text;
+            },
+            pause() {},
+            resume() {},
+            cancel() {},
+            getVoices() {
+              return [];
+            },
+            addEventListener() {},
+            removeEventListener() {},
+          },
+        });
+      });
       await page.goto(url);
       await page.fill("#key", pass);
       await page.click("#login button");
@@ -94,6 +126,20 @@ const assert = require("node:assert/strict"),
       await page.click("text=Empezar práctica");
       await page.waitForSelector("#log article");
       assert.equal(seen.profile.level, 2);
+      await page.click("#play");
+      await page.click("#pause");
+      await page.click("#pause");
+      await page.click("#stop");
+      assert.equal(
+        await page.evaluate(() => window.voiceTest),
+        "respuesta de prueba",
+      );
+      await page.click("#voice");
+      assert.equal(await page.inputValue("#msg"), "prueba de voz");
+      await page.click("#menu");
+      await page.click("#reviews");
+      await page.waitForSelector('#panel p:has-text("Probar demo")');
+      await page.click("#close");
       await page.click("#exit");
       await page.waitForSelector("#login:visible");
       console.log(
