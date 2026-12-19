@@ -571,3 +571,99 @@ body.active #chat .planet {
     transform: none;
   }
 }
+#seeChat {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 14px system-ui;
+  border: 1px solid #a46466;
+  border-radius: 24px;
+  padding: 10px 16px;
+  color: #ffcfbf;
+}
+#seeChat[aria-expanded="true"] {
+  background: #702138;
+}
+#transcript {
+  position: fixed;
+  z-index: 4;
+  right: 3vw;
+  top: 11dvh;
+  bottom: 8dvh;
+  width: min(36vw, 480px);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(145deg, #331521ed, #10080ef2);
+  border: 1px solid #95555a88;
+  box-shadow: 0 18px 60px #0006;
+  border-radius: 26px;
+  text-align: left;
+  backdrop-filter: blur(18px);
+  padding: 0 22px 16px;
+}
+.cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #a95d6055;
+  font-size: 23px;
+  padding: 8px 0;
+  color: #ffe0cc;
+}
+#turns {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #874351 transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 18px/1.52 Georgia;
+  padding-right: 8px;
+  flex: 1;
+}
+#turns small,
+#draft:before {
+  display: block;
+  font: 600 11px system-ui;
+  letter-spacing: 0.19em;
+  color: #eaa493;
+  margin: 24px 0 7px;
+}
+#turns small:nth-of-type(odd) + div {
+  background: #88344845;
+  border-radius: 4px 16px 16px;
+  padding: 12px 15px;
+}
+#turns article {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+}
+#draft {
+  color: #ffdbce;
+}
+#draft:before {
+  content: "TÚ · DICTANDO";
+}
+#bottomChat {
+  font: 14px system-ui;
+  color: #ffd1bc;
+}
+@media (min-width: 960px) {
+  main:has(#home:not([hidden]) #transcript:not([hidden])) {
+    margin-left: max(0px, calc((100vw - min(36vw, 480px) - 6vw - 680px) / 2));
+    width: min(680px, 58vw);
+  }
+}
+@media (max-width: 959px) {
+  #transcript {
+    top: max(14dvh, 106px);
+    bottom: 32dvh;
+    width: 94vw;
+    padding-inline: 16px;
+  }
+  #turns {
+    font-size: 16px;
+  }
+}

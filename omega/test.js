@@ -39,7 +39,16 @@ const assert = require("node:assert/strict"),
               return;
             }
             this.onresult({
-              results: [{ 0: { transcript: "prueba de voz" }, isFinal: true }],
+              results: [
+                {
+                  0: {
+                    transcript: window.nextCommand
+                      ? window.nextCommand.shift() || "prueba de voz"
+                      : "prueba de voz",
+                  },
+                  isFinal: true,
+                },
+              ],
             });
             this.onend();
           }
@@ -156,6 +165,9 @@ const assert = require("node:assert/strict"),
       await page.click("#menu");
       await page.click("#settings");
       await page.evaluate(() => (window.lastUtter = null));
+      await page.evaluate(
+        () => (window.nextCommand = ["Shadow, abre el chat."]),
+      );
       await page.click("text=Iniciar manos libres");
       await page.waitForSelector("#handsOff:visible");
       await page.waitForFunction(() => window.lastUtter && window.silentTest);
@@ -168,12 +180,22 @@ const assert = require("node:assert/strict"),
           .count(),
         0,
       );
+      assert.ok(await page.isVisible("#transcript"));
+      assert.equal(
+        await page.locator("#turns small").count(),
+        2 * (await page.locator(".me").count()),
+      );
+      assert.ok(!(await page.innerText("#turns")).includes("abre el chat"));
+      await page.click("#hideChat");
+      await page.click("#seeChat");
+      await page.evaluate(() => (window.nextCommand = ["oculta el chat"]));
       const n = await page.locator(".me").count();
       await page.evaluate(() => window.lastUtter.onend());
       await page.waitForFunction(
         (n) => document.querySelectorAll(".me").length > n,
         n,
       );
+      assert.equal(await page.isVisible("#transcript"), false);
       await page.click("#handsOff");
       assert.equal(await page.evaluate(() => window.handsFree), false);
       await page.evaluate(() => (window.lastUtter = null));

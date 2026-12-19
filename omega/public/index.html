@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><title>URUS / SHADOW</title
-  ><link rel="stylesheet" href="/style.css" />
+  ><link rel="stylesheet" href="/style.css?v=42" />
   <body>
     <canvas id="sky" aria-hidden="true"></canvas>
     <svg width="0" height="0" style="position: absolute">
@@ -71,7 +71,18 @@
         <h1>Te escucho, Josuan.</h1>
         <p>¿Qué pasó hoy?</p>
         <div class="wave"></div>
+        <aside hidden id="transcript" aria-label="Conversación actual">
+          <div class="cap">
+            Conversación
+            <button id="hideChat" aria-label="Cerrar transcripción">×</button>
+          </div>
+          <div id="turns" tabindex="0"></div>
+          <button hidden id="bottomChat">Volver al último mensaje ↓</button>
+        </aside>
         <div class="controls">
+          <button id="seeChat" aria-expanded="false" aria-controls="transcript">
+            Chat
+          </button>
           <button id="talk" aria-label="Iniciar manos libres">
             <svg><use href="#mic" /></svg></button
           ><button id="keyboard" aria-label="Escribir">⌨</button>
@@ -143,11 +154,11 @@
       <button id="close">Cerrar ×</button>
       <div id="panel"></div>
     </dialog>
-    <script src="/app.js?v=41"></script>
-    <script src="/growth.js?v=41"></script>
-    <script src="/sky.js?v=41"></script>
-    <script src="/voice.js?v=41"></script>
-    <script src="/follow.js?v=41"></script>
-    <script src="/balance.js?v=41"></script>
+    <script src="/app.js?v=42"></script>
+    <script src="/growth.js?v=42"></script>
+    <script src="/sky.js?v=42"></script>
+    <script src="/voice.js?v=42"></script>
+    <script src="/follow.js?v=42"></script>
+    <script src="/balance.js?v=42"></script>
   </body>
 </html>

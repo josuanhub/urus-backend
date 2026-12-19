@@ -26,6 +26,8 @@ async function api(path, data, method = data ? "POST" : "GET") {
   return r.json();
 }
 function fresh() {
+  showTranscript(false);
+  $("#turns").replaceChildren();
   resetMode();
   $("#chat h2").textContent = "Contrapunto";
   thread = crypto.randomUUID();
@@ -99,6 +101,16 @@ function render(t, spoken = false) {
       ),
     );
   log.append(a, answer);
+  const follow = nearEnd();
+  $("#turns").append(
+    el("small", "TÚ"),
+    el("div", t.message),
+    el("small", "SHADOW"),
+    answer.cloneNode(true),
+  );
+  draft("");
+  if (follow) bottomChat();
+  else $("#bottomChat").hidden = false;
   window.offerGrowth?.(log, t);
   if (t.reflection)
     log.append(
@@ -127,6 +139,7 @@ $("#compose").onsubmit = async (e) => {
   if (busy) return;
   window.endVoice?.();
   const spoken = !!window.handsFree;
+  if (spoken) draft($("#msg").value);
   busy = true;
   $("#msg").readOnly = true;
   $("#send").disabled = true;
@@ -342,3 +355,46 @@ $("#decision").onsubmit = async (e) => {
     btn.disabled = false;
   }
 };
+
+function nearEnd() {
+  const t = $("#turns");
+  return t.scrollHeight - t.scrollTop - t.clientHeight < 48;
+}
+function bottomChat() {
+  $("#bottomChat").hidden = true;
+  $("#turns").scrollTop = $("#turns").scrollHeight;
+}
+function draft(text) {
+  const follow = nearEnd();
+  $("#draft")?.remove();
+  if (text) {
+    const d = el("div", text);
+    d.id = "draft";
+    $("#turns").append(d);
+  }
+  if (follow) bottomChat();
+}
+function showTranscript(open) {
+  $("#transcript").hidden = !open;
+  $("#seeChat").setAttribute("aria-expanded", String(open));
+  if (open) bottomChat();
+}
+$("#seeChat").onclick = () => showTranscript($("#transcript").hidden);
+$("#hideChat").onclick = () => showTranscript(false);
+$("#bottomChat").onclick = bottomChat;
+$("#turns").onscroll = () => ($("#bottomChat").hidden = nearEnd());
+function chatCommand(text) {
+  const command = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f.,¿?¡!]/g, "")
+    .trim()
+    .replace(/^shadow +/, "")
+    .replace(/ por favor$/, "");
+  const match = command.match(
+    /^(abre|abrir|abreme|muestra|muestrame|ver|quiero ver|que aparezca|ensename|cierra|cerrar|oculta|ocultar|esconde|quita) (?:el |la )?(?:chat|conversacion|transcripcion)$/,
+  );
+  if (!match) return false;
+  showTranscript(!/^(cierr|cerr|ocult|escond|quit)/.test(command));
+  return true;
+}

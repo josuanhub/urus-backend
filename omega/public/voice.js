@@ -28,6 +28,7 @@
     clearTimeout(wake);
     window.handsFree = false;
     promptHome(false);
+    draft("");
     $("#handsOff").hidden = true;
   };
   $("#handsOff").onclick = () => {
@@ -158,6 +159,7 @@
     screenView("home");
     window.handsFree = true;
     promptHome(true);
+    if (matchMedia("(min-width: 960px)").matches) showTranscript(true);
     $("#handsOff").hidden = false;
     synth.resume();
     synth.speak(new SpeechSynthesisUtterance(""));
@@ -208,6 +210,7 @@
         "--pulse",
         String(1 + Math.min(0.14, phrase.length / 240)),
       );
+      if (window.handsFree) draft(phrase);
       status(
         Array.from(e.results)
           .map((x) => x[0].transcript)
@@ -225,6 +228,8 @@
       if (r !== recognition) return;
       recognition = null;
       controls();
+      draft("");
+      if (window.handsFree && chatCommand(final)) return listenAgain();
       if (!window.handsFree) screenView("chat");
       if (
         window.handsFree &&
@@ -316,7 +321,7 @@
     panel.append(
       el(
         "p",
-        "El micrófono del eclipse inicia manos libres. Se envía el dictado y se vuelve a escuchar después de cada respuesta. Di «terminar manos libres» o usa el botón para cerrar. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
+        "Di «muestra el chat» o «oculta el chat» mientras Shadow escucha. El micrófono del eclipse inicia manos libres. Se envía el dictado y se vuelve a escuchar después de cada respuesta. Di «terminar manos libres» o usa el botón para cerrar. El navegador puede procesar el dictado o la voz con su proveedor. Shadow guarda el texto enviado, sin grabar el audio.",
       ),
     );
     if (Speech && synth)
