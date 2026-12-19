@@ -965,3 +965,16 @@ nav {
     display: none;
   }
 }
+#replay {
+  font: 13px system-ui;
+  color: #ffd4bc;
+}
+@media (max-width: 520px) {
+  .tools {
+    gap: 0;
+    flex-wrap: wrap;
+  }
+  .tools button {
+    padding-inline: 6px;
+  }
+}

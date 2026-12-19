@@ -16,7 +16,9 @@
     paused = false,
     utter,
     autoSend = false;
-  let wake = 0;
+  let wake = 0,
+    remaining = "",
+    suspended = null;
   function promptHome(active) {
     $("#home p").textContent = active ? "Manos libres" : "¿Qué pasó hoy?";
     $("#talk").setAttribute(
@@ -80,6 +82,8 @@
     );
   }
   function stop() {
+    remaining = "";
+    suspended = null;
     clearTimeout(wake);
     serial++;
     const r = recognition;
@@ -103,6 +107,10 @@
   }
   window.readShadow = function (text) {
     stop();
+    if (document.hidden) {
+      suspended = { text, paused: false };
+      return;
+    }
     if (!synth || !window.SpeechSynthesisUtterance) {
       status("Este navegador no ofrece lectura de voz.");
       return;
@@ -115,6 +123,7 @@
     function next() {
       if (ticket !== serial) return;
       if (!queue.length) {
+        remaining = "";
         playing = false;
         controls();
         listenAgain();
@@ -124,6 +133,7 @@
       if (window.handsFree)
         status("Shadow está hablando · toca para interrumpir");
       controls();
+      remaining = queue.join("");
       const u = (utter = new SpeechSynthesisUtterance(queue.shift()));
       if (chosen) u.voice = chosen;
       u.lang = chosen?.lang || "es-PR";
@@ -134,7 +144,7 @@
           String(1 + Math.random() * 0.13),
         );
       u.onend = () => {
-        if (ticket === serial && u === utter) next();
+        if (ticket === serial && u === utter && !document.hidden) next();
       };
       u.onerror = () => {
         if (ticket === serial) {
@@ -148,7 +158,9 @@
     synth.resume();
     next();
   };
-  $("#play").onclick = () => window.readShadow(latest);
+  $("#replay").onclick = $("#play").onclick = () => {
+    if (!busy && latest) window.readShadow(latest);
+  };
   $("#stop").onclick = () => {
     window.leaveHands();
     stop();
@@ -248,8 +260,8 @@
       recognition = null;
       controls();
       draft("");
-      if (window.handsFree && chatCommand(final)) {
-        if (!busy) listenAgain();
+      if (!before && chatCommand(final)) {
+        if (!busy && !playing) listenAgain();
         return;
       }
       if (!window.handsFree) screenView("chat");
@@ -358,18 +370,28 @@
     );
     dialog.showModal();
   };
-  window.addEventListener("pagehide", stop);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      const active = window.handsFree;
-      window.leaveHands();
-      stop();
-      if (active)
-        status(
-          "Manos libres detenido al salir de la pestaña. Toca el micrófono para volver.",
-        );
-    }
-  });
+  function suspend() {
+    if (suspended) return;
+    const saved = { text: playing && !dialog.open ? remaining : "", paused };
+    stop();
+    draft("");
+    suspended = saved;
+  }
+  function resume() {
+    if (!suspended || document.hidden) return;
+    const saved = suspended;
+    suspended = null;
+    if ($("main").hidden || dialog.open || busy) return;
+    if (saved.text) {
+      window.readShadow(saved.text);
+      if (saved.paused && playing) $("#pause").click();
+    } else if (window.handsFree) listenAgain();
+  }
+  window.addEventListener("pagehide", suspend);
+  window.addEventListener("pageshow", resume);
+  document.addEventListener("visibilitychange", () =>
+    document.hidden ? suspend() : resume(),
+  );
   for (const id of ["menu", "exit", "decide", "speakHome", "notice"])
     $("#" + id).addEventListener("click", () => {
       window.leaveHands();

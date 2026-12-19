@@ -34,7 +34,10 @@ function switchDraft(id) {
   $("#sideText").value = sideDrafts.get(id) || "";
   sideControls();
 }
+const replies = [];
 function fresh() {
+  replies.length = 0;
+  $("#replay").hidden = true;
   showTranscript(false);
   $("#turns").replaceChildren();
   resetMode();
@@ -125,6 +128,8 @@ function render(t, spoken = false, restoring = false) {
   if (!spoken) screenView("chat");
   $("#listen").hidden = false;
   latest = t.reply;
+  replies.push(t.reply);
+  $("#replay").hidden = false;
   currentTurn = t;
   $("#chat h2").textContent =
     {
@@ -275,7 +280,6 @@ $("#sideForm").onsubmit = $("#compose").onsubmit = async (e) => {
           "";
     $("#query").hidden = true;
     if (
-      !document.hidden &&
       !dialog.open &&
       (spoken ? window.handsFree : localStorage.readOut === "yes")
     )
@@ -597,6 +601,31 @@ function chatCommand(text, source) {
   const normalized = command
     .replace(/\s+/g, " ")
     .replace(/^(?:(?:me )?puedes |podrias |por favor |quiero que )/, "");
+  if (
+    /^(?:(?:vuelve a |vuelveme a )?(?:repite|repetir|repiteme|repetirme|dime|decirme|decir|dimelo|lee|leeme|leerme|leer|escuchar|quiero escuchar|quiero oir|quiero volver a escuchar|escribeme|reproduce|reproducir|otra vez)(?: otra vez| de nuevo)?(?: (?:exactamente |literalmente )?(?:eso|lo ultimo|lo anterior|lo que (?:me )?(?:acabas de decir|dijiste|estabas diciendo|me estabas diciendo|dijiste antes)|(?:tu |la |el )?(?:ultima |ultimo |anterior |penultima )?(?:respuesta|mensaje)(?: anterior)?))?(?: otra vez| desde el principio| completo| completa| en voz alta| dimelo| por favor)?)$/.test(
+      normalized,
+    ) &&
+    !["leer", "decir", "escuchar", "otra vez", "repetir", "dime"].includes(
+      normalized,
+    )
+  ) {
+    const target = replies.at(
+      /penultima|respuesta anterior|mensaje anterior|lo anterior/.test(
+        normalized,
+      )
+        ? -2
+        : -1,
+    );
+    if (!target) {
+      $("#status").textContent =
+        "No hay una respuesta guardada en esa posición.";
+      return true;
+    }
+    if (normalized.startsWith("escribeme") && !$("#home").hidden)
+      showTranscript(true);
+    window.readShadow(target);
+    return true;
+  }
   const action =
     /^(?:trae(?:me|rme|r)?|traigas|recupera(?:me|rme|r)?|retoma(?:r)?|abre(?:me)?|abrir|vuelve a abrir|muestra(?:me)?|mostrar(?:me)?|ensena(?:me)?|ver|quiero ver|pon(?:me)?|devuelveme|regresa a|volvamos a|vuelve a|que aparezca) (?:otra vez |de nuevo )?(?:(?:el|la|mi) )?(?:(ultima|ultimo|anterior) )?(chat|panel|conversacion|transcripcion|hilo|lo que (?:estabamos hablando|hablabamos|hablamos))(?: (anterior|de antes|pasada|pasado|de vuelta|de nuevo|otra vez|actual|completa|completo|de lo que hablabamos|de vuelta de lo que hablabamos|que teniamos|que estabamos teniendo))?$/.exec(
       normalized,

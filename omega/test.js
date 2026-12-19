@@ -244,6 +244,40 @@ const assert = require("node:assert/strict"),
       assert.ok(!(await page.innerText("#turns")).includes("abre el chat"));
       await page.click("#hideChat");
       await page.click("#seeChat");
+      await page.evaluate(() => {
+        window.visibilityTest = (hidden) => {
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: hidden,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        };
+        window.readShadow("Inicio. ".repeat(40) + "Final.");
+        window.lastUtter.onend();
+        const interrupted = window.lastUtter;
+        window.visibilityTest(true);
+        window.lastUtter = null;
+        interrupted.onend();
+        if (window.lastUtter || !window.handsFree)
+          throw Error("Salida de pestaña");
+        window.visibilityTest(false);
+        if (!window.lastUtter || window.lastUtter.text !== interrupted.text)
+          throw Error("Fragmento incorrecto");
+        window.visibilityTest(true);
+        window.readShadow("Respuesta llegada en segundo plano");
+        window.visibilityTest(false);
+        if (window.lastUtter.text !== "Respuesta llegada en segundo plano")
+          throw Error("Respuesta perdida");
+      });
+      const oldCount = await page.locator(".me").count();
+      await page.evaluate(() => {
+        window.nextCommand = ["escríbeme lo que me dijiste dímelo"];
+        window.lastUtter.onend();
+      });
+      await page.waitForFunction(
+        () => window.lastUtter.text === "respuesta de prueba",
+      );
+      assert.equal(await page.locator(".me").count(), oldCount);
       await page.evaluate(() => (window.nextCommand = ["oculta el chat"]));
       const n = await page.locator(".me").count();
       await page.evaluate(() => window.lastUtter.onend());
