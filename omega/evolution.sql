@@ -83,3 +83,10 @@ ALTER TABLE omega_a33.policy ADD COLUMN IF NOT EXISTS research_topic text;
 ALTER TABLE omega_a33.inbox ADD COLUMN IF NOT EXISTS sources jsonb DEFAULT '[]'::jsonb;
 ALTER TABLE omega_a33.ms_omega_identity_drills ADD COLUMN IF NOT EXISTS cycle_days int CHECK(cycle_days IN (3,5,7));
 CREATE UNIQUE INDEX IF NOT EXISTS single_active_cycle ON omega_a33.ms_omega_identity_drills(user_id) WHERE cycle_days IS NOT NULL AND status='assigned';
+ALTER TABLE omega_a33.policy ADD COLUMN IF NOT EXISTS founder_activation boolean DEFAULT false;
+UPDATE omega_a33.policy SET enabled=true, founder_activation=true WHERE founder_activation IS NOT TRUE;
+CREATE TABLE IF NOT EXISTS omega_a33.portfolio(
+ id bigserial PRIMARY KEY, turn_id bigint UNIQUE REFERENCES omega_a33.turns(id) ON DELETE CASCADE,
+ project text NOT NULL, evidence text NOT NULL, metric text, amount numeric, target numeric, review date, created timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS portfolio_project ON omega_a33.portfolio(lower(project),id DESC);

@@ -98,12 +98,25 @@ async function check() {
     const am = new Date("2035-01-01T12:30:00Z");
     assert.equal(slots(am).slot, "AM");
     assert.equal(slots(am).periods.length, 3);
+    assert.equal((await api("follow")).policy.enabled, true);
+    await api("follow", { op: "policy", enabled: false, hours: 0 });
+    await db.exec(require("fs").readFileSync("evolution.sql", "utf8"));
     assert.equal(await tick(q, am), "desactivado");
     await api("follow", { op: "policy", enabled: true, hours: 0 });
     await q("UPDATE omega_a33.policy SET muted='2036-01-01'");
     assert.equal(await tick(q, am), "silenciado");
     await api("follow", { op: "policy", enabled: true, hours: 0 });
+    await api("portfolio", {
+      project: "Piloto",
+      metric: "Cobros",
+      amount: 1,
+      target: 3,
+      evidence: "Uno registrado",
+      review: "2034-12-31",
+    });
     assert.equal(await tick(q, am), "publicado");
+    assert.match((await api("follow")).inbox[0].message, /Piloto/);
+    assert.equal((await api("export")).portfolio.length, 1);
     assert.equal(await tick(q, am), "pausa de diez horas");
     assert.equal((await api("unread")).n, 1);
     const r = (await api("follow")).reviews[0];

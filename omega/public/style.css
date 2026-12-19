@@ -765,3 +765,28 @@ body.active #chat .planet {
   color: #ffcfbf;
   padding: 10px 0;
 }
+.assetForm,
+.assetForm label {
+  display: grid;
+  gap: 7px;
+  font: 14px system-ui;
+}
+.assetCard {
+  padding: 16px;
+  border: 1px solid #774051;
+  border-radius: 18px;
+  background: #36131e80;
+  overflow-wrap: anywhere;
+}
+.assetCard progress {
+  width: 100%;
+  accent-color: #ef937f;
+}
+.growth summary {
+  cursor: pointer;
+  padding: 12px;
+  color: #ffd4bc;
+}
+nav {
+  max-height: 85dvh;
+}

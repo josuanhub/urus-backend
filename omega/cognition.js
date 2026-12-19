@@ -1,4 +1,12 @@
 const topics = {
+  "activos digitales":
+    "digital products recurring revenue digital distribution customer acquisition economics case studies",
+  "validación comercial":
+    "B2B paid pilot customer discovery willingness to pay validation startup evidence",
+  "mercado de Puerto Rico":
+    "Puerto Rico small business digital adoption statistics Census SBA technology",
+  "software empresarial":
+    "enterprise AI software adoption ROI implementation barriers small businesses research",
   aprendizaje:
     "retrieval practice spaced repetition applied learning research review",
   decisiones: "decision making forecasting calibration base rates research",

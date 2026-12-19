@@ -65,6 +65,11 @@ function restore(id, rows, view) {
 }
 async function start() {
   const state = await api("state");
+  if (localStorage.founderActivation !== "47") {
+    localStorage.autoWeb = "yes";
+    localStorage.shadowAcross = "yes";
+    localStorage.founderActivation = "47";
+  }
   const saved = sessionStorage.shadowThread;
   const id =
     saved === "new"
@@ -251,6 +256,12 @@ $("#sideForm").onsubmit = $("#compose").onsubmit = async (e) => {
     });
     sessionStorage.shadowThread = thread;
     render(out, spoken || side);
+    if (out.projectUpdated) {
+      const label = "Cartera actualizada · " + out.projectUpdated;
+      $("#turns").append(button(label, portfolio));
+      $("#log").append(button(label, portfolio));
+      if (spoken || side) bottomChat();
+    }
     refreshGuide();
     if (side) {
       sideText.value = "";

@@ -1,4 +1,6 @@
 const roles = {
+  Fundador:
+    "Evalúa proyectos como una cartera de activos. Compara demanda demostrada, acceso a clientes, tiempo al primer cobro, coste real, potencial de reutilización y dependencia. Elige una prioridad, una renuncia y un experimento que pueda refutar la apuesta. Usa solo datos disponibles.",
   Análisis:
     "Identifica una hipótesis de comportamiento con un contraejemplo y pregunta para contrastarla. Evita etiquetas clínicas.",
   Estrategia:
@@ -60,6 +62,12 @@ async function coordinate(call, data) {
       : { extra: [] };
   if (mode === "auto" || (mode === "calibration" && data.history.length))
     mode = plan.mode;
+  if (solicitud?.startsWith("Como fundador, ¿qué ruta me conviene hoy?"))
+    plan.founder = true;
+  if (plan.founder && !p.orientation) {
+    mode = "simulate";
+    plan.deep = true;
+  }
   if (p.orientation) mode = "direct";
   if (plan.cycle) {
     plan.extra.unshift("Entrenamiento");
@@ -82,6 +90,8 @@ async function coordinate(call, data) {
 
   const names = [
     ...new Set([
+      ...(p.adaptation?.review && mode !== "direct" ? ["Metacognición"] : []),
+      ...(plan.founder ? ["Fundador", "Estrategia", "Crítica"] : []),
       ...(fuentes.length ? ["Investigación"] : []),
       ...(presets[mode] ||
         (mode === "reflect" ? ["Memoria", "Metacognición"] : [])),
@@ -126,6 +136,7 @@ async function coordinate(call, data) {
   }
   return {
     mode,
+    milestone: plan.milestone,
     visual: plan.visual,
     deep: plan.deep,
     remember: plan.remember,

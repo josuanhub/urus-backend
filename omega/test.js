@@ -11,6 +11,12 @@ const assert = require("node:assert/strict"),
     pass,
     async (data) => {
       seen = data;
+      if (data.message === "URUS presentó la demo")
+        return {
+          reply: "avance",
+          sources: [],
+          milestone: { project: "URUS", evidence: data.message },
+        };
       if (data.message === "ensayo sin fecha")
         return {
           mode: "calibration",
@@ -349,8 +355,34 @@ const assert = require("node:assert/strict"),
       assert.ok(seen.profile.historialRelacionado.some((r) => !r.mismo_hilo));
       await page.click("#menu");
       await page.click("#research");
+      assert.equal(await page.evaluate(() => localStorage.shadowAcross), "yes");
+      await page.click("text=Desactivar en este dispositivo");
+      await page.click("#menu");
+      await page.click("#research");
       await page.click("text=Activar en este dispositivo");
+      await page.click("#menu");
+      await page.click("#portfolio");
+      await page.click(".growth summary");
+      for (const [k, v] of Object.entries({
+        project: "URUS",
+        metric: "Pilotos",
+        amount: "1",
+        target: "3",
+        review: "2030-01-01",
+        evidence: "Primer contrato",
+      }))
+        await page.fill(".assetForm [name=" + k + "]", v);
+      await page.click(".assetForm button");
+      await page.waitForSelector(".assetCard progress");
+      await page.click("#close");
+      await postTurn("Mi prioridad");
+      assert.equal(seen.profile.portfolio[0].project, "URUS");
+      assert.equal(seen.profile.research, true);
       assert.equal(await page.evaluate(() => localStorage.autoWeb), "yes");
+      assert.equal(
+        (await postTurn("URUS presentó la demo")).projectUpdated,
+        "URUS",
+      );
       const coach = require("./coach");
       assert.match(
         coach.stage({ day: "Historia y realidad actual" }),

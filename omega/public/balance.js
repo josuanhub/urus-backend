@@ -18,7 +18,7 @@
     const s = await api("follow");
     open("Investigación automática");
     text(
-      "Cuando haga falta evidencia, Shadow podrá elegir una consulta pública predefinida sobre aprendizaje, decisiones, negociación, ejecución, liderazgo, hábitos o comunicación. Tavily recibe solo esa consulta. Para otros temas puedes escribir tú la búsqueda desde Web.",
+      "Cuando haga falta evidencia, Shadow podrá elegir una consulta pública predefinida sobre aprendizaje, decisiones, negociación, ejecución, liderazgo, hábitos, comunicación, activos digitales, validación comercial, software empresarial o el mercado de Puerto Rico. Tavily recibe solo esa consulta. Para otros temas puedes escribir tú la búsqueda desde Web.",
     );
     const on = localStorage.autoWeb === "yes";
     action(

@@ -66,6 +66,8 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
     res.clearCookie("a33").json({});
   });
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
+  const founder = require("./founder");
+  founder.install(app, rows);
   const follow = require("./follow");
   const evolution = follow.install(app, rows, audit);
   app.locals.tick = () => follow.tick(rows);
@@ -160,19 +162,22 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
         !["OpenAI", "DeepSeek", "Auto", "Razonamiento"].includes(model)
       )
         return res.sendStatus(400);
+      const across = req.body.across !== false,
+        research = req.body.research !== false;
       const { history, excerpts } = await require("./continuity").loadContext(
         rows,
         thread,
         message,
-        req.body.across === true,
+        across,
       );
       const notes = await memories();
       const adaptation = await evolution.context(mode);
       const coach = require("./coach");
       const profile = await contextFor(mode, facet);
+      profile.portfolio = await founder.snapshot(rows);
       profile.totalNotas = notes.length;
-      profile.research = req.body.research === true;
-      profile.entreHilos = req.body.across === true;
+      profile.research = research;
+      profile.entreHilos = across;
       await coach.enrich(rows, profile);
       let output;
       try {
@@ -185,7 +190,7 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
               ...profile,
               historialRelacionado: excerpts,
               totalNotas: notes.length,
-              research: req.body.research === true,
+              research: research,
               adaptation,
             },
             history,
@@ -201,7 +206,8 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
             "No se completó la consulta. Revisa el proveedor o la búsqueda.",
         });
       }
-      const { plan, cycle, ...response } = output;
+      const { plan, cycle, milestone, ...response } = output;
+      const update = founder.event(milestone, message);
       if (profile.orientation)
         response.reply = profile.overview + "\n\n" + response.reply;
       if (cycle)
@@ -228,6 +234,7 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
       };
       const [saved] = await rows(
         `WITH turn AS (INSERT INTO omega_a33.turns(thread,body) VALUES($1,$2) RETURNING id),
+      asset AS (INSERT INTO omega_a33.portfolio(turn_id,project,evidence) SELECT id,$10::text,$11::text FROM turn WHERE $10 IS NOT NULL),
       assigned AS (INSERT INTO omega_a33.ms_omega_identity_drills(drill_id,user_id,identity_facet,blind_spot_summary,challenge_prompt,observable_criterion,difficulty,cycle_days)
       SELECT 'auto-'||id,'owner',$5::text,'Hipótesis de práctica',$6,$7,$8,$9 FROM turn WHERE $5 IS NOT NULL ON CONFLICT DO NOTHING RETURNING id),
       tracked AS (INSERT INTO omega_a33.audits(turn_id,version,plan) SELECT id,$3,$4::jsonb FROM turn WHERE $4::jsonb IS NOT NULL)
@@ -242,10 +249,13 @@ async function build(db, password, answer = core.answer, audit = core.audit) {
           cycle?.criterion || null,
           cycle?.level || null,
           cycle?.duration || null,
+          update?.project || null,
+          update?.evidence || null,
         ],
       );
       res.json({
         ...body,
+        projectUpdated: update?.project,
         assigned: saved.assigned,
         id: saved.id,
         tracked: !!plan,

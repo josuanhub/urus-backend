@@ -52,6 +52,24 @@ async function tick(q, now = new Date()) {
         pending.n + " revisiones pendientes.",
       ]
     : [];
+  const due = await q(
+    `SELECT * FROM (SELECT DISTINCT ON (lower(project),lower(metric)) project,metric,amount,target,review FROM omega_a33.portfolio WHERE metric IS NOT NULL ORDER BY lower(project),lower(metric),id DESC) m WHERE review<=$1 AND amount<target ORDER BY review LIMIT 1`,
+    [day],
+  );
+  if (due.length) {
+    const d = due[0];
+    parts.push(
+      "Revisa " +
+        d.project +
+        " · " +
+        d.metric +
+        " " +
+        d.amount +
+        " de " +
+        d.target +
+        ". ¿Cuál es el resultado actualizado?",
+    );
+  }
   for (const [name, days] of periods) {
     const r = await require("./reports").report(q, days, now);
     if (r.summary) parts.push("Balance " + name + " · " + r.summary);
@@ -135,6 +153,7 @@ function install(app, q, audit) {
     for (const name of [
       "memory",
       "turns",
+      "portfolio",
       "progress",
       "ms_omega_predictions",
       "ms_omega_identity_drills",
@@ -239,7 +258,19 @@ function install(app, q, audit) {
         "SELECT a.result,a.audit FROM omega_a33.audits a JOIN omega_a33.turns t ON t.id=a.turn_id WHERE a.reviewed IS NOT NULL AND a.version IN ($1,$3) AND (t.body->>'mode'=$2 OR $2='auto') ORDER BY reviewed DESC LIMIT 4",
         [current.id, mode, current.source_id ?? current.id],
       );
-      return { version: current.id, style: styles[current.style], lessons };
+      const [balance] = await q(
+        "SELECT count(*) FILTER(WHERE result='falló')::int AS failures,count(*) FILTER(WHERE result IN ('útil','falló'))::int AS decided FROM omega_a33.audits WHERE version=$1 AND reviewed IS NOT NULL",
+        [current.id],
+      );
+      const review =
+        balance.decided >= 5 && balance.failures / balance.decided > 0.6;
+      return {
+        version: current.id,
+        style: styles[current.style],
+        lessons,
+        balance,
+        review,
+      };
     },
   };
 }
