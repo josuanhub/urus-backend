@@ -68,3 +68,8 @@ audio{display:block;width:100%;height:38px;margin:5px auto 10px}
 #voicePreferences summary{font-size:12px;color:var(--dim)}
 #voices{max-width:100%;font:inherit;padding:6px}
 #follow{display:inline;width:auto}
+#channel{font-size:13px;color:var(--mint);margin-top:8px}
+#thread .intro{font-size:clamp(20px,2.2vw,26px);max-width:38ch;line-height:1.38}
+#thread{min-height:88px;max-height:none;overflow:visible;padding:10px 0}
+#thread:has(.bubble){max-height:38dvh;overflow:auto}
+#message{min-height:50px;field-sizing:content}

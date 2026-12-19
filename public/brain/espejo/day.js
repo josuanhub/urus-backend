@@ -24,7 +24,7 @@ function credentials(){
 credentials();
 $('date').textContent=new Intl.DateTimeFormat('es-PR',{timeZone:'America/Puerto_Rico',dateStyle:'full'}).format(new Date());
 function logout(){
- audio.reset();previous=null;mission='';plan=[];spoken='';answer=null;$('choices').replaceChildren();$('checkout').close();$('pmFields').replaceChildren();
+ audio.reset();handoff='';previous=null;mission='';plan=[];spoken='';answer=null;$('choices').replaceChildren();$('checkout').close();$('pmFields').replaceChildren();
  formMode(false);
  jwt='';studio=embedded?(sessionStorage.getItem('brain_pw')||''):'';state={};retry=null;mode='talk';
  $('login').reset();$('compose').reset();
@@ -125,7 +125,13 @@ $('login').onsubmit=e=>{
    if(session.handle)localStorage.setItem(device,session.handle);
   }catch{notify('Acceso válido para esta sesión. Este navegador no pudo recordar la cuenta.')}
   const pending=guest&&plan.length===7&&!state.priority?plan:null;
+  const draft=handoff;
+  handoff='';
   enter();
+  if(draft){
+   askForSend(draft);
+   return;
+  }
   if(pending&&!state.profile?.primary_mission){plan=pending;reviewPlan()}
 
  });
@@ -177,8 +183,12 @@ $('pm').onsubmit=e=>{
 };
 const hints={talk:'',am:'Escribe tu intención para hoy.',decision:'Describe la decisión, las alternativas y lo que está en juego.',
  idea:'Escribe una idea breve para aparcarla.'};
+function channel(){
+ $('channel').textContent=guest?'Sin sesión · Guía local':mode==='talk'?'Conversación personal · DeepSeek':'Herramienta local';
+}
 function select(next){
- mode=next;$('hint').textContent=hints[next];
+
+ mode=next;channel();$('hint').textContent=hints[next];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===next));
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
@@ -200,17 +210,22 @@ $('compose').onsubmit=e=>{
  if(!raw)return;
  task(async()=>{
   audio.clearClip();
+  if(answer&&answer!==appendReply&&/(?:anal[ií]za(?:me)?|hazme (?:una )?pregunta|dir[ií]geme|ay[uú]dame|qu[eé] me (?:frena|recomiendas)|[¿?])/i.test(raw)){
+   answer=null;select('talk');$('choices').replaceChildren();$('thread').replaceChildren();
+  }
+  if(guest&&!answer){guestReply(raw);return}
   if(answer){
    if(raw.length>500){notify('Resume tu respuesta en 500 caracteres.');return}
    $('message').value='';await answer(raw);return;
   }
-  if(guest){guide();return}
+  $('choices').replaceChildren();
   const prefix={idea:'Idea: ',decision:'Decisión: ',am:'Recuerda: ',talk:''}[mode];
   const message=prefix+raw;
   if(retry?.message!==message)retry={message,key:crypto.randomUUID()};
   $('message').readOnly=true;notify('URUS está procesando tu mensaje…');
   try{
    const out=await api('/api/chat','POST',{message,localOnly:mode!=='talk'},retry.key);
+   if(mode==='talk')$('channel').textContent=out.mode==='model'?'DeepSeek · Respuesta recibida':'Respuesta local';
    notify(out.memory_warning?'Respuesta disponible. No se pudo guardar el extracto.':'');bubble(raw,true);bubble(out.reply);retry=null;$('message').value='';if(mode==='talk')$('hint').textContent=out.mode==='model'?'DeepSeek · Conversación activa':'Modo local';
   }finally{$('message').readOnly=false}
   await refresh();
@@ -290,7 +305,7 @@ function habitControls(parent,id,status,text){
 }
 const audio=window.dayAudio(notify);
 const stopVoice=()=>audio.cancel();
-let answer=null,spoken='',plan=[],mission='',guest=true,previous=null;
+let handoff='',answer=null,spoken='',plan=[],mission='',guest=true,previous=null;
 const device='urus.day.device';
 $('listen').onclick=()=>audio.speak(spoken,$('listen'));
 $('voice').onclick=()=>audio.record($('message'),$('voice'));
@@ -304,21 +319,65 @@ function ask(text,options=[],fn=null){
  $('message').value='';
  for(const [title,act] of options)$('choices').append(btn(title,()=>{if(!busy){stopVoice();act()}}));
 }
+function askForSend(queued){
+ ask('Tu mensaje está listo. ¿Quieres enviarlo a DeepSeek?',[['Enviar ahora',()=>$('compose').requestSubmit()]]);
+ $('message').value=queued;
+}
+function guestReply(raw){
+ handoff=raw;
+ const sales=/cliente|ingreso|venta|vender|negocio|prospecto/i.test(raw);
+ const question=sales?'Para conseguir tu primer cliente, ¿ya tienes a alguien con quien puedas hablar hoy?':'¿Qué te impide dar el primer paso hoy?';
+ const options=[['Continuar con DeepSeek',connect]];
+ if(sales){
+  options.push(['Sí, tengo a alguien',()=>ask('¿Qué problema concreto le ayudarías a resolver?', [['Continuar con DeepSeek',connect]],appendReply)],
+   ['Todavía no',()=>ask('¿Qué tipo de negocio conoces lo suficiente para ofrecerle una demostración?', [['Continuar con DeepSeek',connect]],appendReply)]);
+ }
+ ask(question,options,appendReply);
+ $('hint').textContent='Tu mensaje sigue en este navegador. Inicia sesión para enviarlo a DeepSeek.';
+}
+function appendReply(text){
+ handoff=(handoff+'\n'+spoken+'\n'+text).slice(0,3980);
+ ask('¿Quieres que URUS use tus metas y esta conversación para recomendarte el siguiente paso?',[
+  ['Continuar con DeepSeek',connect],['Empezar de nuevo',enter]
+ ],()=>connect());
+}
 function connect(){
+ const typed=$('message').value.trim();
+ if(typed&&(!answer||answer===appendReply))handoff=[handoff,typed].filter(Boolean).join('\n').slice(0,3980);
  stopVoice();audio.clearClip();main.hidden=true;$('login').hidden=false;$('recover').hidden=true;
  $('email').focus();
 }
 $('recover').onclick=connect;
-$('skip').onclick=()=>{$('login').reset();formMode(false);notify('');enter()};
+$('skip').onclick=()=>{
+ const draft=handoff;
+ $('login').reset();formMode(false);notify('');enter();
+ $('message').value=draft;
+};
 function enter(){
- $('login').hidden=true;main.hidden=false;
+ handoff='';$('login').hidden=true;main.hidden=false;
  guest=!jwt;$('recover').hidden=!guest;$('exit').hidden=guest;
  $('mirror').hidden=guest;$('mirror').open=false;
- $('guide').hidden=guest;
+ $('guide').hidden=false;
  document.querySelector('nav').hidden=guest;
  select('talk');
  plan=state.goals?.map(x=>({...x}))||[];
- if(!state.priority){guide();return}
+ if(guest){
+  ask('¿Qué quieres resolver hoy?',[
+   ['Conversar con DeepSeek',connect],
+   ['Conseguir mi primer cliente',()=>guestReply('Quiero conseguir mi primer cliente.')]
+  ]);
+  $('hint').textContent='Puedes empezar aquí. Para usar tu memoria personal, entra a tu cuenta.';
+  return;
+ }
+ if(!state.priority){
+  const goal=state.profile?.primary_mission||'';
+  const sales=/cliente|ingreso|venta|vender/i.test(goal);
+  ask(sales?'¿Ya tienes un posible cliente en mente o necesitas encontrar a quién contactar?':
+   goal?'¿Qué obstáculo te impide avanzar con tu misión hoy?':'¿Qué quieres resolver hoy?',
+   [['Preparar mi plan',guide]]);
+  $('hint').textContent='Puedes hablar sin completar objetivos.';
+  return;
+ }
  const focus=state.priority.title;
  const continuity=previous?.tomorrow_adjustment?'Ayer elegiste este ajuste: '+previous.tomorrow_adjustment.slice(0,160)+'\n':'';
  ask(continuity+'Hoy te propusiste '+focus+'. ¿Qué necesitas para avanzar?',[
@@ -342,6 +401,9 @@ function showPlan(){
  $('mirror').open=true;$('mirror').scrollIntoView({block:'start',behavior:'smooth'});
 }
 function guide(){
+ handoff='';
+ $('channel').textContent='Plan de objetivos · Borrador';
+ $('hint').textContent='Solo se guarda cuando confirmas el plan.';
  mission=state.profile?.primary_mission||state.goals?.[0]?.title||'';
  plan=state.goals?.map(x=>({...x}))||[];
  if(plan.length){reviewPlan();return}
@@ -360,7 +422,7 @@ function chooseToday(){
  if(sales)picks.push(['Conseguir una reunión',()=>setToday('Conseguir una reunión con un posible cliente')]);
  if(build||!sales)picks.push(['Preparar una demo',()=>setToday('Preparar una demostración que pueda enseñar')]);
  picks.push(['Resolver un bloqueo',()=>ask('¿Qué te está frenando hoy?',[],x=>setToday('Resolver este bloqueo: '+x))]);
- ask('Tu objetivo es «'+mission+'». ¿Qué resultado concreto quieres tener hoy?',picks,setToday);
+ ask('¿Qué resultado concreto quieres tener hoy?',picks,setToday);
 }
 function setToday(today){
  const sales=/cliente|reuni|vend|venta|contact|prospect/i.test(today);
@@ -374,7 +436,7 @@ function setToday(today){
   business?'Validar una oferta que se pueda vender repetidamente':'Convertir el avance en una práctica repetible',
   business?'Completar un piloto y obtener una decisión de compra':'Validar una primera versión del resultado',weekly,today,next];
  plan=levels.map((level,i)=>({level,title:titles[i].slice(0,500)}));
- ask('Para hoy propongo empezar por esto. '+next+'. ¿Qué paso darías tú?',[
+ ask('Te propongo este primer paso. '+next+'. ¿Qué cambiarías?',[
   ['Usar ese paso',reviewPlan],['Cambiar el resultado',chooseToday]
  ],x=>{plan[6].title=x;reviewPlan()});
 }
@@ -385,6 +447,7 @@ function edit(i){
  ],x=>{plan[i].title=x;reviewPlan()});
 }
 function reviewPlan(){
+ $('channel').textContent='Plan de objetivos · Borrador';
  ask('Este es mi plan sugerido. ¿Lo guardamos?',[],x=>{
   if(/^(s[ií]|guardar|aceptar|adelante|guardar plan)[.!]?$/i.test(x))return savePlan();
   const index=names.findIndex(n=>x.toLowerCase().includes(n.toLowerCase()));

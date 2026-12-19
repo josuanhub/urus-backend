@@ -71,9 +71,36 @@ window.dayAudio=function(notify){
   }
   next();
  }
+ // Chrome can repeat the previous segment at a final/interim boundary.
+ // Compare only dictated words. Keep the user's typed prefix and short repetitions.
+ function transcript(results){
+  const words=[],keys=[];
+  const key=w=>w.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  for(const part of Array.from(results)){
+   const next=part[0].transcript.trim().split(/\s+/).filter(Boolean);
+   const normalized=next.map(key);
+   let overlap=0;
+   for(let n=Math.min(keys.length,next.length);n>=4;n--){
+    if(normalized.slice(0,n).every((x,j)=>x&&x===keys[keys.length-n+j])){overlap=n;break}
+   }
+   for(let i=overlap;i<next.length;i++){
+    words.push(next[i]);keys.push(normalized[i]);
+    // Some engines send both copies inside the same result.
+    if(keys.length<16)continue;
+    const half=Math.floor(keys.length/2);
+    for(let n=Math.min(half,160);n>=8;n--){
+     if(keys.at(-1)!==keys.at(-1-n))continue;
+     let j=1;
+     while(j<n&&keys.at(-1-j)===keys.at(-1-n-j))j++;
+     if(j===n){keys.length-=n;words.length-=n;break}
+    }
+   }
+  }
+  return words.join(' ');
+ }
  function record(input,button){
   if(current?.button===button){
-   current.mic.stop();return;
+   try{current.mic.stop()}catch{cancel()}return;
   }
   cancel();
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -89,7 +116,7 @@ window.dayAudio=function(notify){
    input.readOnly=true;
    mic.onresult=e=>{
     if(current!==rec)return;
-    const said=Array.from(e.results,r=>r[0].transcript.trim()).join(' ');
+    const said=transcript(e.results);
     input.value=(base+' '+said).trim().slice(0,input.maxLength);
     input.dispatchEvent(new Event('input'));input.scrollTop=input.scrollHeight;
    };

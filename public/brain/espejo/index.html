@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mi día · URUS</title>
-<link rel="stylesheet" href="day.css?v=7">
-<header><a href="../" aria-label="Volver a Brain"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v12a13 13 0 0 0 26 0V4M9 4v12a7 7 0 0 0 14 0V4M16 4v12"/></svg> URUS <span>/</span> Brain</a><span id="date"></span><button id="recover" hidden>Recuperar mis metas</button><button id="exit" hidden>Salir</button></header>
+<link rel="stylesheet" href="day.css?v=8">
+<header><a href="../" aria-label="Volver a Brain"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v12a13 13 0 0 0 26 0V4M9 4v12a7 7 0 0 0 14 0V4M16 4v12"/></svg> URUS <span>/</span> Brain</a><span id="date"></span><button id="recover" hidden>Entrar a mi cuenta</button><button id="exit" hidden>Salir</button></header>
 <p role="status" id="notice" hidden></p>
 <form id="login" class="box" hidden>
 <small>URUS · ESPACIO PERSONAL</small><h1>Mi día</h1>
@@ -18,6 +18,7 @@
 <main hidden>
 <section class="conversation box">
 <div class="heading"><h1>Mi día</h1><button id="guide">Mis objetivos</button></div>
+<p id="channel" aria-live="polite"></p>
 <div id="thread" role="log" aria-label="Conversación"></div>
 <div id="choices"></div>
 <div id="audio"><button id="listen">Escuchar</button><button type="button" id="voice" aria-pressed="false">● Grabar</button></div>
@@ -41,6 +42,6 @@
 <div class="heading"><small id="pmDate"></small><button type="button" id="cancelPM">Cancelar</button></div>
 <h2 id="pmTitle">Cerrar mi día</h2><p id="pmStatus" role="status"></p>
 <div id="pmFields"></div><button class="primary">Guardar cierre</button></form></dialog>
-<script src="voice.js?v=1"></script>
-<script src="day.js?v=8"></script>
+<script src="voice.js?v=2"></script>
+<script src="day.js?v=9"></script>
 </html>
