@@ -370,7 +370,9 @@ function remember(){
 window.restoreStudioDialog=()=>{
  try{
   const ctx=JSON.parse(sessionStorage.getItem('studio-dialog:'+currentProject));
-  if(!ctx?.turns?.length)return false;
+  if(history.length||!Array.isArray(ctx?.turns)||!ctx.turns.length||
+     !ctx.turns.every(m=>['user','assistant'].includes(m?.role)&&typeof m.content==='string'))return false;
+  showNotif('Historial recuperado de '+currentProject);
   lastContext=ctx.objective||'';
   for(const m of ctx.turns){history.push(m);addMessage(m.role,m.content,true,'',true)}
   return true;
