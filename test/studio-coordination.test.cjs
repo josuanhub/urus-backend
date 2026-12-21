@@ -15,7 +15,7 @@ async function run(decision,{failure=false,limit=2,prior,question=goal}={}){
   async read(path){reads.push(path);return 'function scan(){}'},
   commit:assert.fail,promote:assert.fail
  };
- const result=await orchestrate({repo,input:{mode:'auto',goal:question,paths:[scan],limit,prior},
+ const result=await orchestrate({repo,getHealth:()=>({db:'ok',ai:'pending',checks:11,replay:'ok'}),input:{mode:'auto',goal:question,paths:[scan],limit,prior},
   guard:async()=>{},event:async(...args)=>events.push(args),
   generate:async prompt=>{
    calls.push(prompt);
@@ -129,4 +129,29 @@ test('el historial de Studio limita la sesión al proyecto solicitado',async()=>
  assert.match(calls[0].sql,/WHERE project = \$1/);
  assert.match(calls[1].sql,/WHERE session_id = \$1 AND project = \$2/);
  assert.deepEqual([...calls[1].args],['shared','B']);
+});
+test('la investigación recibe los mismos controles que muestra el informe',async()=>{
+ const {result,calls}=await run(combined);
+ const facts=JSON.parse(calls[1].slice(calls[1].indexOf('{"goal"')));
+ assert.ok(result.plan.includes(facts.verifiedTools[0]));
+ assert.match(result.plan,/Base de datos correcto · IA pendiente · REPLAY correcto · 11 comprobaciones/);
+});
+test('Railway distingue falta de configuración, denegación y respuesta vacía',async()=>{
+ const {read}=require('../services/studio-observability');
+ const env={RAILWAY_DEPLOYMENT_ID:'deployment',STUDIO_RAILWAY_PROJECT_TOKEN:require('node:crypto').randomUUID()};
+ assert.match((await read({})).note,/Falta el token/);
+ const denied=await read(env,async()=>({ok:false,status:403}));
+ assert.match(denied.origin,/local/);
+ assert.match(denied.note,/rechazó/);
+ const remote=await read(env,async()=>({ok:true,json:async()=>({data:{deploymentLogs:[]}})}));
+ assert.match(remote.origin,/Railway/);
+ assert.deepEqual(remote.events,[]);
+});
+test('Railway no refleja texto libre de mensajes ni fechas',async()=>{
+ const {read}=require('../services/studio-observability');
+ const env={RAILWAY_DEPLOYMENT_ID:'deployment',STUDIO_RAILWAY_PROJECT_TOKEN:require('node:crypto').randomUUID()};
+ const rows=[null,{timestamp:'dato privado',message:'ETIMEDOUT dato privado'}];
+ const r=await read(env,async()=>({ok:true,json:async()=>({data:{deploymentLogs:rows}})}));
+ assert.equal(r.events.length,1);
+ assert.doesNotMatch(JSON.stringify(r),/dato privado/);
 });
