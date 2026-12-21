@@ -314,7 +314,7 @@ function attach(){
 }
 function say(t,details=''){
  addMessage('assistant',t,true,details);
- history.push({role:'assistant',content:t.slice(0,3500)});remember();
+ history.push({role:'assistant',content:t.slice(0,20000)});remember();
 }
 function reportJob(){
  if(!watch||job?.id!==watch||['running','saving'].includes(job.state))return;
@@ -366,12 +366,14 @@ function priorTurns(){
  return {project:currentProject,objective:lastContext,turns:history.slice(0,-1).filter(m=>typeof m.content==='string').slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1000)}))};
 }
 function remember(){
- try{sessionStorage.setItem('studio-dialog:'+currentProject,JSON.stringify({objective:lastContext.slice(0,1400),turns:history.filter(m=>typeof m.content==='string').slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1800)}))}))}catch{}
+ try{sessionStorage.setItem('studio-dialog:'+currentProject,JSON.stringify({objective:lastContext.slice(0,1400),turns:history.filter(m=>typeof m.content==='string').slice(-8).map(m=>({role:m.role,content:m.content.slice(0,20000)}))}))}catch{}
 }
 window.restoreStudioDialog=()=>{
  try{
   const ctx=JSON.parse(sessionStorage.getItem('studio-dialog:'+currentProject));
-  if(!ctx?.turns?.length)return false;
+  if(history.length||!Array.isArray(ctx?.turns)||!ctx.turns.length||
+     !ctx.turns.every(m=>['user','assistant'].includes(m?.role)&&typeof m.content==='string'))return false;
+  showNotif('Historial recuperado de '+currentProject);
   lastContext=ctx.objective||'';
   for(const m of ctx.turns){history.push(m);addMessage(m.role,m.content,true,'',true)}
   return true;
@@ -427,8 +429,8 @@ window.studioRoute=async function(t,explicit,visible=t){
    note('Inventario local · escribe «profundiza» para interpretarlo con IA.');
   }else if(action==='logs'){
    const v=await api('/logs');if(turn!==thread)return true;
-   const git=await api('/files');if(turn!==thread)return true;
-   const lines=[v.origin+' · '+v.note,'GitHub '+git.sha.slice(0,9)+' · Railway '+(deployment.slice(0,9)||'sin versión')+' · '+(!deployment?'Sin comparación disponible':deployment===git.sha?'Versiones coincidentes':'Versiones distintas'),...v.events.slice(0,40).map(e=>e.at+' · '+e.label+' '+(e.code||''))];
+   const git=await api('/files').catch(()=>null);if(turn!==thread)return true;
+   const lines=[v.origin+' · '+v.note,!git?'GitHub sin conexión. Los registros se consultan por separado.':'GitHub '+git.sha.slice(0,9)+' · Railway '+(deployment.slice(0,9)||'sin versión')+' · '+(!deployment?'Sin comparación disponible':deployment===git.sha?'Versiones coincidentes':'Versiones distintas'),...v.events.slice(0,40).map(e=>e.at+' · '+e.label+' '+(e.code||''))];
    display(lines);say(lines.slice(0,7).join('\n')+(v.events.length?'':'\nSin eventos reconocidos en esta muestra.'));note('Sin llamadas al modelo.');
   }else{
    if(action==='auto'){parentJob=null;$('create').value=''}

@@ -940,13 +940,15 @@ const STUDIO_CONTEXT = 'Studio propone cambios en Ingeniería. Requiere verifica
   };
   // ── LOGIN ──
 async function loadStudioMemory() {
-    const projectAtStart=currentProject,restored=window.restoreStudioDialog?.();
+    const projectAtStart=currentProject,threadAtStart=history;
+    const active=()=>projectAtStart===currentProject&&threadAtStart===history;
+    const restored=history.length>0||window.restoreStudioDialog?.();
     try {
       const res = await fetch('/v1/studio/memory/load', {
         headers: { 'x-studio-password': password }
       });
       const data = await res.json();
-      if (!data.ok) return;
+      if (!active() || !data.ok) return;
       studioMemory.edits = data.recent_edits || [];
       studioMemory.conversations = data.recent_conversations || [];
       studioMemory.errors = data.recent_errors || [];
@@ -964,18 +966,19 @@ async function loadStudioMemory() {
     }
 
     try {
-      if(restored||currentProject!==projectAtStart||history.length)return;
+      if(restored||!active()||history.length)return;
       const convRes = await fetch('/v1/studio/conversations/last?project=' + encodeURIComponent(currentProject), {
         headers: { 'x-studio-password': password }
       });
       const convData = await convRes.json();
-      if(projectAtStart!==currentProject||history.length)return;
-      if (convData.messages && convData.messages.length > 0) {
+      if(!active()||history.length)return;
+      if (Array.isArray(convData.messages) && convData.messages.length > 0) {
         for (const msg of convData.messages) {
+          if (!['user','assistant'].includes(msg.role) || typeof msg.content!=='string') continue;
           history.push({ role: msg.role, content: msg.content });
           addMessage(msg.role, msg.content,false,"",true);
         }
-        showNotif('💬 ' + convData.messages.length + ' mensajes cargados de la conversación anterior');
+        showNotif('💬 ' + convData.messages.length + ' mensajes recuperados de ' + projectAtStart);
       }
     } catch(e) {
       console.log('Conversation load failed:', e.message);
@@ -1989,6 +1992,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=16"></script>
+<script src="engineering.js?v=17"></script>
 </body>
 </html>

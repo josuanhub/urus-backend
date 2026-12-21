@@ -56,7 +56,7 @@ function install(app,ssl){
   pool.on('error',()=>console.error('[Studio] Conexión inactiva cerrada'));
   await pool.query('CREATE SCHEMA IF NOT EXISTS studio_production');
   if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_production')throw Error('schema');
-  mount(sub,pool,generate,repo);
+  mount(sub,pool,generate,repo,undefined,()=>({db:state.db,ai:state.ai,checks:state.checks}));
   state.db='ok';
  })().catch(()=>{state.db='failed'});
  (async()=>{

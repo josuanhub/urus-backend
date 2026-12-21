@@ -10472,8 +10472,8 @@ app.get('/v1/studio/conversations/last', studioAuth, async (req, res) => {
     }
     const session_id = sessionResult.rows[0].session_id;
     const messagesResult = await pool.query(
-      'SELECT * FROM studio_conversations WHERE session_id = $1 ORDER BY created_at ASC',
-      [session_id]
+      'SELECT * FROM studio_conversations WHERE session_id = $1 AND project = $2 ORDER BY created_at ASC',
+      [session_id, project]
     );
     return res.json({ ok: true, messages: messagesResult.rows, session_id });
   } catch (error) {
