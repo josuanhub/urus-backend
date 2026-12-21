@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Indicador aprobado en pruebas
+
+studio/integracion-04 @ d791942ef20aa06a668341a45741da9f88d11fe9 · Railway studio-pruebas 48201548-446f-4e86-9bf9-356ff420b0ae SUCCESS. Integración directa del parche aprobado. HTML y JS servidos idénticos a los probados. 44 pruebas locales, seis anchos y recuperación HTTP correctos. /studio-live-health respondió d791942ef con 11 controles, DB, GitHub, IA y replay OK. Pendientes revisión visual autenticada y validación del flujo autónomo de Studio. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Rama y despliegue
 
 studio/integracion-04 @ 2179d5ca071a26099acd854f9a87011d85b12951 · Railway studio-pruebas c8e74aa1-f792-4ea4-903b-cc9deebad3b7 SUCCESS. /files compara SHA completo de GitHub y Railway. 44 pruebas locales y comparación HTTP con datos de prueba correctas. /studio-live-health respondió versión 2179d5ca0 con 11 controles, DB, GitHub, IA y replay OK. Pendiente generar y revisar la propuesta visual en la sesión del fundador. Producción intacta.
