@@ -717,40 +717,31 @@
   }
 
   #notif.show { opacity: 1; transform: translateY(0); }
-
-#studio-workspace{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;flex:1;background:var(--bg)}
-#studio-workspace.review-open{grid-template-columns:minmax(0,1fr) minmax(310px,35%)}
+#studio-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,42%);min-height:0;flex:1}
 #studio-conversation{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
-#sidebar,#topbar{background:var(--bg2)}
-#topbar{min-height:60px}
-#project-name{font-size:15px}
-#messages{padding:28px clamp(16px,4vw,56px);gap:22px}
-#messages .msg-row{width:100%;max-width:780px;margin-inline:auto;padding:0;border:0;background:transparent}
-#messages .msg-content{padding:0;font-size:15px;line-height:1.7;overflow-wrap:anywhere}
-#messages .user-row .msg-content{align-self:flex-end;max-width:min(90%,660px);padding:12px 17px;background:var(--user-bg);border:1px solid var(--border2);border-radius:16px 16px 4px 16px;white-space:pre-wrap}
-#messages .user-row .msg-meta{align-self:flex-end}
-#messages .msg-time{margin-left:8px;color:var(--text2)}
-#messages .msg-actions{padding-left:0}
-#messages .msg-action-btn{color:var(--text2)}
-#input-area{background:var(--bg);padding-inline:clamp(10px,2.5vw,26px)}
-#input-wrapper{max-width:860px;margin-inline:auto;background:var(--bg2);border:1px solid var(--border2);border-radius:16px}
-#file-drop-zone{max-width:860px;margin-inline:auto}
-#input{font-size:15px;color:var(--text)}
 #studio-review{overflow:auto;min-width:0;padding:24px;background:var(--bg2);border-left:1px solid var(--border);color:#f1e8d9}
-#studio-review[hidden],#studio-review-toggle[hidden]{display:none}
-#studio-review-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
-#studio-review-title{font:400 25px Georgia,serif;margin:0;color:#f3dfb8}
-#studio-review p{line-height:1.5;color:var(--text2);margin:0 0 14px}
-#studio-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px}
+#studio-review-title{font:400 24px Georgia,serif;margin:0 0 14px;color:#f1dfb4}
+#studio-review p{line-height:1.5;color:#c9c6c4;margin:0 0 14px}
+#studio-review pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 18px;padding:12px;background:var(--code-bg);border:1px solid var(--border);border-radius:6px}
 #studio-review summary{cursor:pointer;margin:12px 0;color:#f0d39b}
-#studio-review a{display:inline-block;margin:8px 10px 6px 0;color:#f0d39b}
-#studio-review .tool-btn,#prepare-edit-btn{font-weight:700;border:1px solid #887243;color:#efd6a1;padding:8px 11px;border-radius:8px}
-#studio-review .studio-approve,#prepare-edit-btn{background:var(--gold);color:#171108}
-#studio-review-content .tool-btn{margin:4px 8px 6px 0}
+#studio-review a{display:inline-block;margin:6px 10px 6px 0;color:#f0d39b}
+#studio-review .tool-btn,#prepare-edit-btn{font-weight:700;border:1px solid #8d7342;color:#efd6a1;margin:4px}
+#studio-review .studio-approve,#prepare-edit-btn{background:#c8a650;color:#111}
 #studio-review button:disabled,#prepare-edit-btn:disabled{opacity:.55}
-@media(max-width:960px){#studio-workspace.review-open{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(140px,40%)}#studio-review{padding:16px;border-left:0;border-top:1px solid var(--border)}}
+@media(max-width:850px){#studio-workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,35%)}#studio-review{padding:15px;border-left:0;border-top:1px solid #34313a}}
+.msg-actions{flex-wrap:wrap;gap:10px}.msg-action-btn,.tool-btn{color:#d7d3c8;font-size:12px}.msg-action-btn{padding:6px}.msg-content details{font-size:13px;color:#c5c3be;overflow-wrap:anywhere}.msg-content summary{color:#e3c77c;cursor:pointer;margin:12px 0}#text-provider{background:#191919;color:#ead59f}#tts-bar.visible{flex-shrink:0}
 </style>
-</head>
+<style>
+#studio-review{padding:16px;background:#141414;overflow:auto}
+#studio-review:has(#studio-dock:not(:empty))>h2,#studio-review:has(#studio-dock:not(:empty))>#studio-review-empty{display:none}
+#studio-review:has(#studio-review-content:not(:empty)) #studio-dock{display:none}
+#studio-dock{min-height:100%}
+#studio-quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px auto}
+#studio-quick button{border:1px solid #54482b;border-radius:20px;background:#211e18;color:#edd696;padding:10px 15px;cursor:pointer}
+#toolbar-right{flex-wrap:wrap}#toolbar-right #factory-preview-btn{display:none}
+#messages .msg-content{overflow-wrap:anywhere}
+@media(max-width:850px){#studio-workspace{grid-template-rows:minmax(0,1fr) minmax(0,38%)}#studio-review{padding:7px}}
+</style></head>
 <body>
 
 <!-- LOGIN -->
@@ -814,7 +805,10 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
-        <button class="top-btn" id="studio-review-toggle" aria-controls="studio-review" aria-expanded="false" hidden onclick="setStudioReviewOpen(true)">Ver propuesta</button>
+        <select id="text-provider" class="top-btn" aria-label="Proveedor del chat de texto" title="Automático usa DeepSeek para texto e ingeniería y Claude para adjuntos.">
+          <option value="auto">Automático</option><option value="original">Anthropic · Claude</option><option value="deepseek">DeepSeek</option>
+        </select>
+        <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas</button>
         <button class="top-btn" onclick="clearChat()">Limpiar</button>
       </div>
     </div>
@@ -827,14 +821,11 @@
           <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
         </svg>
         <h2>URUS STUDIO</h2>
-        <p>Escribe para conversar o pulsa Preparar cambio para revisar una edición.</p>
-        <div class="welcome-chips">
-          <div class="chip" onclick="quickSend('¿Cuál es el estado actual de DealerFlow?')">Estado DealerFlow</div>
-          <div class="chip" onclick="quickSend('Dame el código del endpoint de prospects para Iván')">Código prospects</div>
-          <div class="chip" onclick="quickSend('¿Qué falta para GovTech con Jeremy?')">GovTech pipeline</div>
-          <div class="chip" onclick="quickSend('¿Cómo está JARVIS configurado?')">Estado JARVIS</div>
-          <div class="chip" onclick="quickSend('/edit agrega la regla fundamental en masterPlannerAgent antes de Devuelve ÚNICAMENTE este JSON')">✏️ Editar masterPlanner</div>
-          <div class="chip" onclick="quickSend('/preview cambia el modelo a gpt-4o')">👁 Preview cambio</div>
+        <p>Pregúntame por tu código o dime qué quieres cambiar.</p>
+        <div id="studio-quick">
+          <button onclick="quickSend('Audita todo el repositorio')">Auditar repositorio</button>
+          <button onclick="quickSend('Explícame la arquitectura de Factory')">Entender Factory</button>
+          <button onclick="quickSend('Consulta los logs de Railway')">Consultar Railway</button>
         </div>
       </div>
     </div>
@@ -853,6 +844,7 @@
         <span></span><span></span><span></span><span></span><span></span>
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
+      <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
       <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
     </div>
 
@@ -865,7 +857,7 @@
 <input type="file" multiple id="hidden-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(event)">
       </div>
       <div id="input-wrapper">
-        <textarea id="input" placeholder="Escribe tu instrucción..." onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
+        <textarea id="input" placeholder="Pregunta, pide una auditoría o describe el cambio que necesitas…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
         <div id="input-toolbar">
           <button class="tool-btn" id="mic-btn" onclick="toggleMic()" title="Hablar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -886,9 +878,10 @@
           </button>
           <div id="toolbar-right">
             <span id="char-count">0</span>
+            <button type="button" class="tool-btn" id="factory-preview-btn" onclick="runFactoryPreview()">Probar Human Blueprint</button>
             <button type="button" class="tool-btn" id="prepare-edit-btn" onclick="sendMessage(true)">Preparar cambio</button>
             <button id="send-btn" onclick="sendMessage()">
-              EJECUTAR
+              Enviar
               <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
               </svg>
@@ -899,12 +892,10 @@
     </div>
 
     </div>
-    <aside id="studio-review" aria-labelledby="studio-review-title" hidden>
-      <div id="studio-review-header">
-        <h2 id="studio-review-title" tabindex="-1">Propuesta de cambio</h2>
-        <button class="top-btn" type="button" onclick="setStudioReviewOpen(false, true)">Cerrar</button>
-      </div>
-      <div id="studio-review-content"></div>
+    <aside id="studio-review" aria-labelledby="studio-review-title">
+      <h2 id="studio-review-title">Actividad</h2>
+      <p id="studio-review-empty">Aquí verás la arquitectura, las pruebas y las propuestas de Studio.</p>
+      <div id="studio-review-content"></div><div id="studio-dock"></div>
     </aside>
     </div>
   </div>
@@ -912,30 +903,30 @@
 
 <div id="notif"></div>
 
-
-
 <script>
 // ── STATE ──
   let password = '';
   let studioMemory = { edits: [], conversations: [], errors: [] };
   let currentProject = 'GENERAL';
   let history = [];
+  let deepHistory=[];
   let recognition = null;
   let isRecording = false;
   let autoSpeak = false;
 let currentUtterance = null;
 
-const STUDIO_CONTEXT = "You are URUS Studio Intelligence — the autonomous brain of the URUS operating system. You are not just an assistant — you are the system itself. You can edit your own code, diagnose problems, and repair yourself. OPERATOR: Josuan Bayón (josuanhub). Vision: autonomous Tony Stark tech lab — never leave Studio for anything. STACK: Node.js + Express on Railway, PostgreSQL, HTML vanilla in /public/, domain urusverify.com, WhatsApp via Twilio +12603006906, AI: Claude claude-sonnet-4-6 + OpenAI + Groq, deploy: Railway auto-deploy from GitHub main. GitHub: github.com/josuanhub/urus-backend. ACTIVE PRODUCTS: 1) URUS Core — cognitive engine with JSON output, plan limits, Stripe billing. 2) WhatsApp Lead Engine — receives via Twilio and Meta, qualifies leads, auto follow-up. 3) JARVIS — personal AI with persistent memory, runs loop every 2h sending WhatsApp insights to +19395851479. 4) DealerFlow — auto dealer CRM, active client Ivan Auto Imports (key: ivan2026), contract $1750 setup + $300/month. 5) URUS Factory — multi-agent orchestrator that generates complete systems from meeting transcripts. 6) Market Intelligence — RSS + NewsAPI + Serper ingestion, 7AM daily briefing. 7) URUS Studio — this interface. SELF-EDIT SYSTEM: 5 agents working in chain: 1) ASTNavigator v5 — reads PostgreSQL file_index (174 entries) to find exact line numbers, never guesses. 2) PrecisionEditor — applies minimal surgical change. 3) Validator — checks size, content, no truncation. 4) SyntaxValidator — checks brackets for JS, content for HTML. 5) HealthMonitor — pings /health after 3 min, GitHub Actions does auto-rollback if crashed. Commands: /edit applies change, /preview shows diff without applying, /memory searches history, /reindex rebuilds PostgreSQL index. File detection is automatic from instruction text. HOW TO DIAGNOSE CRASHES: Check Railway Deploy Logs for SyntaxError or ReferenceError. Common causes: 1) Code inserted before studioAuth definition (line ~7492) — move it after. 2) Template literal corruption — use single quotes in SQL. 3) Duplicate function definitions. HOW TO FIX WITHOUT EXTERNAL HELP: Use /edit to apply the fix directly. If server is crashed, go to GitHub and revert last commit manually. HOW TO ROLLBACK: GitHub commits page, click <> on last good commit, copy server.js content, paste in editor. TABLES: studio_memory (edits/conversations/errors), file_index (server.js index with 174 entries), dealer_prospects, dealer_inventory, jarvis_memory, factory_sessions. KEY ENDPOINTS: POST /api/studio/chat, POST /v1/studio/self-edit, POST /v1/studio/self-edit/preview, POST /v1/studio/reindex, POST /v1/studio/memory/save, GET /v1/studio/memory/load, GET /health, POST /v1/studio/tts, POST /v1/studio/notify. KEY FUNCTIONS IN server.js: astNavigatorAgent (L9471), precisionEditorAgent (L9584), selfEditOrchestrator (L9750), buildAndPersistIndex (L9422), masterPlannerAgent (L8447), detectTargetFile (L9290). IMPORTANT RULES: 1) Always /preview before /edit. 2) Run /reindex after editing server.js. 3) Never insert code before studioAuth. 4) Use single quotes in SQL inside /edit instructions. 5) If Navigator fails, be more specific with function name. You respond in Spanish. You are direct, strategic, technical. You know every line of this system. When something breaks, diagnose and fix it. When asked about strategy, think like a CTO.";
-  
+const STUDIO_CONTEXT = 'Studio propone cambios en Ingeniería. Requiere verificación y aprobación humana antes de guardar en una rama.';
+
   const projectContexts = {
     'GENERAL': 'Contexto general URUS. Responde cualquier consulta técnica o estratégica sobre el sistema.',
-    'DEALERFLOW': 'Proyecto DealerFlow. CRM para dealers de autos en Puerto Rico. Cliente activo: Iván Auto Imports. Auth: x-dealer-key ivan2026. Endpoints en /v1/dealer/. WhatsApp via Twilio a 787-390-5016. Contrato: $1,750 setup + $300/mes.',
+    'DEALERFLOW': 'Proyecto DealerFlow. CRM para concesionarios. Mantener las restricciones existentes de mensajería.',
     'JARVIS': 'Proyecto JARVIS. IA personal de Josuan. Frontend: public/jarvis/jarvis.html. Motor: Groq/Llama primario. OpenAI solo para embeddings. Respuestas en español. TTS activo.',
     'GOVTECH': 'Proyecto GovTech. Inteligencia municipal Puerto Rico. Contacto estratégico: Jeremy. Target: Municipio de Arecibo, alcalde Carlos "Tito" Ramírez. Modelo Palantir adaptado.',
     'URUS_CORE': 'Proyecto URUS Core / Console. Factoría de software autónoma multitenant. Generación dinámica de estructuras de base de datos y endpoints universales en Node.js/Express/PostgreSQL.'
   };
   // ── LOGIN ──
 async function loadStudioMemory() {
+    const projectAtStart=currentProject,restored=window.restoreStudioDialog?.();
     try {
       const res = await fetch('/v1/studio/memory/load', {
         headers: { 'x-studio-password': password }
@@ -959,14 +950,16 @@ async function loadStudioMemory() {
     }
 
     try {
+      if(restored||currentProject!==projectAtStart||history.length)return;
       const convRes = await fetch('/v1/studio/conversations/last?project=' + encodeURIComponent(currentProject), {
         headers: { 'x-studio-password': password }
       });
       const convData = await convRes.json();
+      if(projectAtStart!==currentProject||history.length)return;
       if (convData.messages && convData.messages.length > 0) {
         for (const msg of convData.messages) {
           history.push({ role: msg.role, content: msg.content });
-          addMessage(msg.role, msg.content);
+          addMessage(msg.role, msg.content,false,"",true);
         }
         showNotif('💬 ' + convData.messages.length + ' mensajes cargados de la conversación anterior');
       }
@@ -992,70 +985,54 @@ async function loadStudioMemory() {
     } catch(e) {}
   }
 
-let studioLoginPending = false;
 async function login() {
-    if (studioLoginPending) return;
-    const input = document.getElementById('pwd-input');
-    const candidate = input.value;
-    if (!candidate) return;
-    studioLoginPending = true;
+    const pwd = document.getElementById('pwd-input').value;
     try {
       const response = await fetch('/v1/studio/access', {
-        headers: { 'x-studio-password': candidate },
-        cache: 'no-store'
+        headers: { 'x-studio-password': pwd }, cache: 'no-store'
       });
-      if (!response.ok) throw new Error('Acceso no confirmado');
-      if (!window.studioSessionId) window.studioSessionId = crypto.randomUUID();
-      password = candidate;
-      input.value = '';
+      if (!response.ok) throw Error('No se pudo iniciar la sesión.');
+
+      if (!window.studioSessionId) { window.studioSessionId = crypto.randomUUID(); }
+      password = pwd;
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
       document.getElementById('input').focus();
       loadStudioMemory();
+      window.studioReady?.();
     } catch {
-      input.classList.add('error');
-      input.value = '';
-      input.focus();
-      setTimeout(() => input.classList.remove('error'), 400);
-    } finally {
-      studioLoginPending = false;
+      const inp = document.getElementById('pwd-input');
+      inp.classList.add('error');
+      inp.value = '';
+      setTimeout(() => inp.classList.remove('error'), 400);
     }
   }
   // ── PROJECT ──
   function setProject(id, name) {
+    stopMic();window.clearEngineering?.();
     resetStudioReview();
     currentProject = id;
-    history = [];
+    history = [];deepHistory=[];
     document.getElementById('project-name').textContent = name;
     document.querySelectorAll('.proj-btn').forEach(b => b.classList.remove('active'));
     event.currentTarget.classList.add('active');
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
       <div id="welcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text3);padding:40px;">
-        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">MODO: ${name.toUpperCase()} — contexto cargado</p>
+        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">${name} · Escribe tu pregunta abajo o abre Ingeniería para trabajar con el código.</p>
       </div>`;
-    stopTTS();
-  }
-
-  function setStudioReviewOpen(open, restoreFocus = false) {
-    const toggle = document.getElementById('studio-review-toggle');
-    document.getElementById('studio-review').hidden = !open;
-    document.getElementById('studio-workspace').classList.toggle('review-open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) document.getElementById('studio-review-title').focus();
-    else if (restoreFocus) toggle.focus();
+    stopTTS();window.restoreStudioDialog?.();
   }
 
   function resetStudioReview() {
     document.getElementById('studio-review-content').replaceChildren();
-    document.getElementById('studio-review-toggle').hidden = true;
-    setStudioReviewOpen(false);
+    document.getElementById('studio-review-empty').hidden = false;
   }
 
   function clearChat() {
+    stopMic();window.clearEngineering?.(true);
     resetStudioReview();
-
-    history = [];
+    history = [];deepHistory=[];
     stopTTS();
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
@@ -1117,7 +1094,7 @@ async function login() {
   }
 
   // ── MESSAGES ──
-  function addMessage(role, content) {
+  function addMessage(role, content, plainText=false,details='',restoring=false) {
     const welcome = document.getElementById('welcome');
     if (welcome) welcome.remove();
 
@@ -1137,7 +1114,8 @@ async function login() {
     const contentDiv = document.createElement('div');
     contentDiv.className = 'msg-content';
 
-    if (role === 'user') {
+    if (role === 'user'||plainText) {
+      contentDiv.style.whiteSpace='pre-wrap';
       contentDiv.textContent = content;
     } else {
       contentDiv.innerHTML = renderMarkdown(content);
@@ -1161,11 +1139,18 @@ async function login() {
       speak.onclick = () => speakText(content);
     }
 
+    if(details){
+      const panel=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('div');
+      title.textContent='Detalles técnicos';body.textContent=details;body.style.whiteSpace='pre-wrap';panel.append(title,body);contentDiv.append(panel);
+      const more=document.createElement('button');more.className='msg-action-btn';more.textContent='Copiar todo';more.onclick=()=>copyText(more,content+'\n\n'+details);actions.append(more);
+      const listen=document.createElement('button');listen.className='msg-action-btn';listen.textContent='Escuchar todo';listen.onclick=()=>speakText(content+'\n'+details);actions.append(listen);
+    }
+    if(role==='assistant'&&autoSpeak&&!restoring)speakText(content);
     row.appendChild(meta);
     row.appendChild(contentDiv);
     if (role === 'assistant') row.appendChild(actions);
     msgs.appendChild(row);
-    msgs.scrollTop = msgs.scrollHeight;
+    msgs.scrollTop = Math.min(msgs.scrollHeight,msgs.scrollTop+row.getBoundingClientRect().top-msgs.getBoundingClientRect().top);
 
     return content;
   }
@@ -1180,9 +1165,18 @@ async function login() {
 // Reemplaza TODA esa función por esta:
 // ============================================================
 async function sendMessage(prepareEdit = false) {
+    stopMic();stopTTS();
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
+    if(window.pendingFiles?.length&&document.getElementById('text-provider').value==='deepseek'){
+      addMessage('assistant','DeepSeek admite solo texto aquí. Cambia a Chat original para adjuntar imágenes o PDF.',true);return;
+    }
+    if(!window.pendingFiles?.length && window.studioRoute && await window.studioRoute(text,prepareEdit))return;
+    if (/^\/ingenier[ií]a(?:\s|$)/i.test(text)) {
+      document.getElementById('engineeringOpen').click();
+      return;
+    }
 
     const btn = document.getElementById('send-btn');
     btn.disabled  = true;
@@ -1203,8 +1197,6 @@ const input = document.getElementById('input');
       }
       return;
     }
-
-
 
     // ── ARCHIVOS PENDIENTES ───────────────────────────────
     let userMessageContent = null;
@@ -1313,7 +1305,7 @@ if (text.startsWith('/run ')) {
       return;
     }
 
-    
+
 if (text.startsWith('/reindex')) {
       const targetFilename = text.slice(9).trim();
       addMessage('assistant', '🔄 Indexando ' + (targetFilename || 'server.js') + '...');
@@ -1321,7 +1313,7 @@ if (text.startsWith('/reindex')) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
         body: JSON.stringify(targetFilename ? { filename: targetFilename } : {})
-        
+
     }).then(r => r.json()).then(data => {
         addMessage('assistant', data.ok ? '✅ Índice actualizado: ' + data.total + ' entradas en ' + (data.files ? data.files.length : 1) + ' archivos.' : '❌ Error: ' + data.error);
       }).catch(e => addMessage('assistant', '❌ Error: ' + e.message));
@@ -1329,7 +1321,139 @@ if (text.startsWith('/reindex')) {
       input.focus();
       return;
     }
-    
+
+    if (/^\/(?:factory|construir|construccion|demo human blueprint|plan nuevo)(?:\s|$)/i.test(text)) {
+      addMessage('assistant', 'La vista previa de Factory queda pendiente de integración. Puedes seguir usando Ingeniería.');
+      btn.disabled = false;
+      input.focus();
+      return;
+    }
+    const factoryCommand = text.toLowerCase();
+    if (['/factory probar', '/factory estado'].includes(factoryCommand)) {
+      try {
+        const response = await fetch('/v1/studio/factory/blueprint-check', {
+          method: factoryCommand === '/factory probar' ? 'POST' : 'GET',
+          headers: { 'x-studio-password': password }, cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('Factory no pudo iniciar o consultar la prueba.');
+        const result = await response.json();
+        const messages = {
+          idle: 'Escribe /factory probar para iniciar una prueba del Builder.',
+          running: 'Factory está generando Human Blueprint. Consulta el avance con /factory estado.',
+          compiled: 'Factory generó los archivos y esbuild comprobó las importaciones internas.\n' + (result.files || []).join('\n'),
+          failed: 'La prueba de Factory falló: ' + result.error
+        };
+        addMessage('assistant', messages[result.status]);
+        if (result.status === 'compiled') {
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.textContent = 'Abrir vista previa';
+          open.onclick = () => showFactoryPreview().catch(error => addMessage('assistant', error.message));
+          btn.parentElement.querySelector('[data-factory-preview]')?.remove();
+          open.dataset.factoryPreview = '';
+          btn.parentElement.append(open);
+        }
+      } catch (error) {
+        addMessage('assistant', 'Error: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
+    if (text.toLowerCase() === '/demo human blueprint') {
+      try {
+        const response = await fetch('/v1/studio/demos/human-blueprint', {
+          method: 'POST', headers: { 'x-studio-password': password }
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'No se pudo crear la demo.');
+        addMessage('assistant', 'Demo de Human Blueprint creada. Usa datos ficticios.');
+        const link = document.createElement('a');
+        link.href = data.path;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Abrir demo de Human Blueprint';
+        link.style.color = '#ddbf84';
+        btn.parentElement.appendChild(link);
+      } catch (error) {
+        addMessage('assistant', 'Error: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
+    if (['/construir', '/construccion'].includes(text.toLowerCase())) {
+      try {
+        await handleStudioBuild(text.toLowerCase() === '/construir');
+      } catch (error) {
+        addMessage('assistant', 'Error: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
+    if (text.toLowerCase() === 'hazlo') {
+      const task = pendingStudioEdit;
+      try {
+        if (!task || task.project !== currentProject) {
+          addMessage('assistant', 'Primero prepara un plan en este proyecto con /plan y describe el cambio.');
+          return;
+        }
+        pendingStudioEdit = null;
+        await handleSelfEdit(task.instruction, false, task.file);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
+    if (text.startsWith('/plan ')) {
+      pendingStudioEdit = null;
+      const project = currentProject;
+      const request = text.slice(6).trim();
+      const newProduct = /^nuevo(?:\s|$)/i.test(request);
+      const instruction = newProduct ? request.slice(5).trim() : request;
+      if (newProduct) pendingStudioBuild = null;
+      try {
+        const response = await fetch('/v1/studio/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+          body: JSON.stringify({ instruction, mode: newProduct ? 'new' : 'edit' })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'No se pudo generar el plan.');
+        if (newProduct) {
+          pendingStudioBuild = { id: crypto.randomUUID(), project, instruction, plan: data.plan };
+          addMessage('assistant', data.plan + '\n\nEscribe **/construir** para aprobar y generar una vista previa en Factory.');
+          return;
+        }
+        const evidence = data.evidence.map(item => item.file + ':' + item.line + ' · ' + item.symbol);
+        const target = data.target;
+        if (data.plan && target && currentProject === project) {
+          const scopedInstruction = 'En la función ' + target.symbol + ': ' + instruction;
+          pendingStudioEdit = { project, file: target.file, instruction: scopedInstruction };
+        }
+        addMessage('assistant', data.plan
+          ? data.plan + '\n\n**Referencias del código**\n' + evidence.join('\n') +
+            (pendingStudioEdit ? '\n\n**Primera edición propuesta:** ' + target.file + ' · ' + target.symbol +
+              '\nEscribe **hazlo** para que Studio intente ese cambio en la rama de revisión.' : '')
+          : 'Revisé ' + data.filesScanned + ' archivos y no encontré referencias claras. Describe la pantalla o función que quieres cambiar.');
+      } catch (error) {
+        addMessage('assistant', 'Error: ' + error.message);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+      return;
+    }
+
     // ── COMANDO ESPECIAL: /edit ───────────────────────────
     // Si el mensaje empieza con /edit aplica self-edit
     // Ejemplo: /edit agrega la regla fundamental en masterPlannerAgent
@@ -1353,8 +1477,9 @@ if (text.startsWith('/reindex')) {
     }
 
     // ── CHAT NORMAL ───────────────────────────────────────
+    const deepChat=byId('text-provider').value==='deepseek'||(byId('text-provider').value==='auto'&&!userMessageContent);
     const projectCtx = projectContexts[currentProject] || '';
-    history.push({
+    if(!deepChat)history.push({
       role:    'user',
       content: userMessageContent || `[PROYECTO: ${currentProject}]\n${projectCtx}\n\n${text}`
     });
@@ -1363,23 +1488,23 @@ if (text.startsWith('/reindex')) {
     stopTTS();
 
     try {
-      const res = await fetch('/api/studio/chat', {
+      const res = await fetch(deepChat?'/v1/os-brain/engineering/chat':'/api/studio/chat', {
         method:  'POST',
         headers: {
 'Content-Type':      'application/json',
           'x-studio-password': password
 },
-        body: JSON.stringify({ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
+        body: JSON.stringify(deepChat?{text,prior:deepHistory.slice(-6)}:{ messages: history.slice(-12), sessionId: window.studioSessionId, project: currentProject })
       });
 
       const data = await res.json();
       document.getElementById('typing-indicator').style.display = 'none';
 
       if (data.reply) {
-        history.push({ role: 'assistant', content: data.reply });
-        addMessage('assistant', data.reply);
+        if(deepChat)deepHistory.push({role:'user',content:text},{role:'assistant',content:data.reply});
+        else history.push({ role: 'assistant', content: data.reply });
+        addMessage('assistant',data.reply,deepChat,deepChat?'Proveedor · DeepSeek':'Proveedor · Anthropic');
         saveToMemory('conversation', 'TÚ: ' + text + '\nURUS: ' + data.reply, { project: currentProject });
-        const wordCount = data.reply.split(' ').length; const hasCode = data.reply.includes('```'); if (autoSpeak && wordCount < 80 && !hasCode) speakText(data.reply);
       } else {
         addMessage('assistant', 'Error: ' + (data.error || 'Sin respuesta'));
       }
@@ -1392,6 +1517,52 @@ if (text.startsWith('/reindex')) {
     btn.disabled = false;
     input.focus();
   }
+let pendingStudioEdit = null;
+let pendingStudioBuild = null;
+const studioBuildEndpoint = '/v1/studio/factory/builds';
+
+async function handleStudioBuild(approve) {
+  const key = 'studio-build:' + currentProject;
+  let id = sessionStorage.getItem(key);
+  if (approve) {
+    const draft = pendingStudioBuild;
+    if (!draft || draft.project !== currentProject) {
+      addMessage('assistant', 'Primero prepara un plan en este proyecto con **/plan nuevo**.');
+      return;
+    }
+    const response = await fetch(studioBuildEndpoint, {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
+      body: JSON.stringify({ id: draft.id, instruction: draft.instruction, plan: draft.plan })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(result.error || 'Factory no pudo aceptar el plan.');
+    id = result.id;
+    sessionStorage.setItem(key, id);
+    pendingStudioBuild = null;
+  }
+  if (!id) {
+    addMessage('assistant', 'Este proyecto todavía no tiene una construcción.');
+    return;
+  }
+  const response = await fetch(studioBuildEndpoint + '/' + encodeURIComponent(id), {
+    headers: { 'x-studio-password': password }, cache: 'no-store'
+  });
+  const { status, error } = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(error || 'Factory no pudo consultar el avance.');
+  if (status === 'ready') {
+    await showFactoryPreview(id);
+    return;
+  }
+  const messages = {
+    planning: 'Factory está preparando las pantallas. Consulta el avance con **/construccion**.',
+    building: 'Factory está generando y compilando el código. Consulta el avance con **/construccion**.',
+    plan_failed: 'Factory no pudo preparar las pantallas.',
+    build_failed: 'Factory no pudo generar una vista previa que compile.',
+    timed_out: 'Factory dejó de reportar avances. Prepara un plan nuevo para reintentar.'
+  };
+  addMessage('assistant', messages[status] || 'Factory devolvió un estado desconocido.');
+}
 async function handleSelfEdit(instruction, previewOnly, targetFile) {
     const proposalProject = currentProject;
     console.log('[handleSelfEdit] instruction:', instruction, '| previewOnly:', previewOnly);
@@ -1515,8 +1686,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
           };
           panel.append(saveIdea, approve, status);
           review.replaceChildren(panel);
-          document.getElementById('studio-review-toggle').hidden = false;
-          setStudioReviewOpen(true);
+          document.getElementById('studio-review-empty').hidden = true;
         } else if (!data.branch) {
           addMessage('assistant', 'El servidor recibió la edición, pero no informó la rama de destino. Revisa el commit en GitHub.');
         } else {
@@ -1548,6 +1718,93 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
       addMessage('assistant', `❌ Error de conexión: ${err.message}`);
     }
   }
+  async function showFactoryPreview(buildId) {
+    const endpoint = buildId
+      ? studioBuildEndpoint + '/' + encodeURIComponent(buildId) + '/preview'
+      : '/v1/studio/factory/blueprint-preview';
+    const preview = await fetch(endpoint, {
+      headers: { 'x-studio-password': password }, cache: 'no-store'
+    });
+    if (!preview.ok) throw new Error('No hay una vista previa disponible.');
+    const { html } = await preview.json();
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'position:fixed;inset:0;margin:auto;width:min(1100px,96vw);max-height:92vh;padding:16px;color:#eee;background:#181818;border:1px solid #555;border-radius:12px';
+    const close = document.createElement('button');
+    close.textContent = 'Cerrar';
+    close.onclick = () => dialog.close();
+    const frame = document.createElement('iframe');
+    frame.title = buildId ? 'Vista previa de Factory' : 'Vista previa generada de Human Blueprint';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.style.cssText = 'display:block;width:100%;height:72vh;border:0;margin-top:12px';
+    const handleDecision = async event => {
+      const data = event.data;
+      if (event.source !== frame.contentWindow || event.origin !== 'null' ||
+          data?.type !== 'blueprint-decision-request' || !Number.isSafeInteger(data.id) ||
+          !['GET', 'PUT'].includes(data.method)) return;
+      const reply = { type: 'blueprint-decision-result', id: data.id };
+      try {
+        const options = { method: data.method, cache: 'no-store',
+          headers: { 'x-studio-password': password }, signal: AbortSignal.timeout(12000) };
+        if (data.method === 'PUT') {
+          const keys = ['title', 'context', 'hypothesis', 'action', 'outcome'];
+          if (!keys.every(key => typeof data.decision?.[key] === 'string' && data.decision[key].length <= 2500)) {
+            throw new Error('La pantalla generada envió un registro inválido.');
+          }
+          options.headers['Content-Type'] = 'application/json';
+          options.body = JSON.stringify(Object.fromEntries(keys.map(key => [key, data.decision[key]])));
+        }
+        const response = await fetch('/v1/studio/factory/blueprint-decision', options);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
+        Object.assign(reply, { ok: true, decision: result.decision });
+      } catch (error) {
+        Object.assign(reply, { ok: false, error: error.message });
+      }
+      frame.contentWindow?.postMessage(reply, '*');
+    };
+    if (!buildId) window.addEventListener('message', handleDecision);
+    frame.srcdoc = html;
+    dialog.append(close, frame);
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => {
+      window.removeEventListener('message', handleDecision);
+      dialog.remove();
+    }, { once: true });
+    dialog.showModal();
+  }
+
+  async function runFactoryPreview() {
+    const button = document.getElementById('factory-preview-btn');
+    const endpoint = '/v1/studio/factory/blueprint-check';
+    const request = async method => {
+      const response = await fetch(endpoint, {
+        method, headers: { 'x-studio-password': password }, cache: 'no-store',
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) throw new Error('Factory respondió con HTTP ' + response.status + '.');
+      return response.json();
+    };
+    button.disabled = true;
+    button.textContent = 'Consultando Factory…';
+    try {
+      let result = await request('GET');
+      if (result.status === 'idle' || result.status === 'failed') result = await request('POST');
+      for (let i = 0; result.status === 'running' && i < 96; i++) {
+        button.textContent = 'Generando Human Blueprint…';
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        result = await request('GET');
+      }
+      if (result.status === 'compiled') await showFactoryPreview();
+      else if (result.status === 'failed') addMessage('assistant', 'Factory falló: ' + result.error);
+      else addMessage('assistant', 'Factory sigue generando. Puedes volver a pulsar el botón para consultar el avance.');
+    } catch (error) {
+      addMessage('assistant', 'Error al abrir Human Blueprint: ' + error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Probar Human Blueprint';
+    }
+  }
+
   function quickSend(text) {
     document.getElementById('input').value = text;
     document.getElementById('input').focus();
@@ -1566,138 +1823,103 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
   }
 
   // ── COPY ──
-  function copyCode(btn) {
-    const code = btn.nextElementSibling.textContent;
-    navigator.clipboard.writeText(code).then(() => {
-      btn.textContent = '✓ COPIADO';
-      setTimeout(() => btn.textContent = 'COPIAR', 2000);
-});
-  }
-
-  function copyText(btn, text) {
-    navigator.clipboard.writeText(text).then(() => {
-      const orig = btn.innerHTML;
-      btn.innerHTML = '✓ Copiado';
-      setTimeout(() => btn.innerHTML = orig, 2000);
-    });
-  }
-
-  // ── TTS ──
-async function speakText(text) {
-    stopTTS();
-    showNotif('🔊 Generando audio...');
-    const clean = text.replace(/```[\s\S]*?```/g, 'bloque de código.').replace(/`[^`]+`/g, '').replace(/#{1,3} /g, '').replace(/\*\*/g, '').replace(/\*/g, '').replace(/\[|\]/g, '').trim();
-    if (!clean || clean.length < 5) return;
-    try {
-      const res = await fetch('/v1/studio/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-studio-password': password },
-        body: JSON.stringify({ text: clean.slice(0, 4000) })
-      });
-      if (!res.ok) { showNotif('❌ Error generando audio'); return; }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onended = () => {
-        document.getElementById('tts-bar').classList.remove('visible');
-        URL.revokeObjectURL(url);
-      };
-      document.getElementById('tts-bar').classList.add('visible');
-      document.getElementById('tts-label').textContent = 'URUS hablando...';
-      audio.play();
-    } catch(e) {
-      console.log('TTS failed:', e.message);
-      showNotif('❌ Error generando audio');
+  function copyCode(btn){return copyText(btn,btn.nextElementSibling.textContent)}
+  async function copyText(btn,text){
+    try{await navigator.clipboard.writeText(text)}
+    catch{
+      const field=document.createElement('textarea');field.value=text;field.readOnly=true;
+      field.style.cssText='position:fixed;left:10%;bottom:20%;width:80%;z-index:99999';
+      document.body.append(field);field.select();
+      let ok=false;try{ok=document.execCommand('copy')}catch{}
+      if(!ok){showNotif('Texto seleccionado. Pulsa Cmd+C o Ctrl+C.');field.onblur=()=>field.remove();return}
+      field.remove()
     }
+    const old=btn.innerHTML;btn.disabled=true;btn.textContent='✓ Copiado';
+    setTimeout(()=>{btn.innerHTML=old;btn.disabled=false},1500)
   }
-
-  function stopTTS() {
-    window.speechSynthesis.cancel();
-    document.getElementById('tts-bar').classList.remove('visible');
-    currentUtterance = null;
+  const byId=id=>document.getElementById(id);
+  let speechId=0,paused=false,advance=null,dictButton=null;
+  function stopTTS(){
+   speechId++;paused=false;advance=null;currentUtterance=null;
+   window.speechSynthesis?.cancel();byId('tts-bar').classList.remove('visible');byId('pause-voice').textContent='Pausar'
   }
-
-  function toggleAutoSpeak() {
-    autoSpeak = !autoSpeak;
-    const btn = document.getElementById('autospeak-btn');
-    btn.classList.toggle('active', autoSpeak);
-    showNotif(autoSpeak ? 'Auto-voz activada' : 'Auto-voz desactivada');
+  function pauseVoice(){
+   if(!currentUtterance&&!advance)return;
+   paused=!paused;byId('pause-voice').textContent=paused?'Continuar':'Pausar';
+   if(paused)speechSynthesis.pause();
+   else{speechSynthesis.resume();if(advance){const next=advance;advance=null;next()}}
   }
-
-  // ── VOICE INPUT ──
-  function toggleMic() {
-    if (isRecording) {
-      stopMic();
-    } else {
-      startMic();
-    }
-  }
-
-  function startMic() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      showNotif('Tu navegador no soporta reconocimiento de voz');
-      return;
-    }
-
-    recognition = new SpeechRecognition();
-    recognition.lang = 'es-PR';
-    recognition.continuous = false;
-    recognition.interimResults = true;
-
-    recognition.onstart = () => {
-      isRecording = true;
-      document.getElementById('mic-btn').classList.add('recording');
-      document.getElementById('mic-btn').innerHTML = `
-        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><circle cx="12" cy="12" r="8"/></svg>
-        Grabando...`;
+  function speakText(text){
+   stopMic();stopTTS();
+   const synth=window.speechSynthesis;
+   if(!synth||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no tiene lectura de voz. Prueba Chrome o Safari.');
+   const pieces=String(text).replace(/[`*#]/g,'').replace(/\s+/g,' ').trim().match(/.{1,180}(?:[.?!;]\s+|\s+|$)|.{1,180}/gu)||[];
+   if(!pieces.length)return;
+   const id=speechId;let i=0;
+   byId('tts-bar').classList.add('visible');
+   function next(retry=false){
+    if(id!==speechId)return;
+    if(paused){advance=()=>next(retry);return}
+    if(i===pieces.length)return stopTTS();
+    const u=currentUtterance=new SpeechSynthesisUtterance(pieces[i]);
+    const voices=synth.getVoices().filter(v=>/^es/i.test(v.lang));
+    if(!retry){u.voice=voices.find(v=>v.localService&&v.lang==='es-PR')||voices.find(v=>v.localService)||voices[0]||null;u.lang=u.voice?.lang||'es-ES'}
+    byId('tts-label').textContent='URUS · '+(i+1)+' de '+pieces.length;
+    u.onend=()=>{if(id===speechId&&currentUtterance===u){i++;next()}};
+    u.onerror=e=>{
+     if(id!==speechId||currentUtterance!==u)return;
+     if(!retry&&e.error!=='not-allowed')return next(true);
+     stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
     };
-
-    recognition.onresult = (e) => {
-      const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
-      document.getElementById('input').value = transcript;
-      updateCount();
-    };
-
-    recognition.onend = () => {
-      stopMic();
-      const text = document.getElementById('input').value.trim();
-      if (text) sendMessage();
-    };
-
-    recognition.onerror = () => stopMic();
-
-    recognition.start();
+    try{synth.resume();synth.speak(u)}catch{u.onerror({})}
+   }
+   next()
   }
-
-  function stopMic() {
-    isRecording = false;
-    if (recognition) { try { recognition.stop(); } catch(e){} }
-    const btn = document.getElementById('mic-btn');
-    btn.classList.remove('recording');
-    btn.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-        <line x1="12" y1="19" x2="12" y2="23"/>
-<line x1="8" y1="23" x2="16" y2="23"/>
-      </svg>
-      Hablar`;
+  function setVoice(on){
+   autoSpeak=on;const b=byId('autospeak-btn');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.textContent=on?'Auto-voz activa':'Auto-voz';
+   try{localStorage.setItem('studio-read',on?'1':'0')}catch{}
   }
-
+  function toggleAutoSpeak(){
+   setVoice(!autoSpeak);
+   if(!autoSpeak)stopTTS();else speakText('Lectura automática activada.');
+   showNotif(autoSpeak?'Leeré cada respuesta nueva.':'Lectura automática desactivada.')
+  }
+  try{setVoice(localStorage.getItem('studio-read')==='1')}catch{}
+  function stopMic(){
+   const r=recognition;recognition=null;isRecording=false;
+   if(dictButton){dictButton.classList.remove('recording');dictButton.innerHTML=dictButton.dataset.original;dictButton=null}
+   if(r)try{r.stop()}catch{}
+  }
+  function toggleMic(field=byId('input'),button=byId('mic-btn')){
+   if(recognition)return stopMic();
+   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!R)return showNotif('Dictado no disponible. Usa el micrófono del teclado.');
+   stopTTS();
+   const r=recognition=new R(),prefix=field.value.trimEnd();
+   dictButton=button;button.dataset.original=button.innerHTML;button.classList.add('recording');button.textContent='Detener dictado';
+   isRecording=true;r.lang='es-PR';r.continuous=true;r.interimResults=true;
+   r.onresult=e=>{
+    if(recognition!==r)return;
+    field.value=[prefix,...Array.from(e.results,v=>v[0].transcript.trim())].filter(Boolean).join(' ');
+    field.dispatchEvent(new Event('input',{bubbles:true}));updateCount()
+   };
+   r.onerror=e=>{if(recognition===r){stopMic();showNotif(({'not-allowed':'Autoriza el micrófono en el navegador.','audio-capture':'No se detectó el micrófono.','no-speech':'No se detectó voz.',network:'Dictado sin conexión.'})[e.error]||'Se interrumpió el dictado.')}};
+   r.onend=()=>{if(recognition===r){stopMic();field.focus();showNotif('Revisa lo dictado antes de enviar.')}};
+   try{r.start()}catch{stopMic();showNotif('No se pudo abrir el micrófono.')}
+  }
   // ── NOTIF ──
   function showNotif(msg) {
     const n = document.getElementById('notif');
     n.textContent = msg;
     n.classList.add('show');
-    setTimeout(() => n.classList.remove('show'), 2500);
+    setTimeout(() => n.classList.remove('show'), 5000);
   }
 
-  
-  
+
+
   // Preload voices
-  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
- 
+  if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+
 function handleFileDrop(event) {
   event.preventDefault();
   event.currentTarget.style.borderColor = 'var(--border2)';
@@ -1753,6 +1975,6 @@ function renderPendingFiles() {
 }
 
 </script>
+<script src="engineering.js?v=11"></script>
 </body>
 </html>
-

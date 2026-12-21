@@ -7907,6 +7907,28 @@ app.post('/v1/studio/tts', studioAuth, async (req, res) => {
   }
 });
 
+app.post('/v1/studio/plan', studioAuth, async (req, res) => {
+  const instruction = req.body?.instruction;
+  if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 12000) {
+    return res.status(400).json({ ok: false, error: 'Escribe una idea de hasta 12,000 caracteres.' });
+  }
+
+  try {
+    const { planStudioTask, planStudioProduct } = require('./services/studio-orchestrator');
+    const planner = req.body.mode === 'new' ? planStudioProduct : planStudioTask;
+    const result = await planner(instruction.trim(), async (systemPrompt, userPrompt) => {
+      const response = await callAnthropicDirect(systemPrompt, userPrompt, 1600);
+      const plan = response.content.filter(part => part.type === 'text').map(part => part.text).join('\n').trim();
+      if (!plan) throw new Error('Studio recibió un plan vacío');
+      return plan;
+    });
+    return res.json({ ok: true, ...result });
+  } catch (error) {
+    console.error('[Studio Plan]', error.message);
+    return res.status(500).json({ ok: false, error: 'Studio no pudo preparar el plan.' });
+  }
+});
+
 app.post('/api/studio/chat', studioAuth, async (req, res) => {
   try {
     const { messages, project } = req.body;

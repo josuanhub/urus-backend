@@ -73,6 +73,8 @@ module.exports = function osRouter({ pool, openai }) {
   // Reveal protects its own admin routes and exposes the pixel and opt-out endpoints.
   router.use('/reveal', require('./reveal.routes')({ pool }));
   router.use(require('./studio-auth'));
+  // Los encargos de ingeniería tienen su propio ciclo de vida, independiente de os_runs.
+  require('../services/studio-engineering').mount(router, pool, generateFactoryText);
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.
   router.use(async (req, res, next) => {
