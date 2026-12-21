@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Selección de interfaz por etiqueta
+
+studio/integracion-04 @ 061440b648135ff2309f5a1a1910a57d28465f9a · Railway studio-pruebas fe6c8920-7241-455f-bddc-9083c7bee9a1 SUCCESS. 45 pruebas locales, incluida selección y revisión con modelo simulado. Salud de arranque 061440b64 OK. Pendiente probar generación real del borrador con DeepSeek. Botón y producción intactos.
+
+---
+
 # Studio · 21 diciembre 2026 · Indicador validado visualmente en pruebas
 
 Captura del fundador de las 14:35 en studio-pruebas. Barra visible, rama studio/integracion-04, GitHub y Railway coinciden en d791942ef, lecturas de GitHub y BD visibles. Historial remoto pendiente. Próxima prueba de autonomía con una propuesta pequeña sin publicar. Producción intacta.
