@@ -1,3 +1,7 @@
+# Validación en pruebas · fff4fbf1f
+
+Railway SUCCESS. /studio-live-health confirmó 11 controles, db, ai, replay, repository y feature ok. GitHub lee otra revisión por diseño. Tras recargar e iniciar sesión se recuperaron el informe compuesto anterior y la consulta de registros de GENERAL. Nueva consulta de capacidades y Railway confirmó versión, nueve perfiles, 11 controles y alternativa local, 8 eventos y 2 controles sin bloqueos. Pendiente STUDIO_RAILWAY_PROJECT_TOKEN de studio-pruebas en lucid-consideration. Verificar origen remoto real con botón Railway tras configuración y confirmar que la revisión sigue activa. No publicar en producción.
+
 # Studio 1.1 · revisión fff4fbf1f · 21 diciembre 2026
 
 Seis archivos comprobados contra GitHub. Controles de arranque y resultados de herramientas en el contexto del modelo, consulta de registros con alternativa local e independencia de GitHub, conservación de hasta 20000 caracteres por mensaje en los ocho turnos de la pestaña. No implica persistencia entre dispositivos. 61/61 en Node 18 y 24. Chromium local con servicios simulados comprobó recarga, aislamiento y limpieza. Railway remoto con respuestas simuladas, sin token disponible en lucid-consideration. No crear credenciales sin permiso. Despliegue de pruebas 9f839d14-ee4b-419f-ad39-234adcf01a3c solicitado. Producción intacta.
