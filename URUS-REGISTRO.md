@@ -1,3 +1,7 @@
+# Railway · 21 diciembre 2026 · comprobación parcial
+
+Variable STUDIO_RAILWAY_PROJECT_TOKEN presente en lucid-consideration / studio-pruebas. Al aplicar configuración volvió 26023b001. Restaurado fff4fbf1f mediante edbdd6e2-a63a-4832-8f16-14b03a2ef1a4 SUCCESS. Salud pública con 11 controles, IA, BD y replay ok. No se autorizó la nueva sesión privada. Falta verificar origen remoto con el botón Railway. La rama habitual no cambió. Producción intacta.
+
 # Validación en pruebas · fff4fbf1f
 
 Railway SUCCESS. /studio-live-health confirmó 11 controles, db, ai, replay, repository y feature ok. GitHub lee otra revisión por diseño. Tras recargar e iniciar sesión se recuperaron el informe compuesto anterior y la consulta de registros de GENERAL. Nueva consulta de capacidades y Railway confirmó versión, nueve perfiles, 11 controles y alternativa local, 8 eventos y 2 controles sin bloqueos. Pendiente STUDIO_RAILWAY_PROJECT_TOKEN de studio-pruebas en lucid-consideration. Verificar origen remoto real con botón Railway tras configuración y confirmar que la revisión sigue activa. No publicar en producción.
