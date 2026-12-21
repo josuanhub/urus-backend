@@ -3,7 +3,12 @@
 Rama studio/revision-coordinacion-compuesta-20261221 desde 67b5f3b. Registro limitado a esta rama. Consultar también el relevo de studio/pruebas sobre Studio 1.0.
 
 - 5f2d30e · parche revisado de coordinación. Suite original test/studio-engineering.test.cjs con QuickJS 0.32.0 y Node 24.24.0, 43/43 antes y después. Se añaden seis casos aprobados en test/studio-coordination.test.cjs con proveedor y repositorio simulados. Sin despliegues.
-- Pendientes de revisión local: evidencia parcial, memoria, perfiles y registros. Validación en entorno de pruebas pendiente.
+- b374377 · primeras regresiones. d2ab951 y 5604349 · indicadores independientes de objetivos, versión del despliegue separada de la rama de trabajo, estado de perfiles y evidencia parcial cuando falla GitHub o se agota el presupuesto. Se mantiene aprobación humana. La coordinación depende de los indicadores del modelo.
+- cffbdff y 117ca49 · identificación del historial recuperado y descarte de respuestas tardías al cambiar de proyecto o limpiar. aa10c1e · regresiones ampliadas.
+- 190fc96 · solo la consulta de /v1/studio/conversations/last en server.js. En PGlite temporal la misma sesión devolvía mensajes de A y B para ambos proyectos. Ahora devuelve solo A para A, B para B y nada para C. 078d79b · prueba del filtro y conservación de studioAuth.
+- Resultado local sobre copia selectiva de la rama: node --test test/studio-engineering.test.cjs test/studio-coordination.test.cjs, 58/58 sin omisiones en Node 18.20.8 y 24.24.0 (43 originales y 15 nuevas). QuickJS 0.32.0. Chromium local con HTTP simulado: 320, 375, 768, 1024 y 1440 px sin desbordamiento horizontal de página, cambio de proyecto y limpieza durante carga. Sin alteraciones de credenciales, gobernanza, producción o despliegues.
+- Se probó la carga de nueve perfiles sintéticos y el contrato de ejecución. No se amplió la lista de perfiles autorizados por la estrategia. Registros de Railway con transporte simulado y alternativa local. No se verificaron conexiones reales de esta versión.
+- Siguiente paso bajo autorización específica de despliegue: validar esta revisión en entorno aislado con sesión autenticada, modelo real, perfiles configurados, lectura de GitHub y registros remotos de Railway. Repetir el encargo compuesto del relevo sin modificar Business Scan, verificar fuentes y versión, recargar y comprobar RUN, GOVERN, REPLAY y AUDIT. No fusionar ni publicar.
 
 ---
 
