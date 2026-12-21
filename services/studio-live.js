@@ -25,8 +25,8 @@ async function probeAI(){
    if(!names.includes(model))model=names.find(x=>/flash/i.test(x))||names.find(x=>/chat/i.test(x))||model;
   }
  }catch{}
- const proof=await orchestrate({input:{mode:'auto',goal:'Hola, responde solo con la palabra LISTO. Es una conversación sin herramientas.',limit:1},guard:async()=>{},event:async()=>{},generate});
- state.ai=/listo/i.test(proof.plan)?'ok':'unconfirmed';
+ const proof=await orchestrate({repo:git(),input:{mode:'auto',goal:'Studio, dime cuáles son tus capacidades y todo lo que puedes hacer',limit:1},guard:async()=>{},event:async()=>{},generate});
+ state.ai=proof.plan.includes('Leí services/studio-timeline.js')?'ok':'unconfirmed';
 }
 async function start(router){
  if(!staging)return;
@@ -80,5 +80,19 @@ module.exports.verify=async function(port){
   const {id}=await call('/tests',{task:'trazabilidad'});
   const result=await call('/jobs/'+id);
   state.replay=result.state==='diagnosed'&&result.events.length>1?'ok':'failed';
+  if(!result.events.length)return;
+  verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
+
+async function verifyRouting(){
+ const dialog=require('./studio-dialog');
+ for(const [name,goal] of [
+ ['repository','Audita el repositorio de URUS. Explícame su arquitectura, sus componentes principales, las dependencias entre ellos y qué problemas de integración encuentras. No modifiques nada.'],
+ ['feature','Investiga cómo está implementado Business Scan dentro de URUS Brain. Identifica sus archivos, rutas, conexiones y posibles razones por las que dejó de aparecer en la navegación. Presenta evidencia y un plan de recuperación sin modificar código.']]){
+  try{
+   const choice=await dialog.coordinate({goal,generate,event:async()=>{},guard:async()=>{}});
+   state[name]=choice.action==='explain'&&choice.scope===name?'ok':'unconfirmed';
+  }catch{state[name]='failed'}
+ }
+}

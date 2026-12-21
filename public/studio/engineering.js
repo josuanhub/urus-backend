@@ -258,6 +258,7 @@ function reportJob(){
  if(job.state==='diagnosed'){
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
+  if(p.sources?.length)t+='\n\nFuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · ');
   detail=[...parts,...p.evidence].join('\n');
  }
  const model=job.events.find(e=>e.action==='Modelo');

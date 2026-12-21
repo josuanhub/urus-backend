@@ -259,3 +259,18 @@ test('cinco consultas cubren coordinación y una corrección revisada sin aproba
  }});
  assert.equal(n,5);assert.equal(out.rationale,'Incluye la hora');
 });
+test('Studio acredita sus capacidades con una lectura real del adaptador o informa el fallo',async()=>{
+ for(const fail of [true,false]){
+  const out=await orchestrate({input:{goal:'Dime cuáles son tus capacidades',mode:'auto'},guard:async()=>{},event:async()=>{},repo:{catalog:async()=>({sha:'abcdef01234',files:[],readable:['services/studio-timeline.js']}),read:async()=>{if(fail)throw Error();return 'source'}},generate:async(p,n,ids)=>{assert.deepEqual(ids,[]);return '{"action":"capabilities"}'}});
+  assert.match(out.plan,fail?/No pude completar/:/abcdef012/);
+ }
+});
+test('Auditoría general y Business Scan incluyen navegación, fuentes y revisión',async()=>{
+ const atlas=require('../services/studio-atlas');
+ const files=['public/brain/index.html','public/brain/app.js','urus-core/routes.js','services/brain-factory.js','urus-core/master.js','urus-core/scan.js','public/brain/scan.js','public/studio/index.html'];
+ const index={sha:'abc',files:files.map(p=>atlas.indexFile(p,'\nfunction businessScan(){}')),editable:files,total:files.length,links:[],skipped:[],unresolved:[]};
+ for(const scope of ['repository','feature']){
+ const out=await orchestrate({input:{mode:'auto',goal:scope==='feature'?'Investiga Business Scan sin modificar código':'Audita el repositorio de URUS. No modifiques nada.',paths:[],limit:4,atlas:async()=>index},guard:async()=>{},event:async()=>{},repo:{catalog:async()=>({sha:'abc',files,readable:files}),read:async()=>'\nfunction businessScan(){}'},generate:async p=>p.startsWith('COORDINAR')?JSON.stringify({action:'explain',scope,terms:['scan']}):'Informe'});
+ assert(out.sources.includes('public/brain/index.html:L2'));assert(out.sources.includes('urus-core/routes.js:L2'));assert(out.sources.includes(scope==='feature'?'urus-core/scan.js:L2':'services/brain-factory.js:L2'));assert.equal(out.base,'abc');
+ }
+});
