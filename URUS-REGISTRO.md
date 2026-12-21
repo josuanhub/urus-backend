@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Ciclo supervisado completado en pruebas
+
+Integrado 83af0cb7f en studio/integracion-04 y desplegado en studio-pruebas. Solo cambió la etiqueta a «Limpiar conversación». El test dependía del texto anterior, se aisló en 6d56198feb403a662c92598d5eeb65b722c36fd8. Railway 32b67dc8-cb7c-4e7e-af38-52cd4603bbee SUCCESS. HTML servido idéntico al aprobado. 45/45 pruebas locales y clic con mensaje ficticio correctos. Salud 6d56198fe OK. Generación y escritura por Studio con aprobación humana, integración y despliegue por Codex. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Escritura supervisada verificada
 
 Tras aprobación humana, studio/revision-25a85df1-6835-45e2-9e29-938bceebbe3f @ 83af0cb7f4fe43c079479c4415cfce4ab89de7a7. GitHub confirma un commit sobre 061440b64 y solo el texto de public/studio/index.html L825. Prueba local de clearChat con mensaje ficticio y seis anchos correcta. Pendiente autorización para integrar y desplegar en pruebas. Sin cambios en producción.
