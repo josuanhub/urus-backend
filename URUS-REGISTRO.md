@@ -1,3 +1,15 @@
+# RELEVO VIGENTE · Studio 1.1 · 21 diciembre 2026
+
+Leer este registro completo desde studio/revision-coordinacion-compuesta-20261221. Fuente de continuidad técnica en GitHub. No se ha verificado una copia completa de esta bitácora en PostgreSQL.
+
+Última comprobación: main 8a230b54fa87145b1c62cd7634b62479334302c2, candidata e441aaa863a680a4e7ef30c7d7e05382f86e532d accesible, un commit por delante, ocho archivos. No fusionar la rama de revisión. En pruebas se validó fff4fbf1f con nueve perfiles y registros remotos. La candidata consolidada con protecciones de producción pasó pruebas locales, no se ha publicado. No confundir ambos resultados.
+
+Próximo paso: confirmar con Josuán si autoriza el respaldo nuevo de Postgres y la publicación en producción. El mensaje «antes de hacerlo» pide guardar el relevo primero y deja la continuación abierta. No se ha creado respaldo nuevo ni modificado producción. El último respaldo observado era del 12 de diciembre. Verificar estado actual antes de actuar. Producción carecía de perfiles personalizados y token remoto. Acordar alcance y no trasladar credenciales de pruebas.
+
+Con autorización, comprobar respaldo y versión previa recuperables, revalidar candidata y padre, publicar únicamente el cambio verificado sin forzar. Verificar despliegue, acceso, aislamiento, IA, historial, RUN/GOVERN/REPLAY/AUDIT y registrar resultados. Evitar repetir trabajo validado si los archivos siguen iguales. Responder breve para ahorrar créditos.
+
+---
+
 # Candidata Studio 1.1 · preparada para autorización
 
 Commit de GitHub e441aaa863a680a4e7ef30c7d7e05382f86e532d creado sin mover ramas, árbol 6c8faacaa01781b65882a3f2c9f3d0a999b8fd5c, padre 8a230b54fa87145b1c62cd7634b62479334302c2. Comparación contra main: un commit, solo los ocho archivos previstos. Verificados los ocho blobs remotos. El commit sin rama puede caducar, conservar la receta inferior. Se repitieron 62/62 pruebas en Node 18 y 24 y ensayo aislado 1.0 → 1.1 → 1.0 con replay correcto.
