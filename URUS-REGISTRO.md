@@ -1,3 +1,7 @@
+# 21 diciembre 2026 · Lectura remota confirmada en pruebas
+
+La captura de Josuán a las 17:12 confirma que Studio consultó Railway · despliegue actual (fff4fbf1f), revisó 28 líneas sin llamar al modelo y mostró el evento Servicio iniciado a las 21:07:13.218 UTC. Queda cerrado el pendiente de acceso remoto para este despliegue. Solo se muestran eventos reconocidos. GitHub sigue leyendo studio/integracion-04 @ 26023b001. Verificar la revisión activa tras futuros cambios de configuración. Sin cambios en producción.
+
 # Railway · 21 diciembre 2026 · comprobación parcial
 
 Variable STUDIO_RAILWAY_PROJECT_TOKEN presente en lucid-consideration / studio-pruebas. Al aplicar configuración volvió 26023b001. Restaurado fff4fbf1f mediante edbdd6e2-a63a-4832-8f16-14b03a2ef1a4 SUCCESS. Salud pública con 11 controles, IA, BD y replay ok. No se autorizó la nueva sesión privada. Falta verificar origen remoto con el botón Railway. La rama habitual no cambió. Producción intacta.
