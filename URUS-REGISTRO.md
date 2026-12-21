@@ -1,3 +1,25 @@
+# Estado actual · 21 diciembre 2026 · 04B · Studio en pruebas
+
+[Studio integrado](https://lucid-consideration-studio-pruebas.up.railway.app/studio/) · rama studio/integracion-04 · 5bf212c18c509e00e8dca1bb33247600e112ab3c · despliegue puntual 947e69ac-e73b-4c9f-8ca7-c80069557674 en dynamic-spirit / studio-pruebas / lucid-consideration. Base anterior f71bcbb. Conexión automática de Railway sin cambiar, una publicación futura desde fix/studio-factory-market-fb79175 puede sustituir esta versión. El otro enlace brain-qa sigue siendo simulación.
+
+Evidencia de arranque en /studio-live-health · IA real respondió al mensaje de control, catálogo y lectura de un archivo GitHub en la revisión desplegada, perfiles cargados, 11 comprobaciones, esquema studio_integration en postgres-zo5c, prueba autenticada de trazabilidad y relectura de eventos correcta. 34 pruebas locales aprobadas. Pantalla de acceso confirmada. No se modificó la contraseña. Las escrituras antiguas de Studio se bloquean en favor de ramas de revisión.
+
+Pendiente antes de producción · flujo real de propuesta, revisión y aprobación sobre un cambio elegido, comprobar persistencia tras reinicio, validar Mi Día en línea y adaptar la configuración a producción. Esta versión se limita al servicio de pruebas y no debe promoverse directamente. Historial Railway remoto sin token específico, quedan eventos locales. Producción sin cambios.
+
+---
+
+# Estado vigente · 21 diciembre 2026 · Paso 04 parcial
+
+[Studio QA](https://brain-qa-staging.up.railway.app/studio/) · Railway urus-brain-qa / staging / brain-qa · studio/qa-04 fijada a 3a537b18789b3ea629a7589f3b3b0e16b1413bc1 · despliegue 83a1f363-b701-42e6-9a79-024cf36050c6 SUCCESS. /studio/health confirmó 11 controles de sintaxis y trazabilidad y versión 3a537b187. Pantalla de acceso verificada. Esquema urus_qa comprobado al iniciar. Acceso con URUS_TEST_PASSWORD existente, sin cambios de credenciales. Catálogo local limitado, pruebas predefinidas, sin modelos externos ni escritura en GitHub. Los 20 archivos de la integración se comprobaron contra el commit 7997386. El ensayo aislado no despliega esa rama completa.
+
+Siguiente acción · prueba con sesión de QA, ejecutar pruebas y consultar historial tras recargar. Después validar la integración completa con conexiones restringidas antes de proponer producción. Mi Día y main permanecen intactos.
+
+# Seguimiento · 21 diciembre 2026 · Paso 04 en curso
+
+Paso 02. Base activa de pruebas f71bcbb, producción d97975b y línea avanzada 992cc27. No fusionar ramas enteras. Confirmar base y esquema efectivos antes de habilitar la aplicación completa.
+Paso 03. Integración local y commit 7997386612f209235453609bd52d9c6d8dd6712a. 34 pruebas Studio y cuatro suites Mi Día aprobadas, Chromium y PGlite con sustitutos de servicios. Factory avanzada aplazada.
+Paso 04. Ensayo separado en urus-brain-qa, conservando el simulador de Brain y sin credenciales de producción. Origen anterior codex/memoria-direccion-skills @ 9b231f8ce23efc282bc87e88a3ed38a84929ccfd. La prueba de panel y trazabilidad no certifica proveedores externos ni el servidor monolítico. Pendiente de validación. No publicar en main.
+
 # URUS · Registro de fases y producción
 
 **21 diciembre 2026 · Fase 1 Enterprise · Paso 01 de la secuencia técnica cerrado en alcance local.** La auditoría global de infraestructura continúa. Próximo paso 02. Última versión de producción observada en Railway para urus-backend en esta revisión, main d97975b. Ningún despliegue en esta sesión.
