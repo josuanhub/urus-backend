@@ -1,3 +1,49 @@
+# URUS · Dirección y estado vigente · 21 de diciembre de 2026
+
+**Leer primero en cualquier chat.** Repositorio josuanhub/urus-backend, rama documental studio/pruebas, archivo URUS-REGISTRO.md. Actualizar este encabezado al cerrar cada sesión. Las entradas inferiores son historia. En caso de discrepancia verificar el código en GitHub, el despliegue activo en Railway y la experiencia real. No usar esta rama documental como base de código ni fusionarla en main.
+
+## Decisión de foco
+
+Studio 1.1 queda cerrado como entrega de producción. Ya se puede trabajar con él. Los límites conocidos pasan a 1.2. No iniciar 1.2 ni otra versión por inercia. El fundador quiere cerrar entregas y demostrar valor a un cliente. La prioridad comercial que se propone para el 22 de diciembre es validar una sola oferta pagada. No hay cliente ni precio confirmados. Antes de emprender desarrollo nuevo confirmar el proceso elegido con el fundador.
+
+## Estado de producción y evidencia
+
+- [Studio de producción](https://urus-backend-production.up.railway.app/studio/) · main e441aaa863a680a4e7ef30c7d7e05382f86e532d · Railway 3c2df254-7171-4435-9257-4b863a667752. Primer cierre de Studio en producción con este proceso. Control de acceso independiente. Código anterior studio/respaldo-1-0-8a230b54f. La candidata pasó 65 pruebas en Node 18 y 24, y ensayo local de navegador.
+- [Pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/studio/) · studio/integracion-04 y studio/despliegue-pruebas en fff4fbf1f. Nueve perfiles y lectura remota de Railway comprobados en pruebas. En producción perfiles estándar e historial remoto sin configurar. Las credenciales se gestionan por entorno.
+- Aceptación real del fundador a las 19:13. Studio identificó capacidades y abrió la investigación de Business Scan. Leyó la rama de pruebas, no el código de main. Hubo inspección local parcial y un error genérico de longitud en DeepSeek. No se acreditó diagnóstico completo ni causa exacta. Interfaz de REPLAY visible, verificación de arranque pendiente. Mantener esta diferencia al informar avances.
+- Respaldo lógico privado previo, 16 701 318 bytes. Restauración temporal verificada. Revisar el 20 de enero de 2027 sin borrar automáticamente. [Bitácora técnica fijada al cierre](https://github.com/josuanhub/urus-backend/blob/e439d78e03a1ea3d37a2099c4173e938baa4c50b/URUS-REGISTRO.md).
+- [Brain de producción](https://urus-backend-production.up.railway.app/brain/) · espacio privado del fundador. Business Scan figura entre Centro de control y Mi día. La ventana Mi Día puede cubrirlo. Apertura y petición de lista reproducidas localmente con API simulada y archivos servidos. Falta verificar guardar, reabrir, investigación e informe en sesión real. No reconstruir el módulo. No entregar al cliente acceso a Brain o Studio.
+
+## Ahora · primer resultado comercial repetible
+
+Posible reunión el martes 22 de diciembre en San Juan, negocio de barra y agencia de marketing. Son opciones por confirmar. Elegir una, un responsable y un proceso. Demostrar el diagnóstico y la medición con cifras ficticias identificadas, luego sustituirlas por cifras agregadas del cliente. Sin datos personales, acceso a cuentas ni mensajes enviados.
+
+1. Preguntar por el último caso, frecuencia, minutos de trabajo, esperas, errores y responsable. Barra como primera hipótesis, consultas de grupos o eventos. Agencia como alternativa, aprobación de campañas.
+2. Ofrecer un diagnóstico acotado de pago con mapa del proceso actual, ejemplo de trabajo resuelto, estimación con supuestos y plan de piloto con indicador y fecha. Acordar alcance, precio y fecha antes de prometer. Cerrar la reunión con decisión explícita o siguiente cita con el decisor. Registrar también un rechazo.
+3. Si hay acuerdo, entregar primero el diagnóstico. Pilotar con casos anonimizados y comparar tiempos reales y calidad antes y después. Cerrar el piloto con evidencia y decisión de ampliar, corregir o parar. No prometer retornos ni integraciones no demostradas.
+4. Enterprise es la plataforma privada configurada para cada empresa. Para entregarla hacen falta espacio aislado del fundador y de otras empresas, usuarios y permisos probados, datos y retención acordados, un proceso operativo de principio a fin, aprobación humana, auditoría, restauración y soporte definidos. Validar con el cliente. La instancia de Studio del fundador no constituye esa entrega.
+
+## Próxima fase técnica · Studio 1.2 · en espera
+
+Solo reabrir si impide una entrega concreta o por decisión explícita. Alcance cerrado.
+- Diferenciar truncamiento, respuesta vacía, límite de contexto y otros errores. Acotar evidencia y reintentar dentro del presupuesto. Entregar resultado parcial honesto si falla. Comprobar con la solicitud compuesta de capacidades más investigación y otro módulo, con fuentes y ambos resultados.
+- Cargar los nueve perfiles aprobados en producción y verificar su uso real. Configurar historial remoto con acceso propio de producción y verificar eventos del despliegue correcto. No trasladar secretos de pruebas.
+- Comprobar RUN, GOVERN, REPLAY y AUDIT sobre una tarea real, sin repetir consultas al reproducir. Validar identificación de versión, permisos, errores y recuperación. Registrar pruebas, aprobación, publicación y resultado. Si se cumple, cerrar. Ninguna 1.3 automática. Otros deseos al listado de ideas.
+
+## Dirección a largo plazo · MS-Ω / A33
+
+URUS ofrece inteligencia empresarial privada por organización. Core aporta inteligencia y herramientas. Brain es privado. Business Scan investiga, comprende, diagnostica y prescribe. Factory construye, Studio mantiene, Workflows opera y Enterprise entrega el espacio configurado. Una base compartida de capacidades con permisos y datos separados. World es una entrada pública futura, condicionada a aislamiento, control de abuso y costes. GovTech queda para expansión posterior. Conservar los trabajos existentes y no abrir otros frentes mientras el actual carezca de decisión de cierre.
+
+## Regla para cada sesión
+
+Leer este encabezado y verificar la rama y entorno relevantes. Elegir un entregable y su prueba de cierre. Separar hechos, hipótesis y propuestas. Evitar duplicar trabajo. Para cambios de producto usar revisión aislada, validación en pruebas, respaldo proporcional, autorización explícita de publicación, integración selectiva y verificación real. Solo marcar en producción lo confirmado allí. Documentación y ventas se cierran con su evidencia sin provocar despliegues. Si algo queda bloqueado registrar por qué, responsable y siguiente acción. No almacenar secretos ni datos de clientes aquí.
+
+Al salir actualizar este archivo, preservar historial y comprobar la escritura. Añadir fecha, objetivo, estado, rama y commit, entorno y enlace, prueba real o simulada, límites, respaldo, decisión del fundador y próximo paso único. Si otro chat no tiene acceso pedir este encabezado, sin inventar el estado.
+
+---
+
+## Archivo histórico anterior al cierre de 1.1
+
 # Relevo · 21 diciembre 2026 · Studio 1.1 pendiente
 
 Josuan ya entró en Studio 1.0 de producción. El registro anterior conserva publicación y respaldo. Este relevo solo documenta. No se ha implementado 1.1.
