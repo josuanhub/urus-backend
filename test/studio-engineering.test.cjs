@@ -299,3 +299,22 @@ test('separa el límite de producción de una prohibición general',async()=>{
  for(const s of ['No modifiques producción ni publiques automáticamente.','Sin modificar producción.'])assert.equal(await classify(s),'edit');
  for(const s of ['No modifiques producción ni el código','No modifiques nada.','Solo lectura. No modifiques producción.'])assert.equal(await classify(s),'explain');
 });
+test('Studio recupera anclas inválidas con líneas visibles y revisa el borrador',async()=>{
+ const fs=require('node:fs'),html='public/studio/index.html',js='public/studio/engineering.js';
+ const files=[html,js,'services/studio-engineering.js','services/studio-live.js'];
+ let calls=0;
+ const result=await runJob({repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>fs.readFileSync(p,'utf8')},input:{goal:'Implementa indicador de entorno en URUS Studio. Conserva el diseño y la gobernanza. No modifiques producción ni publiques automáticamente.',mode:'edit',paths:[],limit:4,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
+  calls++;
+  if(prompt.startsWith('REVISIÓN'))return '{"ok":true,"reason":"Revisión de prueba"}';
+  const data=JSON.parse(prompt.split('\n').at(-1));
+  const point=data.insertionPoints.find(x=>x.path===html&&x.anchor.includes('id="topbar-right"'));
+  assert.ok(point);assert.ok(data.insertionPoints.some(x=>x.path===js&&x.anchor.includes('status.railway')));
+  const insert='<span id="deployment-test"></span>';
+  const edit={path:html,line:point.line,side:'after',insert};
+  if(calls===1)edit.line=-1;
+  if(calls===2){assert.match(data.failure,/Ancla/);return JSON.stringify({plan:'prueba',edits:[{path:html,before:'missing-fragment-abc',after:insert}]})}
+  if(calls===3)assert.match(data.failure,/Ancla .*index.html/);
+  return JSON.stringify({plan:'prueba',edits:[edit],cases:[{path:html,contains:insert}]});
+ }});
+ assert.equal(calls,4);assert.ok(result.files[html].includes('id="topbar-right">\n<span id="deployment-test">'));assert.ok(result.hash);
+});
