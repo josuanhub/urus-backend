@@ -1,3 +1,11 @@
+# Studio 1.1 · Aceptación aislada y preparación de publicación · 21 diciembre 2026
+
+Los ocho blobs de la candidata local coinciden con la receta anterior. main y el despliegue activo de urus-backend en producción siguen en 8a230b54fa87145b1c62cd7634b62479334302c2. Sin cambios pendientes en Railway al consultar. Despliegue 415551f8-1f16-449a-a415-3af5f0097515 disponible para redespliegue. Es una referencia de código, no una copia de datos.
+
+Ensayo local en proceso sin credenciales reales, Express en loopback, PGlite temporal, proveedores y GitHub simulados y fetch externo bloqueado. Se montaron los controladores de producción de Studio 1.0, candidata 1.1 y 1.0 nuevamente sobre la misma base de prueba. En los tres pasos el acceso básico fue rechazado (401), el operador mal configurado falló cerrado (503), operador válido obtuvo 200 y tarea desconocida 400. Se ejecutó trazabilidad. La candidata leyó el trabajo y eventos de 1.0 y al regresar 1.0 pudo leer los de 1.1. Esquema studio_production, sin tabla de trabajos en public. No se ensayó restaurar una base real ni se desplegó la candidata consolidada en Railway.
+
+Pendientes del bloque de publicación: producción tiene operador pero faltan URUS_ROLE_PACK_V1 y STUDIO_RAILWAY_PROJECT_TOKEN. No reutilizar el token de pruebas. Acordar configuración separada o aceptar perfiles estándar y registros locales. Antes de publicar verificar respaldo recuperable de datos, repetir validación aislada de la candidata exacta en infraestructura de pruebas si está disponible y reconfirmar main. Solo tras autorización específica de producción aplicar los ocho archivos verificados en un cambio atómico sobre la base confirmada. Nunca fusionar toda la rama de revisión. Revisar salud, autenticación, historial y permisos después de publicar. Si falla, recuperar versión anterior y revertir el cambio de código de forma coordinada. Sin modificaciones a producción ni credenciales en esta sesión.
+
 # Studio 1.1 · Consolidación local · 21 diciembre 2026
 
 Candidata local reproducible, sin modificar main ni desplegar. La revisión desde integración cambia ocho archivos más el registro. Respecto a fff4fbf1f solo avanzó el registro. No fusionar la rama completa. Producción conserva autenticación de operador, studio_production y controles específicos de integración.
