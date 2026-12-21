@@ -13,7 +13,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 </style>
 <main>
 <aside><h1>⬡ URUS Studio</h1><button id=new>＋ Nueva tarea</button><button id=close>↩ Chat de proyectos</button>
-<small id=env>studio/integracion-04</small>
+<small id=env>Sin verificar</small>
 <b>Archivos</b><input id=query placeholder="Buscar en el repositorio"><div id=files></div><small id=chosen></small>
 <b>Tareas recientes</b><div id=recent></div><select aria-label="Historial técnico" id=history></select></aside>
 <section><header><button id=tools>Archivos</button><strong>urus-backend　/　Ingeniería</strong><span id=state>En espera</span><button id=activity>Agentes</button><button id=refresh>Actualizar</button></header>
@@ -51,10 +51,35 @@ function files(){
  }
  $('chosen').textContent=selected.size?[...selected].join(' · '):'Sin selección · Studio buscará por nombre o puedes marcar archivos.';
 }
+let lastVersion=null, lastStatus=null, catalogTime='', statusTime='';
+function renderVersion(){
+ const strip=document.getElementById('version-strip');
+ const unknown='sin verificar', env=lastStatus?.railway?.environment;
+ const label=env==='studio-pruebas'?'PRUEBAS':env==='production'?'PRODUCCIÓN':env||'Entorno '+unknown;
+ const v=lastVersion, commit=lastStatus?.railway?.commit;
+ const valid=typeof commit==='string'&&/^[a-f0-9]{40}$/i.test(commit);
+ const same=valid&&v?.deployedCommit===commit.toLowerCase()&&typeof v.matches==='boolean';
+ const parts=[label,'Rama de trabajo · '+(v?.workBranch||unknown),'Despliegue · '+(valid?commit.slice(0,9):unknown),
+  same?(v.matches?'Coinciden':'Versiones distintas'):'Comparación '+unknown,
+  'GitHub · '+(catalogTime||unknown),'BD · '+(statusTime||unknown)];
+ $('env').textContent=parts.slice(0,3).join(' · ');
+ if(!strip)return;
+ strip.dataset.prod=String(env==='production');
+ strip.replaceChildren(...parts.map((t,i)=>{const n=document.createElement(i?'span':'strong');n.textContent=t;return n}));
+}
+let statusTicket=0;
 async function refresh(){
- const status=await api('/status');
- profiles=status.profiles;deployment=status.railway.commit||'';
- $('env').textContent=status.branch+' · '+(status.railway.environment||'local')+' · '+(status.railway.commit||'sin SHA').slice(0,9)+' · '+(profiles?'Perfiles cargados':'Sin paquete de perfiles');
+ const ticket=++statusTicket;
+ let status;
+ try{status=await api('/status')}
+ finally{
+  if(ticket===statusTicket){
+   lastStatus=status;statusTime=Array.isArray(status?.rows)?'lectura '+new Date().toLocaleTimeString():'';
+   profiles=status?.profiles||false;deployment=status?.railway ? status.railway.commit||'' : '';
+   renderVersion();
+  }
+ }
+ if(ticket!==statusTicket)return;
  const h=$('history');h.replaceChildren();el(h,'option','Seleccionar encargo').value='';
  for(const r of status.rows)el(h,'option',states[r.state]+' · '+r.goal.slice(0,55)).value=r.id;
  if(job)h.value=job.id;
@@ -64,9 +89,20 @@ async function refresh(){
   b.onclick=()=>{h.value=row.id;h.onchange();hideMenus()};
  }
 }
+let catalogTicket=0;
 async function init(){
  note('Leyendo la rama de pruebas…');
- await Promise.all([refresh(),api('/files').then(r=>{catalog=r.files;editable=r.editable||catalog;sha=r.sha;files()})]);
+ const ticket=++catalogTicket;
+ lastVersion=null;catalogTime='';renderVersion();
+ await Promise.all([refresh(),api('/files').then(r=>{
+  if(ticket!==catalogTicket)return;
+  catalog=r.files;editable=r.editable||catalog;sha=r.sha;files();
+  lastVersion=r.version;catalogTime='lectura '+new Date().toLocaleTimeString();renderVersion();
+ }).catch(e=>{
+  if(ticket===catalogTicket){lastVersion=null;catalogTime='';catalog=[];editable=[];sha='';renderVersion()}
+  throw e;
+ })]);
+ if(ticket!==catalogTicket)return;
  note(catalog.length+' archivos disponibles · '+sha.slice(0,9)+' · producción fuera de alcance');
  if(job)await follow(job.id);else render()
 }

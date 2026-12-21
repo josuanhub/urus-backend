@@ -9,7 +9,7 @@ app.get('/v1/studio/access',auth,(_,r)=>r.json({ok:true}));
 app.get(['/v1/studio/memory/load','/v1/studio/conversations/last'],auth,(_,r)=>r.json({ok:true,messages:[],memories:[]}));
 router.use(auth);
 let writes=0;
-require('../services/studio-engineering').mount(router,{query:(s,p)=>p?db.query(s,p):db.exec(s).then(x=>x.at(-1))},()=>{throw Error('IA desactivada')},{catalog:async()=>({files:['public/studio/index.html'],sha:'abc123456'}),commit:()=>{writes++;throw Error('prohibido')}});
+require('../services/studio-engineering').mount(router,{query:(s,p)=>p?db.query(s,p):db.exec(s).then(x=>x.at(-1))},()=>{throw Error('IA desactivada')},{catalog:async()=>({files:['public/studio/index.html'],sha:'abc123456'+'0'.repeat(31)}),commit:()=>{writes++;throw Error('prohibido')}});
 app.use('/v1/os-brain',router);
 const server=app.listen(0,'127.0.0.1');
 let browser;
@@ -36,12 +36,33 @@ let browser;
  const page=await browser.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.setRequestInterception(true);
- page.on('request',r=>r.url().startsWith(base+'/')?r.continue():r.abort());
+ let fail=''; page.on('request',r=>fail&&r.url().endsWith(fail)?r.respond({status:503,body:'{}'}):r.url().startsWith(base+'/')?r.continue():r.abort());
  await page.goto(base+'/brain/');
  assert.equal(await page.$eval('a[href="/studio/"]',a=>a.href),base+'/studio/');
+ process.env.RAILWAY_ENVIRONMENT_NAME='studio-pruebas';process.env.RAILWAY_GIT_COMMIT_SHA='abc123456'+'0'.repeat(31);
  await page.goto(base+'/studio/');
  await page.type('#pwd-input',secret);await page.keyboard.press('Enter');
  await page.waitForSelector('#engineeringOpen',{visible:true,timeout:5000});
+ const wait=t=>page.waitForFunction(t=>document.querySelector('#version-strip').textContent.includes(t),{timeout:3500},t);
+ await wait('Coinciden');
+ for(const width of [1440,1100,850,680,390,320]){
+  await page.setViewport({width,height:810});
+  const result=await page.evaluate(()=>{
+   const strip=document.querySelector('#version-strip').getBoundingClientRect();
+   return [...document.querySelectorAll('#version-strip>*,#topbar-right>*')].every(n=>{
+    const b=n.getBoundingClientRect();
+    return b.width>0&&b.height>0&&b.left>=0&&b.right<=innerWidth+0.5&&b.bottom<innerHeight&&(n.parentNode.id!=='topbar-right'||b.bottom<=strip.top);
+   });
+  });
+  console.log(width,result);assert(result)
+ }
+ await page.setViewport({width:1440,height:810});
+ if(process.env.STUDIO_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_SCREENSHOT,clip:{x:0,y:0,width:1440,height:140}});
+ const failed=page.waitForResponse(r=>r.url().endsWith('/files')&&r.status()===503);fail='/files';await page.evaluate(()=>window.studioReady());await failed;await wait('Rama de trabajo · sin verificar');
+ await wait('GitHub · sin verificar');
+ fail='/status';await page.evaluate(()=>window.studioReady());await wait('Despliegue · sin verificar');await wait('BD · sin verificar');
+ fail='';await page.evaluate(()=>window.studioReady());await wait('Coinciden');
+ console.log('OK recovery');
  await page.click('#engineeringOpen');
  await page.waitForFunction(()=>document.querySelector('#studio-engineering').shadowRoot.textContent.includes('abc123456'),{timeout:5500});
  assert.deepEqual(errors,[]);
