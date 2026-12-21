@@ -1,3 +1,22 @@
+# Studio 1.1 · Consolidación local · 21 diciembre 2026
+
+Candidata local reproducible, sin modificar main ni desplegar. La revisión desde integración cambia ocho archivos más el registro. Respecto a fff4fbf1f solo avanzó el registro. No fusionar la rama completa. Producción conserva autenticación de operador, studio_production y controles específicos de integración.
+
+Reproducir sobre main 8a230b54fa87145b1c62cd7634b62479334302c2 (M), con ancestro de trabajo 26023b00123c2ded37c18f8a35894f26662ddcdf (B) y revisión fff4fbf1fd11e915541c4efdea6551ade7a50c6d (R). Para server.js, services/studio-engineering.js y public/studio/engineering.js usar git merge-file -p M B R por archivo. En server.js comprobar que solo cambia el filtro de proyecto y parámetros del historial. Para services/studio-live.js conservar M y sustituir mount(sub,pool,generate,repo); por mount(sub,pool,generate,repo,undefined,()=>({db:state.db,ai:state.ai,checks:state.checks}));. Tomar de R los otros cuatro archivos listados, incluido index.html con v17. Verificar blobs con git hash-object.
+
+- public/studio/engineering.js ff0cb88cbbde2c5391a5e33e8079b948ecbda6ef
+- public/studio/index.html 69d4e1f48d9063a599a7a6bbc2f11fb531e2f06f
+- server.js 42a27976e724003c72e11bfee413c35fcbbf1745
+- services/studio-dialog.js 1b23ff3175a41a9fefb397d9bbef1309bdcade5e
+- services/studio-engineering.js aad53c7c4d552e9ec4009af17b7012b73e374868
+- services/studio-live.js cc57d87236da8d2c9fec2ff6abd10929a3961d3c
+- services/studio-observability.js a959448286336bf8411ff2834c06c54c8db9e27d
+- test/studio-coordination.test.cjs 4c31202805800fe788557ce4c815afe54847e51b
+
+Copia selectiva local con dependencias de Studio de M. node --test test/studio-engineering.test.cjs test/studio-coordination.test.cjs 62/62 en Node 18 y 24. test/studio-local-smoke.cjs pasó Chromium 320/390/680/850/1100/1440, PGlite, autenticación, recuperación, rechazo de aprobación inválida, idempotencia y replay. Primer intento incompleto por faltar recursos de Brain en la copia. Repetido con originales de M, sin modificar Brain. GitHub simulado y HTTP externo bloqueado en navegador. No certifica operación real de producción.
+
+Pendientes: validar candidata aislada con protecciones de producción, verificar perfiles y alcance de registros por entorno, cerrar aceptación y reversión. Publicar solo con autorización explícita y comprobar tras publicación. No transferir secreto de pruebas. Configuración de servicio de pruebas puede restablecer versión anterior.
+
 # 21 diciembre 2026 · Lectura remota confirmada en pruebas
 
 La captura de Josuán a las 17:12 confirma que Studio consultó Railway · despliegue actual (fff4fbf1f), revisó 28 líneas sin llamar al modelo y mostró el evento Servicio iniciado a las 21:07:13.218 UTC. Queda cerrado el pendiente de acceso remoto para este despliegue. Solo se muestran eventos reconocidos. GitHub sigue leyendo studio/integracion-04 @ 26023b001. Verificar la revisión activa tras futuros cambios de configuración. Sin cambios en producción.
