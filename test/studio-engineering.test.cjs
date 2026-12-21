@@ -274,3 +274,8 @@ test('Auditoría general y Business Scan incluyen navegación, fuentes y revisi�
  assert(out.sources.includes('public/brain/index.html:L2'));assert(out.sources.includes('urus-core/routes.js:L2'));assert(out.sources.includes(scope==='feature'?'urus-core/scan.js:L2':'services/brain-factory.js:L2'));assert.equal(out.base,'abc');
  }
 });
+test('una auditoría global explícita de solo lectura conserva su alcance aunque el modelo lo reduzca',async()=>{
+ const goal='Audita el repositorio de URUS. Explícame su arquitectura, sus componentes principales, las dependencias entre ellos y qué problemas de integración encuentras. No modifiques nada.';
+ const d=await coordinate({goal,guard:async()=>{},event:async()=>{},generate:async()=>'{"action":"edit","scope":"feature","terms":["studio"]}'});
+ assert.equal(d.action,'explain');assert.equal(d.scope,'repository');assert.deepEqual(d.terms,[]);
+});
