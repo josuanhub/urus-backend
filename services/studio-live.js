@@ -27,13 +27,24 @@ async function probeAI(){
  }catch{}
  state.ai=(await generate('Responde únicamente OK',32)).includes('OK')?'ok':'unconfirmed';
 }
+function operator(){
+ const secret=env.STUDIO_OPERATOR_PASSWORD;
+ return production(env)&&secret?.length>=24&&secret!==env.STUDIO_PASSWORD?secret:null;
+}
+function authenticate(req,res,next){
+ const secret=operator();
+ if(!secret)return res.status(503).json({error:'Acceso de operador pendiente.'});
+ const digest=v=>require('node:crypto').createHash('sha256').update(String(v||'')).digest();
+ if(!require('node:crypto').timingSafeEqual(digest(req.headers['x-studio-password']),digest(secret)))return res.status(401).json({error:'Acceso denegado'});
+ next();
+}
 function install(app,ssl){
  if(!production(env))return false;
  const repo=git(),sub=require('express').Router();
  state.profiles=roles.status().loaded;
- state.access=!!env.STUDIO_PASSWORD&&env.STUDIO_PASSWORD!=='urus2026';
+ state.access=!!operator();
  app.get('/studio-live-health',(_,res)=>res.set('Cache-Control','no-store').json(state));
- app.use('/v1/os-brain/engineering',require('../urus-core/studio-auth'),(req,res,next)=>{
+ app.use('/v1/os-brain/engineering',authenticate,(req,res,next)=>{
   if(!req.headers['x-studio-password']||!state.access)return res.sendStatus(403);
   if(state.db!=='ok')return res.status(503).json({error:'Comprobando el aislamiento de Studio.'});
   next();
@@ -62,15 +73,17 @@ async function verify(port){
  if(!production(env)||!state.access)return;
  for(let i=0;i<30&&state.db==='pending';i++)await new Promise(r=>setTimeout(r,500));
  const read=async path=>{
-  const res=await fetch('http://127.0.0.1:'+port+'/v1/os-brain/engineering/'+path,{redirect:'error',headers:{'x-studio-password':env.STUDIO_PASSWORD},signal:AbortSignal.timeout(20000)});
+  const res=await fetch('http://127.0.0.1:'+port+'/v1/os-brain/engineering/'+path,{redirect:'error',headers:{'x-studio-password':operator()},signal:AbortSignal.timeout(20000)});
   if(!res.ok)throw Error('access');
   return res.json();
  };
  try{
+  const gate=await fetch('http://127.0.0.1:'+port+'/v1/studio/access',{redirect:'error',headers:{'x-studio-password':operator()},signal:AbortSignal.timeout(5000)});
+  state.login=gate.ok&&(await gate.json()).ok===true;
   const status=await read('status');
   state.operator=status.branch===BASE&&status.railway.commit===env.RAILWAY_GIT_COMMIT_SHA;
   const files=await read('files');
   state.repository=files.version.workBranch===BASE&&files.files.includes('public/studio/index.html');
  }catch{state.operator=false}
 }
-module.exports={install,verify};
+module.exports={install,verify,authenticate,managed:()=>production(env)};

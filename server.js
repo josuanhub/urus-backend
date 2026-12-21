@@ -7701,6 +7701,7 @@ REGLAS DE RESPUESTA:
 
 // Studio auth middleware
 const studioAuth = (req, res, next) => {
+  if(studioLive.managed())return studioLive.authenticate(req,res,next);
   const pwd = req.headers['x-studio-password'];
   if (!STUDIO_PASSWORD || pwd !== STUDIO_PASSWORD) {
     return res.status(401).json({ error: 'Acceso denegado' });

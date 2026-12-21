@@ -512,7 +512,7 @@ function mount(router,pool,generate,repo=git(),getProof){
  function route(method,path,fn){
   router[method](root+path,async(req,res)=>{
    res.set('Cache-Control','no-store');
-   if(!process.env.STUDIO_PASSWORD||process.env.STUDIO_PASSWORD==='urus2026'||(!repo.production&&!['studio/pruebas',BASE].includes(process.env.STUDIO_EDIT_BRANCH)))return res.status(403).json({error:'Ingeniería requiere el entorno de pruebas y acceso de operador.'});
+   if(repo.production?!(process.env.STUDIO_OPERATOR_PASSWORD?.length>=24&&process.env.STUDIO_OPERATOR_PASSWORD!==process.env.STUDIO_PASSWORD):(!process.env.STUDIO_PASSWORD||process.env.STUDIO_PASSWORD==='urus2026'||!['studio/pruebas',BASE].includes(process.env.STUDIO_EDIT_BRANCH)))return res.status(403).json({error:'Ingeniería requiere el entorno de pruebas y acceso de operador.'});
    try{await ensure();res.json(await fn(req))}
    catch(e){res.status(400).json({error:clean(e)})}
   });
