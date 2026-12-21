@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Indicador validado visualmente en pruebas
+
+Captura del fundador de las 14:35 en studio-pruebas. Barra visible, rama studio/integracion-04, GitHub y Railway coinciden en d791942ef, lecturas de GitHub y BD visibles. Historial remoto pendiente. Próxima prueba de autonomía con una propuesta pequeña sin publicar. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Indicador aprobado en pruebas
 
 studio/integracion-04 @ d791942ef20aa06a668341a45741da9f88d11fe9 · Railway studio-pruebas 48201548-446f-4e86-9bf9-356ff420b0ae SUCCESS. Integración directa del parche aprobado. HTML y JS servidos idénticos a los probados. 44 pruebas locales, seis anchos y recuperación HTTP correctos. /studio-live-health respondió d791942ef con 11 controles, DB, GitHub, IA y replay OK. Pendientes revisión visual autenticada y validación del flujo autónomo de Studio. Producción intacta.
