@@ -1,0 +1,87 @@
+# Seguimiento · 21 diciembre 2026 · Paso 04 en curso
+
+Paso 02. Base activa de pruebas f71bcbb, producción d97975b y línea avanzada 992cc27. No fusionar ramas enteras. Confirmar base y esquema efectivos antes de habilitar la aplicación completa.
+Paso 03. Integración local y commit 7997386612f209235453609bd52d9c6d8dd6712a. 34 pruebas Studio y cuatro suites Mi Día aprobadas, Chromium y PGlite con sustitutos de servicios. Factory avanzada aplazada.
+Paso 04. Ensayo separado en urus-brain-qa, conservando el simulador de Brain y sin credenciales de producción. Origen anterior codex/memoria-direccion-skills @ 9b231f8ce23efc282bc87e88a3ed38a84929ccfd. La prueba de panel y trazabilidad no certifica proveedores externos ni el servidor monolítico. Pendiente de validación. No publicar en main.
+
+# URUS · Registro de fases y producción
+
+**21 diciembre 2026 · Fase 1 Enterprise · Paso 01 de la secuencia técnica cerrado en alcance local.** La auditoría global de infraestructura continúa. Próximo paso 02. Última versión de producción observada en Railway para urus-backend en esta revisión, main d97975b. Ningún despliegue en esta sesión.
+
+## Regla de cierre
+
+Al abrir sesión, leer este registro y contrastarlo con GitHub y Railway. Al cerrar, añadir una entrada con evidencia. Conservar el historial. Actualización manual. La Dirección Maestra v1.0 rige la fase. Mantener separados los avances locales, de pruebas y de producción.
+
+Para una corrección destinada a producción, solo marcar RESUELTA cuando haya una prueba que reproduzca el problema, cambio revisado, pruebas aprobadas, plan de reversión, autorización expresa del fundador, despliegue identificado y comprobación del resultado en producción. Si algo falla, detener, registrar el bloqueo y decidir la reversión según el plan autorizado. Nunca publicar para cerrar una jornada. Toda sesión deja un resultado verificable o un bloqueo concreto y su siguiente acción.
+
+## Secuencia de trabajo
+
+|Paso|Resultado exigido|Estado|
+|---|---|---|
+|01|Auditar Studio avanzado y gobernanza|Auditoría local cerrada · validación en línea pendiente|
+|02|Mapear ramas, rutas, servicios y bases por entorno sin exponer secretos|En curso · confirmar conexiones y permisos|
+|03|Localizar Business Scan, entrevista y World|Pendiente de prueba de acceso y persistencia|
+|04|Comparar las dos implementaciones Factory|Pendiente de trazar usos y dependencias|
+|05|Inventariar lo que se conserva|Incluir Brain, Mi Día, Studio y funciones de producción|
+|06|Preparar integración reversible|Pendiente · evitar sustituir la versión activa a ciegas|
+|07|Validar en pruebas|Acceso, diagnóstico, propuesta, rechazo, aprobación, historial y regresiones|
+|08|Publicar con autorización y comprobar|Pendiente · registrar versión y resultado|
+|09|Demostrar Enterprise con una empresa|Desde comprensión y diagnóstico hasta operación privada supervisada|
+
+## 21 diciembre · 01 · Studio
+
+Repositorio josuanhub/urus-backend. [Código auditado](https://github.com/josuanhub/urus-backend/tree/57a731a0215ac80580016f5d5e921665a2292f80) en studio/pruebas. Railway, dynamic-spirit, studio-pruebas, lucid-consideration. El historial del 17 diciembre 01:33 UTC muestra esa revisión en estado REMOVED. La versión activa observada f71bcbb corresponde a fix/studio-factory-market-fb79175. El enlace Studio del Brain activo apunta a producción. La pantalla de acceso directa de pruebas no acredita la versión avanzada.
+
+**Evidencia local.** Copia selectiva del código, Node 24.24.0, quickjs-emscripten 0.32.0, node --test test/studio-engineering.test.cjs. 34 aprobadas, 0 fallidas, 0 omitidas. Sintaxis comprobada en servicios Studio, interfaz engineering.js y módulos de urus-core descargados. Pruebas controladas con sustitutos para operaciones externas. Sin cambios en datos, configuración, main ni despliegues.
+
+|Control|Evidencia y límite|
+|---|---|
+|RUN|Encargos, límites, cancelación, comprobaciones aisladas y corrección. Falta prueba con proveedores reales.|
+|GOVERN|El servidor exige operador configurado y STUDIO_EDIT_BRANCH igual a studio/pruebas. Al aprobar valida estado, hash, autorización y pruebas. Crea studio/revision-… con base comprobada. Aprobar no publica. Confirmar configuración efectiva antes de habilitar el flujo.|
+|REPLAY|La interfaz reconstruye eventos guardados sin volver a invocar IA. Falta recorrer un encargo persistido después de recargar.|
+|AUDIT|Historial técnico y eventos de aprobación y commit en código. Falta verificar persistencia, permisos y trazabilidad completa en Railway.|
+
+Archivos clave en esa revisión — urus-core/routes.js, urus-core/studio-auth.js, services/studio-engineering.js, services/studio-governance.js, services/studio-git.js y public/studio/engineering.js. La evidencia es específica de Studio y no certifica gobernanza empresarial completa.
+
+**Próxima acción.** Paso 02. Confirmar qué servicio atiende cada ruta, conexión y permisos por entorno antes de restaurar Studio. Conservar Mi Día. Elegir una validación aislada con autorización antes de desplegar.
+
+## Plantilla para añadir al historial
+
+Fecha y fase · objetivo · entorno y versión inicial · cambio o diagnóstico · evidencia y pruebas · autorización y alcance · versión publicada y despliegue · verificación posterior · reversión · estado y bloqueo · próxima acción.
+
+## Anexo · Resultados de la ejecución local del 21 de diciembre
+
+- limita alcance y detecta material sensible
+- rechaza anclas ambiguas y rutas ajenas
+- creación explícita y aplicación exacta
+- QuickJS no tiene objetos del servidor y detiene bucles
+- corrige en el segundo intento y conserva los casos
+- límite y cancelación
+- GitHub solo crea referencias de revisión tras verificar la base
+- Jarvis prioriza el controlador y la decisión; el ejemplo nuevo no arrastra archivos
+- diagnosticar no invoca un modelo ni entrega archivos para commit
+- los ajustes conservan el cambio original y verifican la nueva versión
+- el fallo del proveedor no filtra la instrucción o la clave
+- inventario coteja hashes, separa omisiones y resuelve dependencias
+- Railway separa fuentes y descarta texto y credenciales
+- Studio relee el HTML real en bloques literales y verifica dos archivos
+- explicación con IA sin parche ni segunda consulta
+- un pedido de lectura no permite abrir archivos fuera del alcance
+- rechaza IDs realmente duplicados y scripts rotos
+- DeepSeek recupera una respuesta truncada con contexto reducido
+- sin saldo conserva evidencia y evita reintentar
+- chat de texto valida entrada y no envía adjuntos
+- registra proveedor y rechaza una propuesta de varios archivos sin pruebas para cada uno
+- la orden completa prioriza Studio y descarta una respuesta copiada sin consultar IA
+- bloquea un cambio del micrófono aunque tenga una prueba válida
+- corrige una desviación y exige una segunda revisión antes de presentar
+- sin veredicto válido no permite aprobar ni supera el presupuesto
+- la auditoría recibe todo el motor protegido y el resumen editable
+- ejecutor de pruebas acepta únicamente tareas conocidas y detecta regresiones
+- la estrategia no obtiene herramientas ni puede cambiar la aprobación
+- la clasificación conserva los campos protegidos y los eventos anteriores
+- Studio prepara un cambio en el emisor editable, comprueba la propuesta y no guarda en GitHub
+- profundiza conserva el inventario y permanece en solo lectura
+- una aclaración vacía no genera consultas y una aprobación textual no es una herramienta
+- instrucción compuesta recorre inspección, pruebas, propuesta y revisión en un encargo
+- cinco consultas cubren coordinación y una corrección revisada sin aprobar
