@@ -310,7 +310,8 @@ window.studioRoute=async function(t,explicit,visible=t){
  const message=clean(t).replace(/^(?:urus|studio|por favor)[, ]+/,'');
  if(message.startsWith('/'))return false;
  const copied=/^puedo inventariar la rama/.test(message)||history.some(m=>m.role==='assistant'&&typeof m.content==='string'&&clean(m.content)===message);
- const readOnly=/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|modificar|hacer cambios)|solo (?:analiza|explica|lectura))\b/.test(message);
+ const scopeText=message.replace(/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|modificar|implementar|hacer cambios))\s+(?:en\s+)?(?:la\s+)?produccion(?=\s*(?:[.!?]|$|ni\s+publiques\b))/g,'');
+ const readOnly=/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|implementar|modificar|hacer cambios)|solo (?:analiza|explica|lectura))\b/.test(scopeText);
  let action='auto';
  if(copied)action='clarify';
  else if(/^(?:apruebo|aprobado|publica|haz commit|despliega|fusiona)[.! ]*$/.test(message))action='review';

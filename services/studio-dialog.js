@@ -11,7 +11,8 @@ async function coordinate({goal,prior,generate,event,guard}){
  const ctx=context(prior);
  const key=goal.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const deepen=/^(?:por favor[, ]+)?profundiza[.! ]*$/.test(key);
- const readonly=deepen||/\b(?:sin (?:editar|implementar|modificar|hacer cambios)|no (?:modifiques|toques|cambies|edites|implementes|hagas cambios)|solo (?:analiza|explica|lectura))\b/.test(key);
+ const scopeText=key.replace(/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|modificar|implementar|hacer cambios))\s+(?:en\s+)?(?:la\s+)?produccion(?=\s*(?:[.!?]|$|ni\s+publiques\b))/g,'');
+ const readonly=deepen||/\b(?:sin (?:editar|implementar|modificar|hacer cambios)|no (?:modifiques|toques|cambies|edites|implementes|hagas cambios)|solo (?:analiza|explica|lectura))\b/.test(scopeText);
  const clarify=reply=>({action:'clarify',reply});
  if(deepen&&!ctx.objective&&!ctx.turns.length)return clarify('¿Qué tema quieres que analice? No hay un encargo anterior en este proyecto.');
  await guard();

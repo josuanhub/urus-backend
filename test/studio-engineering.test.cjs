@@ -294,3 +294,8 @@ test('una relectura conserva la cadena HTTP indirecta aunque el modelo agote el 
  }
  assert(attempts[1].length<attempts[0].length);
 });
+test('separa el límite de producción de una prohibición general',async()=>{
+ const classify=async suffix=>(await coordinate({goal:'Prepara una propuesta de código. '+suffix,guard:async()=>{},event:async()=>{},generate:async()=>'{"action":"edit"}'})).action;
+ for(const s of ['No modifiques producción ni publiques automáticamente.','Sin modificar producción.'])assert.equal(await classify(s),'edit');
+ for(const s of ['No modifiques producción ni el código','No modifiques nada.','Solo lectura. No modifiques producción.'])assert.equal(await classify(s),'explain');
+});
