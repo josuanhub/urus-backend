@@ -1,3 +1,7 @@
+# Studio 1.1 · revisión fff4fbf1f · 21 diciembre 2026
+
+Seis archivos comprobados contra GitHub. Controles de arranque y resultados de herramientas en el contexto del modelo, consulta de registros con alternativa local e independencia de GitHub, conservación de hasta 20000 caracteres por mensaje en los ocho turnos de la pestaña. No implica persistencia entre dispositivos. 61/61 en Node 18 y 24. Chromium local con servicios simulados comprobó recarga, aislamiento y limpieza. Railway remoto con respuestas simuladas, sin token disponible en lucid-consideration. No crear credenciales sin permiso. Despliegue de pruebas 9f839d14-ee4b-419f-ad39-234adcf01a3c solicitado. Producción intacta.
+
 # Validación autenticada · 21 diciembre 2026
 
 RUN c6cc460d en studio-pruebas, 3 consultas iniciadas, 15 eventos, 4 controles, 0 bloqueos. Respondió capacidades y análisis de Business Scan en un turno sin modificar código. Despliegue cb68dd641, 9 perfiles cargados, GitHub studio/integracion-04 @ 26023b001, 163 archivos permitidos. La narración del modelo aún dice que no verificó salud, distinguir evidencia de arranque y lectura estática. Pendientes recarga de historial, registros remotos y verificación funcional de Business Scan en fase posterior. Sin autorización de producción.
