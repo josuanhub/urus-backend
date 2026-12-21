@@ -323,3 +323,15 @@ test('Studio recupera anclas inválidas con líneas visibles y revisa el borrado
  }});
  assert.equal(calls,4);assert.ok(result.files[html].includes('id="topbar-right">\n<span id="deployment-test">'));assert.ok(result.hash);
 });
+test('distingue rama GitHub y despliegue incluso cuando coinciden los primeros nueve caracteres',()=>{
+ const {versionInfo}=require('../services/studio-engineering');
+ const sha='a'.repeat(40),other=sha.slice(0,39)+'b';
+ const v=versionInfo(sha,other);
+ assert.equal(v.workBranch,require('../services/studio-git').BASE);
+ assert.equal(v.head,sha);assert.equal(v.deployedCommit,other);
+ assert.equal(v.matches,false);assert.equal(versionInfo(sha,sha).matches,true);
+ for(const missing of [undefined,null,'',sha.slice(0,9),'invalid']){
+  assert.equal(versionInfo(missing,sha).matches,null);
+  assert.equal(versionInfo(sha,missing).matches,null);
+ }
+});

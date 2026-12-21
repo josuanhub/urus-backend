@@ -173,6 +173,7 @@ function sections(source,goal,request={},wide=false){
    let score=words.filter(w=>l.includes(w)).length;
    if(/interfaz|diseño|visual|pantalla/i.test(goal)&&/(<main|<aside|<header|@media|<textarea|#input|#messages|\.docked|\.composer|#send-btn)/.test(l))score+=5;
    if(/entorno|despliegue|railway|commit/i.test(goal)&&/async function refresh\(|id="topbar-right"|studio-live-health|railway_environment_name/.test(l))score+=20;
+   if(/entorno|despliegue|railway|commit/i.test(goal)&&l.includes("api('/files').then"))score+=24;
    if(i+1===target)score+=100;
    if(score||i===0)candidates.push({i,score})
   }
@@ -334,13 +335,19 @@ async function runJob({repo,input,generate,event,guard,getProof}){
  const {evidence}=await inspect(goal,source,base);
  const proof=deploymentUI?getProof?.():null;
  const dependencies=deploymentUI?{
+  versionContract:{
+   source:"api('/files') en init() al iniciar Studio devuelve r.version. Reutiliza esa petición autenticada. Si falla, indica sin verificar.",
+   fields:"r.version.workBranch es la rama de trabajo consultada en GitHub, head es su SHA, deployedCommit es el SHA de Railway y matches es true, false o null (sin verificar). Mostrar por separado Rama de trabajo y Commit desplegado. Una diferencia es válida. No se conoce la rama de despliegue.",
+   status:"refresh() recibe status.railway.environment y status.railway.commit. status.branch es solo configuración. /studio-live-health informa controles de arranque de pruebas, no conexiones continuas. Manejar ausencia y errores.",
+   inspected:versionInfo(base.sha,process.env.RAILWAY_GIT_COMMIT_SHA)
+  },
   revision:base.sha,startup:proof?.commit===base.sha?proof:null,
   sources:[]}:undefined;
  if(dependencies){
   for(const file of ['services/studio-live.js',Runner.engine]){
    const lines=source[file]?.split('\n')||[];
    for(const [i,line] of lines.entries()){
-    if(/^(?: app\.get\('\/studio-live-health'| route\('get','\/status'|  return \{branch:BASE,rows,railway:|const state=\{version:| state\.db=|  state\.github=| state\.ai=| if\(!staging\)return;)/.test(line)&&!sensitive(line))
+    if(/^(?: route\('get','\/files'| return \{workBranch:BASE| app\.get\('\/studio-live-health'| route\('get','\/status'|  return \{branch:BASE,rows,railway:|const state=\{version:| state\.db=|  state\.github=| state\.ai=| if\(!staging\)return;)/.test(line)&&!sensitive(line))
      dependencies.sources.push({file,line:i+1,code:line.slice(0,360)});
    }
   }
@@ -470,6 +477,11 @@ async function runJob({repo,input,generate,event,guard,getProof}){
   }
  }
 }
+function versionInfo(head,deployed){
+ const valid=value=>typeof value==='string'&&/^[0-9a-f]{40}$/i.test(value)?value.toLowerCase():null;
+ const sha=valid(head),commit=valid(deployed);
+ return {workBranch:BASE,head:sha,deployedCommit:commit,matches:sha&&commit?sha===commit:null};
+}
 function mount(router,pool,generate,repo=git(),getProof){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
@@ -500,7 +512,7 @@ function mount(router,pool,generate,repo=git(),getProof){
   const m=String(e.message);
   if(/^(GitHub HTTP|fetch failed|timeout|aborted)/i.test(m))return explain(e);
   if(m.startsWith('Límite de '))return m;
-  return !sensitive(m)&&/^(Se esperan|Generación detenida|Ancla|Prueba|GitHub|El |La |Archivo|Contenido|Cambio|Ruta|Identificador|Encargo|Selecciona|Revisa|Solicitud|No |Prueba|Falta|Estudio|Studio|Aprobación|Sintaxis|JSON |Respuesta|Plan |Ancla|Creación|ID |Máximo)/.test(m)?m.slice(0,200):'Operación detenida. Revisa las conexiones de Studio y el historial.';
+  return !sensitive(m)&&/^(Se esperan|Generación detenida|Ancla|Prueba|GitHub|El |La |Archivo|Contenido|Cambio|Ruta|Identificador|Encargo|Selecciona|Revisa|Solicitud|No |Prueba|Falta|Estudio|Studio|Aprobación|Sintaxis|JSON |Respuesta|Plan |Ancla|Creación|ID |Máximo)/.test(m)?m.slice(0,m.startsWith('Cambio rechazado por alcance.')?560:200):'Operación detenida. Revisa las conexiones de Studio y el historial.';
  }
  route('get','/status',async()=>{
   await pool.query("UPDATE studio_engineering_jobs SET state='failed' WHERE state IN ('running','saving') AND created_at < NOW() - INTERVAL '30 minutes'");
@@ -537,7 +549,7 @@ function mount(router,pool,generate,repo=git(),getProof){
     skipped:index.skipped,links:index.links,unresolved:index.unresolved,
     files:index.files.map(f=>({file:f.file,lines:f.lines,routes:f.routes,tables:f.tables,symbols:f.symbols}))};
  });
- route('get','/files',async()=>{const {files,readable,sha}=await repo.catalog();return {files:readable||files,editable:files,sha}});
+ route('get','/files',async()=>{const {files,readable,sha}=await repo.catalog();return {files:readable||files,editable:files,sha,version:versionInfo(sha,process.env.RAILWAY_GIT_COMMIT_SHA)}});
  route('get','/file',async req=>{
   const {sha,path}=req.query;
   if((await repo.head()).sha!==sha)throw Error('La rama cambió. Actualiza la lista.');
@@ -605,4 +617,4 @@ function mount(router,pool,generate,repo=git(),getProof){
   }
  });
 }
-module.exports={orchestrate,chatText,mount,runJob,apply,select,explain,inspect};
+module.exports={versionInfo,orchestrate,chatText,mount,runJob,apply,select,explain,inspect};
