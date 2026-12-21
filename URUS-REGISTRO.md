@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Escritura supervisada verificada
+
+Tras aprobación humana, studio/revision-25a85df1-6835-45e2-9e29-938bceebbe3f @ 83af0cb7f4fe43c079479c4415cfce4ab89de7a7. GitHub confirma un commit sobre 061440b64 y solo el texto de public/studio/index.html L825. Prueba local de clearChat con mensaje ficticio y seis anchos correcta. Pendiente autorización para integrar y desplegar en pruebas. Sin cambios en producción.
+
+---
+
 # Studio · 21 diciembre 2026 · Selección de interfaz por etiqueta
 
 studio/integracion-04 @ 061440b648135ff2309f5a1a1910a57d28465f9a · Railway studio-pruebas fe6c8920-7241-455f-bddc-9083c7bee9a1 SUCCESS. 45 pruebas locales, incluida selección y revisión con modelo simulado. Salud de arranque 061440b64 OK. Pendiente probar generación real del borrador con DeepSeek. Botón y producción intactos.
