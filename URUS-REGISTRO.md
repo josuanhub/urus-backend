@@ -1,3 +1,32 @@
+# Relevo · 21 diciembre 2026 · Studio 1.1 pendiente
+
+Josuan ya entró en Studio 1.0 de producción. El registro anterior conserva publicación y respaldo. Este relevo solo documenta. No se ha implementado 1.1.
+
+## Punto de partida
+
+- main 8a230b54fa87145b1c62cd7634b62479334302c2. Studio de producción trabaja sobre código de pruebas. No confundir la versión del servicio con la del código que inspecciona.
+- studio/integracion-04 y studio/despliegue-pruebas apuntaban a 26023b00123c2ded37c18f8a35894f26662ddcdf. https://lucid-consideration-studio-pruebas.up.railway.app/studio/
+- studio/pruebas contiene este registro. No usarla como base de desarrollo. Volver a leer los HEAD antes de trabajar y preservar avances posteriores. Crear rama de revisión desde integración. No fusionar ramas completas con main. Hay diferencias de Brain, Mi Día y Factory y protecciones exclusivas de producción.
+- Sin autorización nueva para publicar, cambiar credenciales, permisos, variables o datos. Mantener ingeniería dirigida solo a pruebas y aprobación humana. Nunca imprimir secretos. Conservar el chat, diseño, memoria, RUN/GOVERN/REPLAY/AUDIT y el aislamiento studio_production. No modificar otros módulos.
+
+## Incidencia y evidencia
+
+Consulta de aceptación original «Studio, verifica tus capacidades reales, conexiones, permisos, versión desplegada y herramientas disponibles. Después investiga Business Scan y determina qué debemos hacer para recuperarlo en Brain. No modifiques nada.»
+
+La captura muestra panel en espera, 163 archivos, GitHub y BD con lecturas y perfiles estándar. El texto visible afirma carecer de acceso y propone herramientas antiguas. Se desconoce si era una respuesta nueva o recuperada. No asumir causa. Salud de producción confirmó login, operador, repo, GitHub, IA, BD, 11 comprobaciones y perfiles personalizados ausentes. El historial remoto de Railway sigue pendiente. Los perfiles personalizados sí estaban activos en pruebas.
+
+Reproducción local limitada con coordinador simulado que devuelve action=capabilities. services/studio-engineering.js orchestrate lee el catálogo y studio-timeline.js y retorna antes de investigar Business Scan. No prueba qué eligió el modelo real. Revisar services/studio-dialog.js coordinate, public/studio/engineering.js studioRoute y submit, public/studio/index.html sendMessage y loadStudioMemory, y server.js /v1/studio/conversations/last. La restauración de historial existe, su influencia sigue sin confirmar. No reactivar self-edit ni build heredados.
+
+## Siguiente trabajo
+
+Primero convertir el caso compuesto en prueba de regresión y corregir la coordinación para responder ambas partes con evidencia, sin escrituras ni elevar permisos. Verificar también conversación normal, historial identificado y separado por proyecto, permisos, fallos de conexión y consultas individuales. Evitar reglas exclusivas para este ejemplo. Validar con modelo real en pruebas cuando esté autorizado. Distinguir pruebas simuladas y reales. Comparar con la base de 47 pruebas locales y navegación de 320 a 1440 px. Revisar perfiles personalizados por separado. No declarar equivalencia con Codex.
+
+Business Scan es caso de lectura, no reconstruirlo. Lectura estática anterior trazó public/brain/index.html → app.js → installScan en scan.js → helper api → /v1/os-brain/scans → urus-core/routes.js y scan.js → os_business_scans. Pendiente comprobar visibilidad y funcionamiento real. Studio primero, después continuar dirección Enterprise.
+
+Antes de parar guardar avance en rama de revisión y actualizar este registro sin borrar entradas. Anotar commits, pruebas, entorno, pendientes y siguiente acción. No desplegar ni integrar sin autorización explícita.
+
+---
+
 # Studio 1.0 · 21 de diciembre de 2026 · Producción
 
 Publicado en https://urus-backend-production.up.railway.app/studio/ desde main, commit 8a230b54fa87145b1c62cd7634b62479334302c2. Railway 415551f8-1f16-449a-a415-3af5f0097515 SUCCESS. El primer despliegue 1725e7f46 dejó ingeniería bloqueada por la clave compartida. El segundo usa STUDIO_OPERATOR_PASSWORD solo para Studio en producción. Obtener la clave desde Variables del servicio urus-backend. No incluir secretos en el registro.
