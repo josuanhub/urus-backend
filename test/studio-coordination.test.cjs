@@ -110,3 +110,23 @@ test('los nueve perfiles se cargan por separado y conservan el contrato',()=>{
  }
  assert.throws(()=>roles.individual(10));
 });
+test('el historial de Studio limita la sesión al proyecto solicitado',async()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../server.js'),'utf8');
+ const start=source.indexOf("app.get('/v1/studio/conversations/last'");
+ assert.ok(start>=0);
+ const route=source.slice(start,source.indexOf('\n});',start)+4);
+ const calls=[];
+ let handle;
+ const studioAuth=()=>{};
+ const app={get(path,auth,handler){assert.equal(auth,studioAuth);handle=handler}};
+ const pool={async query(sql,args){
+  calls.push({sql,args});
+  return {rows:[{session_id:'shared'}]};
+ }};
+ require('node:vm').runInNewContext(route,{app,studioAuth,pool});
+ const response=await handle({query:{project:'B'}},{json:value=>value});
+ assert.ok(response.ok);
+ assert.match(calls[0].sql,/WHERE project = \$1/);
+ assert.match(calls[1].sql,/WHERE session_id = \$1 AND project = \$2/);
+ assert.deepEqual([...calls[1].args],['shared','B']);
+});
