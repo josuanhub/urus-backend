@@ -1,3 +1,11 @@
+# Studio · 21 diciembre 2026 · Integración y despliegue supervisados en pruebas
+
+Versión e38bc71e2e070d15e1f10facfde8eb1494e28858 · Railway 7454f534-05fb-4149-a575-a816e38df3bf SUCCESS. Solo lucid-consideration en studio-pruebas sigue ahora studio/despliegue-pruebas (antes fix/studio-factory-market-fb79175). Guardar crea una revisión independiente. Una segunda confirmación en Cambios permite avanzar studio/integracion-04 y studio/despliegue-pruebas sin forzar, con revisión de base, hash, pruebas y registro. Todo avance de la rama de despliegue dispara Railway.
+
+46 pruebas locales correctas. Navegador local con GitHub simulado verificó cancelar, confirmar, evitar duplicados y mostrar versión activa. Codex avanzó ambas ramas en GitHub y Railway desplegó automáticamente. Salud e38bc71e2 OK y HTML/JS idénticos. Pendiente primera operación real desde la sesión del fundador con una revisión nueva. Sin cambios en producción.
+
+---
+
 # Studio · 21 diciembre 2026 · Ciclo supervisado completado en pruebas
 
 Integrado 83af0cb7f en studio/integracion-04 y desplegado en studio-pruebas. Solo cambió la etiqueta a «Limpiar conversación». El test dependía del texto anterior, se aisló en 6d56198feb403a662c92598d5eeb65b722c36fd8. Railway 32b67dc8-cb7c-4e7e-af38-52cd4603bbee SUCCESS. HTML servido idéntico al aprobado. 45/45 pruebas locales y clic con mensaje ficticio correctos. Salud 6d56198fe OK. Generación y escritura por Studio con aprobación humana, integración y despliegue por Codex. Producción intacta.
