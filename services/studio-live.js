@@ -40,7 +40,9 @@ async function start(router){
  await pool.query('CREATE SCHEMA IF NOT EXISTS studio_integration');
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  state.db='ok';
- mount(router,pool,generate,repo,()=>deploymentProof);
+ mount(router,pool,generate,repo,()=>deploymentProof,()=>({
+  db:state.db,ai:state.ai,checks:state.checks,replay:state.replay
+ }));
 }
 let deploymentProof;
 function install(router){
