@@ -230,7 +230,7 @@ async function orchestrate(opts){
  catch(e){await guard();throw Error('Generación detenida. '+providerError(e,input.provider==='original'?'Anthropic':'DeepSeek').msg)}
  const evidence=[];
  const report=plan=>({report:true,plan,evidence,objective:prior.objective||input.goal});
- if(d.action==='capabilities'){
+ if(d.action==='capabilities'||d.capabilities){
   let access;
   try{
    const c=await opts.repo.catalog();
@@ -240,7 +240,10 @@ async function orchestrate(opts){
   }catch{access='No pude completar la lectura de GitHub en este turno.'}
   await event('01','Inspección',access);
   const logs=process.env.STUDIO_RAILWAY_PROJECT_TOKEN?'Acceso remoto a Railway pendiente de comprobar.':'Registros locales disponibles. Falta configurar el historial remoto de Railway.';
-  return {report:true,plan:['Soy URUS Studio, tu entorno de ingeniería. Puedo conversar, investigar rutas y dependencias, preparar cambios y ejecutar pruebas de sintaxis y trazabilidad.',access,'Puedo proponer un cambio y someterlo a revisión. Guardarlo requiere aprobación explícita y crea una rama separada. No he probado la escritura en esta consulta ni publico en producción.',logs].join('\n\n'),evidence:[access,logs]};
+  const capabilities=['Soy URUS Studio, tu entorno de ingeniería. Puedo conversar, investigar rutas y dependencias, preparar cambios y ejecutar pruebas de sintaxis y trazabilidad.',access,'Puedo proponer un cambio y someterlo a revisión. Guardarlo requiere aprobación explícita y crea una rama separada. No he probado la escritura en esta consulta ni publico en producción.',logs].join('\n\n');
+  if(d.action==='capabilities')return {report:true,plan:capabilities,evidence:[access,logs]};
+  evidence.push(capabilities);
+  await event('01','Continuación','Capacidades verificadas; continuar investigación solicitada.');
  }
  if(['clarify','chat'].includes(d.action))return report(d.reply);
  const editing=d.action==='edit';
@@ -260,6 +263,7 @@ async function orchestrate(opts){
  if(!['explain','edit'].includes(d.action))return report(evidence.join('\n'));
  if(input.limit<(editing?3:2))return report('El límite de consultas no permite completar el plan. Elige al menos '+(editing?3:2)+' en Herramientas.');
  const result=await runJob({...opts,input:{...input,goal:d.goal,scope:d.scope,terms:d.terms,mode:d.action,limit:input.limit-1,preflight:evidence,create:editing?input.create:''}});
+ if(d.capabilities&&result.report)return {...result,objective:d.objective,plan:evidence.filter(x=>x.startsWith('Soy URUS Studio')).join('\n\n')+'\n\nINVESTIGACIÓN SOLICITADA\n\n'+result.plan};
  return result.report?{...result,objective:d.objective}:result;
 }
 async function runJob({repo,input,generate,event,guard,getProof}){
