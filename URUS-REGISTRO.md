@@ -1,3 +1,11 @@
+# 21 diciembre 2026 · Studio 04B · Corrección tras prueba del fundador
+
+[Studio en pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/studio/) · studio/integracion-04 @ 9a0c64e8103589170ca078afeee4a911ec4087e8 · despliegue puntual 1621e016-7344-4dbc-8435-e0f82b5058ad. 37 pruebas locales aprobadas. Railway confirmó 11 controles, IA, lectura de GitHub, perfiles, esquema e historial. La consulta de capacidades verificó el catálogo y la lectura. El modelo y el coordinador seleccionaron análisis global y por módulo para las dos consultas restantes. No se calificó el texto final de esos dos informes en la sesión del fundador. La interfaz ahora muestra fuentes leídas y revisión, con referencias de coincidencia cuando existen. El índice y las muestras son parciales. La prueba de arranque realiza tres consultas breves al modelo.
+
+Siguiente comprobación antes de producción · encargo acotado con revisión humana, persistencia y regresión de Mi Día. Sin cambios en main. Sigue vigente el riesgo de sustitución por despliegue automático descrito abajo.
+
+---
+
 # Estado actual · 21 diciembre 2026 · 04B · Studio en pruebas
 
 [Studio integrado](https://lucid-consideration-studio-pruebas.up.railway.app/studio/) · rama studio/integracion-04 · 5bf212c18c509e00e8dca1bb33247600e112ab3c · despliegue puntual 947e69ac-e73b-4c9f-8ca7-c80069557674 en dynamic-spirit / studio-pruebas / lucid-consideration. Base anterior f71bcbb. Conexión automática de Railway sin cambiar, una publicación futura desde fix/studio-factory-market-fb79175 puede sustituir esta versión. El otro enlace brain-qa sigue siendo simulación.
