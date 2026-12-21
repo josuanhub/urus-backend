@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Evidencia para la revisión
+
+studio/integracion-04 @ 6eb05186aaa1de86e0064737593cba0c8bd04701 · Railway studio-pruebas 0382eb07-69cb-4086-a2ad-55cb9d86021b SUCCESS. El revisor recibe fuentes de las rutas y evidencia de arranque si coincide la revisión. 43 pruebas locales correctas. /studio-live-health respondió versión 6eb05186a con 11 controles, DB, GitHub, IA y replay OK. Pendiente volver a generar la propuesta real del indicador y revisarla. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Corrección de anclas
 
 studio/integracion-04 @ 7612736469978e9fe278f108df8c5885cde72b05 · Railway studio-pruebas af546c12-a56a-4dbb-b093-ab1abffcad29 SUCCESS. Inserciones por líneas únicas visibles y diagnóstico por archivo. 43 pruebas locales correctas, incluida recuperación con respuestas simuladas. Pendiente propuesta real del indicador con DeepSeek y revisión humana. Producción intacta.
