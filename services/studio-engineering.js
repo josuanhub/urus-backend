@@ -70,15 +70,22 @@ function scopeCheck(goal,diff){
    throw Error('Cambio ajeno al encargo de trazabilidad. Comprueba los eventos y el historial.');
  }
 }
+function controlLabel(goal){
+ const match=goal.match(/\b(?:bot[oó]n|enlace|etiqueta|pestaña|opci[oó]n)\s+(?:llamad[oa]\s+)?[«“"']([^»”"'\n]{1,100})[»”"']/i);
+ return match?.[1].trim().toLowerCase()||'';
+}
 function select(files,goal){
  const text=plain(goal);
  const words=[...new Set(text.match(/[a-z0-9]{4,}/g)||[])].filter(w=>!['para','desde','como','archivo','nuevo','public','services','routes','html','test','funcion','crear','crea','cambio','quiero','codigo','hacer','debe','mejora'].includes(w));
+ const ui=controlLabel(goal)&&!/\b(brain|factory|world|business scan|blueprint|govtech|dealerflow|jarvis)\b|public\//.test(text);
  const contacts=/jarvis|whatsapp|twilio/.test(text)
  return files.map(p=>{
   const parts=plain(p).split(/[^a-z0-9]+/);
   let n=words.filter(w=>parts.includes(w)).length*5+(text.includes(plain(p))?100:0)
+  if(ui&&p==='public/studio/index.html')n+=95;
   if(contacts&&/jarvis\.controller\.js$/.test(p))n+=25
   if(contacts&&/decision\.routes\.js$/.test(p))n+=22
+  if(ui&&p==='public/studio/index.html')n+=95;
   if(contacts&&/jarvis\.routes\.js$/.test(p))n+=15
   if(/studio|ingenieria/.test(text)&&p==='public/studio/engineering.js')n+=10
   if(/business scan/.test(text)&&p==='public/brain/business.html')n+=15
@@ -160,6 +167,7 @@ async function inspect(goal,source,base){
 }
 // Never concatenate disconnected source ranges. Numbers stay outside literal code.
 function sections(source,goal,request={},wide=false){
+ const label=controlLabel(goal);
  const result={},words=terms(goal).slice(0,16);
  const budget=Math.floor((wide?96000:36000)/Math.max(1,Object.keys(source).length));
  for(const [file,text] of Object.entries(source)){
@@ -174,6 +182,7 @@ function sections(source,goal,request={},wide=false){
    if(/interfaz|diseño|visual|pantalla/i.test(goal)&&/(<main|<aside|<header|@media|<textarea|#input|#messages|\.docked|\.composer|#send-btn)/.test(l))score+=5;
    if(/entorno|despliegue|railway|commit/i.test(goal)&&/async function refresh\(|id="topbar-right"|studio-live-health|railway_environment_name/.test(l))score+=20;
    if(/entorno|despliegue|railway|commit/i.test(goal)&&l.includes("api('/files').then"))score+=24;
+   if(label&&l.includes(label))score+=/<(?:button|a|option)\b/.test(l)?70:35;
    if(i+1===target)score+=100;
    if(score||i===0)candidates.push({i,score})
   }

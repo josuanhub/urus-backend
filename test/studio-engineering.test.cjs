@@ -335,3 +335,19 @@ test('distingue rama GitHub y despliegue incluso cuando coinciden los primeros n
   assert.equal(versionInfo(sha,missing).matches,null);
  }
 });
+test('localiza un botón por su etiqueta sin seleccionar archivo ni mencionar Studio',async()=>{
+ const html='public/studio/index.html',files=['public/brain/index.html',html,'public/studio/engineering.js'];
+ const goal='Cambia el nombre del botón «Limpiar» por «Limpiar conversación». Conserva su funcionamiento y diseño. Ejecuta las comprobaciones disponibles y presenta el cambio para mi aprobación. No publiques automáticamente.';
+ assert.equal(select(files,goal)[0],html);
+ assert.equal(select(files,'Renombra el botón "Herramientas"')[0],html);
+ assert.ok(!select(files,goal+' En Brain.').includes(html));
+ const before='onclick="clearChat()">Limpiar</button>',after=before.replace('Limpiar','Limpiar conversación');
+ const result=await runJob({repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>require('node:fs').readFileSync(p,'utf8')},input:{goal,paths:[],mode:'edit',limit:2,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
+  if(prompt.startsWith('REVISIÓN'))return JSON.stringify({ok:true,reason:'Solo cambia el texto del botón.'});
+  const data=JSON.parse(prompt.split('\n').at(-1));
+  assert.ok(data.context[html].blocks.some(b=>b.code.includes(before)));
+  return JSON.stringify({plan:'Cambiar la etiqueta',edits:[{path:html,before,after}],cases:[{path:html,contains:after}]});
+ }});
+ assert.ok(result.hash);assert.deepEqual(Object.keys(result.files),[html]);
+ assert.equal(result.files[html],require('node:fs').readFileSync(html,'utf8').replace(before,after));
+});
