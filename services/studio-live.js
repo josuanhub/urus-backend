@@ -40,8 +40,9 @@ async function start(router){
  await pool.query('CREATE SCHEMA IF NOT EXISTS studio_integration');
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  state.db='ok';
- mount(router,pool,generate,repo);
+ mount(router,pool,generate,repo,()=>deploymentProof);
 }
+let deploymentProof;
 function install(router){
  if(!staging)return;
  const sub=require('express').Router();
@@ -76,7 +77,16 @@ module.exports.verify=async function(port){
  try{
   for(let i=0;i<20&&state.db==='pending';i++)await new Promise(r=>setTimeout(r,500));
   if(state.db!=='ok')return;
-  await call('/status');
+  const status=await call('/status');
+  try{
+   const res=await fetch('http://127.0.0.1:'+port+'/studio-live-health',{redirect:'error',signal:AbortSignal.timeout(3000)});
+   const health=await res.json();
+   if(res.ok&&health.version&&health.version===status.railway.commit?.slice(0,9)){
+    deploymentProof={commit:status.railway.commit,at:new Date().toISOString(),
+     routes:{'/studio-live-health':{http:res.status,fields:['version','db','github','ai','checks','profiles','access','replay'].filter(k=>Object.hasOwn(health,k))},
+      '/v1/os-brain/engineering/status':{authenticated:true,fields:['branch','railway.environment','railway.commit'].filter(k=>k==='branch'?Object.hasOwn(status,k):Object.hasOwn(status.railway,k.split('.')[1]))}}};
+   }
+  }catch{/* Health evidence is optional and independent of replay. */}
   const {id}=await call('/tests',{task:'trazabilidad'});
   const result=await call('/jobs/'+id);
   state.replay=result.state==='diagnosed'&&result.events.length>1?'ok':'failed';

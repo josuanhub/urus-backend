@@ -303,9 +303,14 @@ test('Studio recupera anclas inválidas con líneas visibles y revisa el borrado
  const fs=require('node:fs'),html='public/studio/index.html',js='public/studio/engineering.js';
  const files=[html,js,'services/studio-engineering.js','services/studio-live.js'];
  let calls=0;
- const result=await runJob({repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>fs.readFileSync(p,'utf8')},input:{goal:'Implementa indicador de entorno en URUS Studio. Conserva el diseño y la gobernanza. No modifiques producción ni publiques automáticamente.',mode:'edit',paths:[],limit:4,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
+ const result=await runJob({getProof:()=>({commit:'stale'}),repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>fs.readFileSync(p,'utf8')},input:{goal:'Implementa indicador de entorno en URUS Studio. Conserva el diseño y la gobernanza. No modifiques producción ni publiques automáticamente.',mode:'edit',paths:[],limit:4,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
   calls++;
-  if(prompt.startsWith('REVISIÓN'))return '{"ok":true,"reason":"Revisión de prueba"}';
+  if(prompt.startsWith('REVISIÓN')){
+   const dep=JSON.parse(prompt.slice(prompt.indexOf('{"objective":'))).dependencies;
+   assert.equal(dep.startup,null);
+   assert.ok(dep.sources.some(x=>x.code.includes("app.get('/studio-live-health'")));
+   assert.ok(dep.sources.some(x=>x.code.includes('railway:{environment')));
+   return '{"ok":true,"reason":"Revisión de prueba"}';}
   const data=JSON.parse(prompt.split('\n').at(-1));
   const point=data.insertionPoints.find(x=>x.path===html&&x.anchor.includes('id="topbar-right"'));
   assert.ok(point);assert.ok(data.insertionPoints.some(x=>x.path===js&&x.anchor.includes('status.railway')));
