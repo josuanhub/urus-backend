@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Preparación de cambios en pruebas
+
+studio/integracion-04 @ c6a9ab1a4638bef418d3b851f09047be96f994f5 · Railway studio-pruebas b41dd28d-75ac-4f4a-b986-c5bbb76a8c40. Corregida interpretación de «No modifiques producción» y selección de fuentes. 42 pruebas locales correctas. Navegador local confirmó modo edit. Salud de arranque verificada con 11 controles, DB, GitHub, IA y replay OK. Pendiente generar y revisar propuesta del indicador desde la sesión del fundador. Sin aprobación ni despliegue a producción.
+
+---
+
 # 21 diciembre 2026 · Paso 04B · Prueba de lectura aceptada
 
 El fundador compartió el informe de Studio 5455f3c64, RUN 4294720b. Reconstruyó la conexión indirecta del botón Business Scan hasta PostgreSQL. Confirmación adicional en esa revisión desplegada en pruebas: server.js L380, urus-core/studio-auth.js L9–10 y urus-core/tools.js L199, L358 y L378. Sin prueba en vivo de búsqueda externa o persistencia de Scan en Railway. Pendiente validar un cambio supervisado desde Studio, sin autorización de producción. Los números de línea del pie de fuentes indican coincidencias, no el rango completo de lectura.
