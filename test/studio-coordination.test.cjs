@@ -9,7 +9,7 @@ async function run(decision,{failure=false,limit=2,prior,question=goal}={}){
  let catalogs=0;
  const repo={
   async catalog(){
-   if(++catalogs===1&&failure)throw Error('offline');
+   if(failure==='always'||(++catalogs===1&&failure))throw Error('offline');
    return {sha:'a'.repeat(40),files:[scan,timeline],readable:[scan,timeline]};
   },
   async read(path){reads.push(path);return 'function scan(){}'},
@@ -54,4 +54,59 @@ test('presupuesto insuficiente no dispara otra llamada',async()=>{
  const {result,calls}=await run(combined,{limit:1});
  assert.match(result.plan,/límite/);
  assert.equal(calls.length,1);
+});
+test('chat nuevo sustituye el objetivo anterior',async()=>{
+ const {result}=await run({action:'chat',reply:'Hola'},{question:'Buenos días',prior:{objective:'Auditoría anterior'}});
+ assert.equal(result.objective,'Buenos días');
+ assert.equal(result.plan,'Hola');
+});
+test('una conexión fallida no se presenta como verificada',async()=>{
+ const {events,result}=await run(combined,{failure:true,limit:1});
+ assert.doesNotMatch(JSON.stringify(events),/Capacidades verificadas/);
+ assert.match(result.plan,/No pude completar[^]*Versión desplegada[^]*límite/);
+});
+test('capacidades y pruebas locales se completan juntas',async()=>{
+ const {result,events}=await run({action:'capabilities',tests:true},{question:'Verifica capacidades y ejecuta pruebas'});
+ assert.match(result.plan,/Perfiles/);
+ assert.ok(events.some(e=>e[1]==='Pruebas'));
+});
+test('un pedido de pruebas con investigación conserva ambos objetivos',async()=>{
+ const {result,events}=await run({action:'tests',research:true});
+ assert.match(result.plan,/Informe de Business Scan/);
+ assert.ok(events.some(e=>e[1]==='Pruebas'));
+});
+test('consulta ambigua no activa herramientas',async()=>{
+ const {reads,events}=await run({action:'clarify',tests:true,capabilities:true});
+ assert.deepEqual(reads,[]);
+ assert.ok(!events.some(e=>e[1]==='Pruebas'));
+});
+test('sin catálogo se informa lo pendiente sin inventar resultados',async()=>{
+ const {result,calls}=await run(combined,{failure:'always'});
+ assert.match(result.plan,/Versión desplegada[^]*Investigación pendiente/);
+ assert.equal(calls.length,1);
+});
+test('sin configuración remota solo se consulta el registro local',async()=>{
+ const {read}=require('../services/studio-observability');
+ let requested=false;
+ const r=await read({},async()=>{requested=true});
+ assert.equal(requested,false);
+ assert.match(r.origin,/local/);
+});
+test('los nueve perfiles se cargan por separado y conservan el contrato',()=>{
+ const pack={};
+ for(let i=1;i<=9;i++)pack[i]='ID: URUS-AGENT-0'+i+'-demo VERSION: 1.2.0-demo';
+ pack.legacy='ID: URUS-ADAPTER-MOLTBOOK-ORION-LEGACY VERSION: 1.2.0-demo';
+ const encoded=require('node:zlib').gzipSync(JSON.stringify(pack)).toString('base64');
+ const source=require('node:fs').readFileSync(require.resolve('../urus-core/role-pack'),'utf8');
+ const module={exports:{}};
+ require('node:vm').runInNewContext(source,{module,require,Buffer,process:{env:{URUS_ROLE_PACK_V1:encoded}}});
+ const roles=module.exports;
+ assert.equal(roles.status().loaded,true);
+ assert.equal(roles.status().profiles.length,9);
+ for(let i=1;i<=9;i++){
+  const body=roles.individual(i);
+  assert.ok(body.startsWith(pack[i]));
+  assert.match(body,/Contrato de ejecución prioritario/);
+ }
+ assert.throws(()=>roles.individual(10));
 });
