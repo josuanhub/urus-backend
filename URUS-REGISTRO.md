@@ -1,3 +1,9 @@
+# Estado vigente · 21 diciembre 2026 · Paso 04 parcial
+
+[Studio QA](https://brain-qa-staging.up.railway.app/studio/) · Railway urus-brain-qa / staging / brain-qa · studio/qa-04 fijada a 3a537b18789b3ea629a7589f3b3b0e16b1413bc1 · despliegue 83a1f363-b701-42e6-9a79-024cf36050c6 SUCCESS. /studio/health confirmó 11 controles de sintaxis y trazabilidad y versión 3a537b187. Pantalla de acceso verificada. Esquema urus_qa comprobado al iniciar. Acceso con URUS_TEST_PASSWORD existente, sin cambios de credenciales. Catálogo local limitado, pruebas predefinidas, sin modelos externos ni escritura en GitHub. Los 20 archivos de la integración se comprobaron contra el commit 7997386. El ensayo aislado no despliega esa rama completa.
+
+Siguiente acción · prueba con sesión de QA, ejecutar pruebas y consultar historial tras recargar. Después validar la integración completa con conexiones restringidas antes de proponer producción. Mi Día y main permanecen intactos.
+
 # Seguimiento · 21 diciembre 2026 · Paso 04 en curso
 
 Paso 02. Base activa de pruebas f71bcbb, producción d97975b y línea avanzada 992cc27. No fusionar ramas enteras. Confirmar base y esquema efectivos antes de habilitar la aplicación completa.
