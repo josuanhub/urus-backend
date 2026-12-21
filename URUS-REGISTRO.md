@@ -1,3 +1,7 @@
+# 21 diciembre 2026 · Studio 1.1 en studio-pruebas
+
+lucid-consideration · despliegue puntual e77e2f0f-425f-49c9-afa6-6400b3a255ed de cb68dd641. Anterior 75388767-b0c7-41ba-81e1-c91f78f58fdd. Rama habitual intacta. /studio-live-health confirmó db, ai, replay, repository y feature ok, 11 controles, perfiles y acceso activos. GitHub different-version porque Studio lee studio/integracion-04. Sin STUDIO_RAILWAY_PROJECT_TOKEN, solo registros locales. Acceso privado confirmado. Pendiente sesión autenticada para repetir encargo compuesto de Business Scan en lectura y verificar historial. Sin cambios en producción ni credenciales.
+
 # Studio 1.1 · revisión del 21 diciembre 2026
 
 Rama studio/revision-coordinacion-compuesta-20261221 desde 67b5f3b. Registro limitado a esta rama. Consultar también el relevo de studio/pruebas sobre Studio 1.0.
