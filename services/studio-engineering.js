@@ -229,23 +229,32 @@ async function orchestrate(opts){
  try{d=await Dialog.coordinate({goal:input.goal,prior,guard,event,generate})}
  catch(e){await guard();throw Error('Generación detenida. '+providerError(e,input.provider==='original'?'Anthropic':'DeepSeek').msg)}
  const evidence=[];
- const report=plan=>({report:true,plan,evidence,objective:prior.objective||input.goal});
- if(d.action==='capabilities'||d.capabilities){
+ const report=plan=>({report:true,plan,evidence,objective:d.objective||input.goal});
+ let capabilities='',snapshot;
+ if(d.action==='clarify')return report(d.reply);
+ if(d.capabilities){
+  await guard();
   let access;
   try{
    const c=await opts.repo.catalog();
+   snapshot=c;
    const name='services/studio-timeline.js';
    const read=c.readable?.includes(name)&&await opts.repo.read(name,c.sha);
    access='GitHub · '+BASE+' @ '+c.sha.slice(0,9)+' · '+(c.readable||c.files).length+' archivos permitidos. '+(read?'Leí '+name+'.':'Solo confirmé el catálogo.');
   }catch{access='No pude completar la lectura de GitHub en este turno.'}
   await event('01','Inspección',access);
   const logs=process.env.STUDIO_RAILWAY_PROJECT_TOKEN?'Acceso remoto a Railway pendiente de comprobar.':'Registros locales disponibles. Falta configurar el historial remoto de Railway.';
-  const capabilities=['Soy URUS Studio, tu entorno de ingeniería. Puedo conversar, investigar rutas y dependencias, preparar cambios y ejecutar pruebas de sintaxis y trazabilidad.',access,'Puedo proponer un cambio y someterlo a revisión. Guardarlo requiere aprobación explícita y crea una rama separada. No he probado la escritura en esta consulta ni publico en producción.',logs].join('\n\n');
-  if(d.action==='capabilities')return {report:true,plan:capabilities,evidence:[access,logs]};
+  const deployed=versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit;
+  const roles=require('../urus-core/role-pack').status();
+  const runtime=['Versión desplegada: '+(deployed||'sin confirmar'),
+   roles.loaded?'Perfiles personalizados cargados: '+roles.profiles.length:'Perfiles estándar'].join(' · ');
+  capabilities=['Soy URUS Studio, tu entorno de ingeniería. Puedo conversar, investigar rutas y dependencias, preparar cambios y ejecutar pruebas de sintaxis y trazabilidad.',access,runtime,'Puedo proponer un cambio y someterlo a revisión. Guardarlo requiere aprobación explícita y crea una rama separada. No he probado la escritura en esta consulta ni publico en producción.',logs].join('\n\n');
+  await guard();
+  if(d.action==='capabilities'&&!d.logs&&!d.tests)return {...report(capabilities),evidence:[access,runtime,logs]};
   evidence.push(capabilities);
-  await event('01','Continuación','Capacidades verificadas; continuar investigación solicitada.');
+  await event('01','Continuación','Continuar con los objetivos pendientes.');
  }
- if(['clarify','chat'].includes(d.action))return report(d.reply);
+ if(d.action==='chat'&&!d.capabilities&&!d.tests&&!d.logs)return report(d.reply);
  const editing=d.action==='edit';
  await event('01','Ruta',editing?'Inspeccionar, proponer, probar y verificar antes de pedir aprobación.':d.action==='explain'?'Analizar el código sin modificarlo.':'Consultar herramientas locales.');
  if(d.tests||d.action==='tests'){
@@ -261,12 +270,22 @@ async function orchestrate(opts){
   await event('01','Registros',r.origin);
  }
  if(!['explain','edit'].includes(d.action))return report(evidence.join('\n'));
- if(input.limit<(editing?3:2))return report('El límite de consultas no permite completar el plan. Elige al menos '+(editing?3:2)+' en Herramientas.');
- const result=await runJob({...opts,input:{...input,goal:d.goal,scope:d.scope,terms:d.terms,mode:d.action,limit:input.limit-1,preflight:evidence,create:editing?input.create:''}});
- if(d.capabilities&&result.report)return {...result,objective:d.objective,plan:evidence.filter(x=>x.startsWith('Soy URUS Studio')).join('\n\n')+'\n\nINVESTIGACIÓN SOLICITADA\n\n'+result.plan};
+ if(input.limit<(editing?3:2))return report([...evidence,'El límite de consultas no permite completar el plan. Elige al menos '+(editing?3:2)+' en Herramientas.'].join('\n\n'));
+ if(capabilities&&!editing&&!snapshot){
+  await guard();
+  try{snapshot=await opts.repo.catalog()}
+  catch{
+   await guard();
+   await event('01','Inspección','Investigación pendiente por falta de acceso al catálogo.');
+   return report([...evidence,'Investigación pendiente. No pude consultar el catálogo de GitHub.'].join('\n\n'));
+  }
+ }
+ await guard();
+ const result=await runJob({...opts,snapshot:editing?undefined:snapshot,input:{...input,goal:d.goal,scope:d.scope,terms:d.terms,mode:d.action,limit:input.limit-1,preflight:evidence,create:editing?input.create:''}});
+ if(evidence.length&&result.report)return {...result,objective:d.objective,plan:evidence.join('\n\n')+'\n\nINVESTIGACIÓN SOLICITADA\n\n'+result.plan};
  return result.report?{...result,objective:d.objective}:result;
 }
-async function runJob({repo,input,generate,event,guard,getProof}){
+async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
  const {goal,create,paths,limit,previous}=input;
  const objective=previous?.proposal?.objective||previous?.goal||goal;
  const review=input.verifyGoal===true;
@@ -275,7 +294,7 @@ async function runJob({repo,input,generate,event,guard,getProof}){
  if(review&&input.mode==='edit'&&limit<2)throw Error('El cambio requiere dos consultas para generarlo y revisarlo.');
  const provider=input.provider==='original'?'Anthropic':'DeepSeek';
  if(input.mode!=='diagnose')await event('01','Modelo','Proveedor · '+provider);
- const base=await repo.catalog();
+ const base=snapshot||await repo.catalog();
  if(previous&&base.sha!==previous.proposal.base)throw Error('La base cambió. Comienza otra tarea con la versión actual.');
  const readableFiles=base.readable||base.files;
  const self=trace||/studio|runJob|studio-engineering/i.test(goal);
