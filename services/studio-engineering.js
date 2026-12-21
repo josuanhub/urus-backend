@@ -567,7 +567,9 @@ function mount(router,pool,generate,repo=git(),getProof){
  route('get','/jobs/:id',async req=>{
   const row=await one(req.params.id);
   const events=(await pool.query('SELECT seq,role,action,note,at FROM studio_engineering_events WHERE job=$1 ORDER BY seq',[row.id])).rows;
-  return {...row,events:events.map(Governance.unpack),summary:await Governance.summary(events)};
+  const deployed=process.env.RAILWAY_GIT_COMMIT_SHA;
+  const release=row.state!=='saved'?null:row.outcome?.sha===deployed?'active':row.outcome?.requested?'pending':row.proposal?.base===deployed?'ready':'outdated';
+  return {...row,release,events:events.map(Governance.unpack),summary:await Governance.summary(events)};
  });
  route('post','/jobs',async req=>{
   const provider=req.body?.provider||'auto';
@@ -604,6 +606,29 @@ function mount(router,pool,generate,repo=git(),getProof){
   const r=await pool.query("UPDATE studio_engineering_jobs SET state='cancelled',proposal=NULL WHERE id=$1 AND state IN ('running','review')",[id]);
   if(!r.rowCount)throw Error('Encargo cerrado.');
   await event(id,'09','Cancelado','Sin publicación.');return {id};
+ });
+ route('post','/jobs/:id/integrate',async req=>{
+  const {id,proposal:p,state,outcome}=await one(req.params.id);
+  const approval=req.body;
+  if(state!=='saved'||!p||!outcome?.sha||approval?.target!=='studio-pruebas'||approval.approved!==true||approval.hash!==p.hash||approval.sha!==outcome.sha)throw Error('Aprobación de integración inválida.');
+  Governance.authorize(p);
+  const {hash,...body}=p;
+  if(digest(canonical(body))!==hash)throw Error('Aprobación caducada.');
+  if(outcome.requested)return {sha:outcome.sha};
+  const claim=await pool.query("UPDATE studio_engineering_jobs SET outcome=outcome || jsonb_build_object('busy',now()) WHERE id=$1 AND state='saved' AND NOT (outcome ? 'requested') AND (NOT (outcome ? 'busy') OR (outcome->>'busy')::timestamptz < now()-interval '5 minutes')",[id]);
+  if(!claim.rowCount)throw Error('Encargo en integración. Actualiza el estado.');
+  try{
+   await event(id,'09','Integración autorizada','Solo studio-pruebas · '+outcome.sha);
+   await check(p.files,p.cases);
+   if(tracing(p.objective)||p.files[Runner.timeline]||p.files[Governance.strategy])await Runner.verify(p.files);
+   const sha=await repo.promote(id,p.base,outcome);
+   await pool.query("UPDATE studio_engineering_jobs SET outcome=(outcome - 'busy') || jsonb_build_object('requested',now()) WHERE id=$1",[id]);
+   await event(id,'09','Despliegue solicitado','Pendiente de verificar en pruebas · '+sha);
+   return {sha};
+  }catch(e){
+   await pool.query("UPDATE studio_engineering_jobs SET outcome=outcome - 'busy' WHERE id=$1",[id]);
+   await event(id,'09','Revisar integración',clean(e));throw e;
+  }
  });
  route('post','/jobs/:id/approve',async req=>{
   const {id,proposal:p,state}=await one(req.params.id);

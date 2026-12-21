@@ -353,3 +353,25 @@ test('localiza un botón por su etiqueta sin seleccionar archivo ni mencionar St
  assert.ok(result.hash);assert.deepEqual(Object.keys(result.files),[html]);
  assert.equal(result.files[html],fixture.replace(before,after));
 });
+test('integración limitada a pruebas, sin forzar y recuperable tras una interrupción',async()=>{
+ const base='a'.repeat(40),sha='b'.repeat(40),id=require('node:crypto').randomUUID();
+ const work='studio/integracion-04',target='studio/despliegue-pruebas',branch='studio/revision-'+id;
+ const env={GITHUB_USERNAME:'josuanhub',GITHUB_TOKEN:'test',RAILWAY_GIT_COMMIT_SHA:base,RAILWAY_GIT_BRANCH:target,RAILWAY_ENVIRONMENT_ID:'3c5a4d63-d7b5-4850-af38-62cb4db2dd66',RAILWAY_SERVICE_ID:'d3ef19e2-8462-47a1-ad39-e5977e5741f0'};
+ const refs={[work]:base,[target]:base,[branch]:sha},writes=[];
+ let fail=true;
+ const api=git(env,async(url,o)=>{
+  const name=url.split('/heads/')[1];
+  if(o.method==='PATCH'){
+   assert.ok([work,target].includes(name));assert.deepEqual(JSON.parse(o.body),{sha,force:false});
+   if(name===target&&fail)throw Error('interrumpido');
+   writes.push(name);refs[name]=sha;
+  }
+  return {ok:true,json:async()=>name?{object:{sha:refs[name]}}:{parents:[{sha:base}]}};
+ });
+ const run=()=>api.promote(id,base,{branch,sha});
+ env.RAILWAY_GIT_BRANCH='main';await assert.rejects(run);env.RAILWAY_GIT_BRANCH=target;
+ for(const name of Object.keys(refs)){const old=refs[name];refs[name]='c'.repeat(40);await assert.rejects(run);refs[name]=old}
+ assert.deepEqual(writes,[]);await assert.rejects(run,/interrumpido/);
+ assert.deepEqual(writes,[work]);fail=false;assert.equal(await run(),sha);
+ await run();assert.deepEqual(writes,[work,target]);
+});

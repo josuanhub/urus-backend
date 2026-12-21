@@ -28,7 +28,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 <label for=limit>Máximo de consultas</label><select id=limit><option value=2>2 · Análisis o cambio directo</option><option value=3>3 · Coordinar y verificar</option><option value=4 selected>4 · Relectura y revisión</option><option value=5>5 · Corregir y volver a revisar</option></select></details>
 <button id=example>Probar con un ejemplo</button></article></main>
 `;
-const $=id=>ui.getElementById(id);ui.querySelector('main').prepend($('info'));
+const $=id=>ui.getElementById(id);ui.querySelector('section').prepend($('info'));
 const el=(p,tag,text,cl='')=>{const a=document.createElement(tag);a.textContent=text;a.className=cl;p.append(a);return a};
 const note=t=>$('info').textContent=t;
 let editable=[],parentJob=null,catalog=[],sha='',selected=new Set(),job=null,timer,tab='Actividad',cursor=null,reading='',rec,seq=0,profiles=false;
@@ -156,9 +156,11 @@ function visualCheck(src,container){
   frame.srcdoc=html;wrap.append(frame)
  }
 }
+const releaseLabels={active:'Versión activa en pruebas',pending:'Despliegue solicitado · falta confirmar versión',ready:'Rama creada · pendiente de integración',outdated:'La base cambió · revisión anterior'};
+let integrating=false;
 function render(){
  const events=(job?.events||[]).slice(0,cursor??undefined);map(events);
- $('state').textContent=job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
+ $('state').textContent=job?.release&&cursor===null?releaseLabels[job.release]:job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
  $('detail').textContent=events.at(-1)?.note||'Los nodos representan roles del flujo. Una consulta puede compartir perfiles.';
  $('tabs').replaceChildren();const o=$('out'),a=$('actions');o.replaceChildren();a.replaceChildren();
  for(const name of ['Actividad','Archivo','Cambios','Pruebas','Vista previa'])el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render()};
@@ -238,6 +240,20 @@ function render(){
   };
  }
  if(job?.outcome){const link=el(a,'a','Revisar rama '+job.outcome.branch);link.href=job.outcome.url;link.target='_blank';link.rel='noopener'}
+ if(job?.release==='ready'&&tab==='Cambios'&&cursor===null&&p?.hash){
+  const {id,outcome}=job;
+  const promote=el(a,'button','Integrar y desplegar en pruebas','gold');
+  promote.disabled=integrating;
+  promote.onclick=safe(async()=>{
+   if(integrating||job?.id!==id||!confirm('¿Integrar '+outcome.sha.slice(0,9)+' en studio/integracion-04 y desplegar en studio-pruebas? Producción queda intacta.'))return;
+   integrating=true;promote.disabled=true;note('Comprobando la propuesta y la base…');
+   try{
+    await api('/jobs/'+id+'/integrate',{approved:true,target:'studio-pruebas',hash:p.hash,sha:outcome.sha});
+    if(job?.id===id){await follow(id);monitorRelease(id)}
+   }finally{integrating=false;promote.disabled=false}
+  });
+ }
+ if(job?.release==='pending'&&cursor===null)el(a,'button','Verificar despliegue').onclick=()=>monitorRelease(job.id);
  if(['running','review'].includes(job?.state))el(a,'button',job.state==='running'?'Cancelar':'Descartar').onclick=safe(async()=>{const id=job.id;await api('/jobs/'+id+'/cancel',{});await follow(id)});
  if(job?.state==='review'&&p?.rationale&&tab==='Cambios'&&cursor===null)el(a,'button','Aprobar y crear rama','gold').onclick=safe(async()=>{
   const id=job.id;
@@ -245,6 +261,25 @@ function render(){
   try{await api('/jobs/'+id+'/approve',{hash:p.hash,approved:true})}finally{await follow(id)}
  });
  if(job?.state==='review'&&(tab!=='Cambios'||cursor!==null))el(a,'button','Revisar cambios','gold').onclick=()=>{cursor=null;tab='Cambios';render()};
+}
+let releaseTimer;
+function monitorRelease(id,remaining=36){
+ clearTimeout(releaseTimer);
+ if(job?.id!==id||cursor!==null)return;
+ note('Esperando confirmación de Railway…');
+ releaseTimer=setTimeout(async()=>{
+  if(job?.id!==id||cursor!==null)return;
+  try{
+   const latest=await api('/jobs/'+id);
+   if(job?.id!==id||cursor!==null)return;
+   if(latest.release==='active'){
+    job=latest;render();await init();
+    note('Versión activa en pruebas. Recarga para ver los cambios.');return;
+   }
+  }catch{}
+  if(remaining>1)monitorRelease(id,remaining-1);
+  else note('Sin confirmación todavía. Comprueba Railway y pulsa Verificar despliegue.');
+ },5000);
 }
 function hideMenus(){ui.querySelector('main').classList.remove('showActivity','showTools')}
 function reset(){lastContext='';watch=null;parentJob=null;$('start').textContent='Proponer ↑';seq++;clearTimeout(timer);job=null;tab='Actividad';cursor=null;selected.clear();$('query').value='';$('create').value='';$('goal').value='';$('history').value='';reading='';files();hideMenus();render();note('Nueva tarea');$('goal').focus()}

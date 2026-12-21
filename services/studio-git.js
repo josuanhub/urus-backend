@@ -9,11 +9,11 @@ function sensitive(s){
 }
 function git(env=process.env,request=fetch){
  const owner=env.GITHUB_USERNAME;
- async function api(path,body){
+ async function api(path,body,method=body?'POST':'GET'){
   if(!env.GITHUB_TOKEN||!/^[a-z0-9-]+$/i.test(owner||''))throw Error('GitHub sin configurar.');
   const r=await request('https://api.github.com/repos/'+owner+'/urus-backend/'+path,{
     headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json'},
-    method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(15000),body:body?JSON.stringify(body):undefined});
+    method,redirect:'error',signal:AbortSignal.timeout(15000),body:body?JSON.stringify(body):undefined});
   if(!r.ok)throw Error('GitHub HTTP '+r.status);
   return r.json();
  }
@@ -50,6 +50,24 @@ function git(env=process.env,request=fetch){
   if(ref.object?.sha!==c.sha||ref.ref!=='refs/heads/'+branch)throw Error('GitHub no confirmó la referencia de revisión.');
   return {sha:c.sha,branch,url:'https://github.com/'+owner+'/urus-backend/compare/'+BASE+'...'+branch};
  }
- return {head,catalog,read,commit,inventorySupported:true};
+ async function promote(id,base,outcome){
+  const target='studio/despliegue-pruebas',review='studio/revision-'+id;
+  const sha=outcome?.sha;
+  if(env.RAILWAY_ENVIRONMENT_ID!=='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'||env.RAILWAY_SERVICE_ID!=='d3ef19e2-8462-47a1-ad39-e5977e5741f0'||env.RAILWAY_GIT_BRANCH!==target||env.GITHUB_USERNAME!=='josuanhub')throw Error('Se esperan únicamente las pruebas de Studio.');
+  if(!/^[a-f0-9-]{36}$/.test(id)||outcome?.branch!==review||![base,sha].every(x=>typeof x==='string'&&/^[0-9a-f]{40}$/.test(x))||base===sha||env.RAILWAY_GIT_COMMIT_SHA!==base)throw Error('La versión desplegada no coincide con la base. Revisa el encargo.');
+  const ref=async name=>(await api('git/ref/heads/'+name)).object.sha;
+  const [candidate,work,release,commitInfo]=await Promise.all([ref(review),ref(BASE),ref(target),api('git/commits/'+sha)]);
+  if(candidate!==sha||commitInfo.parents?.length!==1||commitInfo.parents[0].sha!==base)throw Error('La revisión cambió. Prepara otra propuesta.');
+  if(![base,sha].includes(work)||![base,sha].includes(release))throw Error('La rama avanzó. No se sobrescribirá.');
+  async function advance(name){
+   const result=await api('git/refs/heads/'+name,{sha,force:false},'PATCH');
+   if(result.object?.sha!==sha)throw Error('GitHub no confirmó la integración.');
+  }
+  if(work===base)await advance(BASE);
+  if(await ref(BASE)!==sha)throw Error('La integración cambió. Revisa GitHub.');
+  if(release===base)await advance(target);
+  return sha;
+ }
+ return {head,catalog,read,commit,promote,inventorySupported:true};
 }
 module.exports={readable,allowed,sensitive,git,BASE};
