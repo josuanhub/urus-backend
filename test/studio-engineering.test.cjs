@@ -342,12 +342,14 @@ test('localiza un botón por su etiqueta sin seleccionar archivo ni mencionar St
  assert.equal(select(files,'Renombra el botón "Herramientas"')[0],html);
  assert.ok(!select(files,goal+' En Brain.').includes(html));
  const before='onclick="clearChat()">Limpiar</button>',after=before.replace('Limpiar','Limpiar conversación');
- const result=await runJob({repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>require('node:fs').readFileSync(p,'utf8')},input:{goal,paths:[],mode:'edit',limit:2,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
+ // Reproduce la revisión anterior al cambio con el botón original.
+ const fixture='<main>'+('<!-- contexto -->\n'.repeat(1500))+'<button class="top-btn" '+before+'</main>';
+ const result=await runJob({repo:{catalog:async()=>({files,sha:'abc'}),read:async p=>p===html?fixture:require('node:fs').readFileSync(p,'utf8')},input:{goal,paths:[],mode:'edit',limit:2,verifyGoal:true},guard:async()=>{},event:async()=>{},generate:async prompt=>{
   if(prompt.startsWith('REVISIÓN'))return JSON.stringify({ok:true,reason:'Solo cambia el texto del botón.'});
   const data=JSON.parse(prompt.split('\n').at(-1));
   assert.ok(data.context[html].blocks.some(b=>b.code.includes(before)));
   return JSON.stringify({plan:'Cambiar la etiqueta',edits:[{path:html,before,after}],cases:[{path:html,contains:after}]});
  }});
  assert.ok(result.hash);assert.deepEqual(Object.keys(result.files),[html]);
- assert.equal(result.files[html],require('node:fs').readFileSync(html,'utf8').replace(before,after));
+ assert.equal(result.files[html],fixture.replace(before,after));
 });
