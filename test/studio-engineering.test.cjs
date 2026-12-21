@@ -115,7 +115,7 @@ test('DeepSeek recupera una respuesta truncada con contexto reducido',async()=>{
  let calls=0;const events=[];
  const out=await runJob({repo,input:{goal:'explica suma',paths:[path],limit:2,mode:'explain'},guard:async()=>{},event:async(...e)=>events.push(e),generate:async prompt=>{
   if(++calls===1)throw Error('length');
-  assert(!prompt.includes('a-b'));return 'Análisis'
+  assert(prompt.includes('a-b'));return 'Análisis'
  }});
  assert.equal(calls,2);assert.equal(out.plan,'Análisis');assert(!events.some(e=>e[1]==='Plan'))
 });
@@ -278,4 +278,19 @@ test('una auditoría global explícita de solo lectura conserva su alcance aunqu
  const goal='Audita el repositorio de URUS. Explícame su arquitectura, sus componentes principales, las dependencias entre ellos y qué problemas de integración encuentras. No modifiques nada.';
  const d=await coordinate({goal,guard:async()=>{},event:async()=>{},generate:async()=>'{"action":"edit","scope":"feature","terms":["studio"]}'});
  assert.equal(d.action,'explain');assert.equal(d.scope,'repository');assert.deepEqual(d.terms,[]);
+});
+test('una relectura conserva la cadena HTTP indirecta aunque el modelo agote el primer intento',async()=>{
+ const fs=require('node:fs'),paths=['public/brain/scan.js','public/brain/app.js','urus-core/scan.js','urus-core/routes.js'];
+ const repo={catalog:async()=>({files:paths,sha:'abc'}),read:async p=>fs.readFileSync(p,'utf8')};
+ const attempts=[];
+ await runJob({repo,input:{goal:'Investiga el recorrido de Business Scan',terms:['scan','business'],paths,limit:2,mode:'explain'},guard:async()=>{},event:async()=>{},generate:async p=>{
+  attempts.push(p);if(attempts.length===1)throw Error('length');return 'Informe';
+ }});
+ assert.equal(attempts.length,2);
+ for(const p of attempts){
+  const facts=JSON.parse(p.slice(p.indexOf('{"goal"')));
+  for(const part of ["api('/scans'+path","call('/research'","fetch(API + path","API = '/v1/os-brain'","onclick=businessScan.open","require('./scan').mount","router.post('/scans/research'","tools.IMPL.web_search","call('')"])
+   assert(facts.calls.some(l=>l.includes(part)),part);
+ }
+ assert(attempts[1].length<attempts[0].length);
 });
