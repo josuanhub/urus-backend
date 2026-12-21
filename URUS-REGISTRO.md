@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Rama y despliegue
+
+studio/integracion-04 @ 2179d5ca071a26099acd854f9a87011d85b12951 · Railway studio-pruebas c8e74aa1-f792-4ea4-903b-cc9deebad3b7 SUCCESS. /files compara SHA completo de GitHub y Railway. 44 pruebas locales y comparación HTTP con datos de prueba correctas. /studio-live-health respondió versión 2179d5ca0 con 11 controles, DB, GitHub, IA y replay OK. Pendiente generar y revisar la propuesta visual en la sesión del fundador. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Evidencia para la revisión
 
 studio/integracion-04 @ 6eb05186aaa1de86e0064737593cba0c8bd04701 · Railway studio-pruebas 0382eb07-69cb-4086-a2ad-55cb9d86021b SUCCESS. El revisor recibe fuentes de las rutas y evidencia de arranque si coincide la revisión. 43 pruebas locales correctas. /studio-live-health respondió versión 6eb05186a con 11 controles, DB, GitHub, IA y replay OK. Pendiente volver a generar la propuesta real del indicador y revisarla. Producción intacta.
