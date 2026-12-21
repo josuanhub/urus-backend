@@ -1,3 +1,7 @@
+# Validación autenticada · 21 diciembre 2026
+
+RUN c6cc460d en studio-pruebas, 3 consultas iniciadas, 15 eventos, 4 controles, 0 bloqueos. Respondió capacidades y análisis de Business Scan en un turno sin modificar código. Despliegue cb68dd641, 9 perfiles cargados, GitHub studio/integracion-04 @ 26023b001, 163 archivos permitidos. La narración del modelo aún dice que no verificó salud, distinguir evidencia de arranque y lectura estática. Pendientes recarga de historial, registros remotos y verificación funcional de Business Scan en fase posterior. Sin autorización de producción.
+
 # 21 diciembre 2026 · Studio 1.1 en studio-pruebas
 
 lucid-consideration · despliegue puntual e77e2f0f-425f-49c9-afa6-6400b3a255ed de cb68dd641. Anterior 75388767-b0c7-41ba-81e1-c91f78f58fdd. Rama habitual intacta. /studio-live-health confirmó db, ai, replay, repository y feature ok, 11 controles, perfiles y acceso activos. GitHub different-version porque Studio lee studio/integracion-04. Sin STUDIO_RAILWAY_PROJECT_TOKEN, solo registros locales. Acceso privado confirmado. Pendiente sesión autenticada para repetir encargo compuesto de Business Scan en lectura y verificar historial. Sin cambios en producción ni credenciales.
