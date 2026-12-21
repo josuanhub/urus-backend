@@ -375,6 +375,8 @@ app.use("/v1/jarvis", require("./routes/jarvis.routes"));
 require("./urus-core/espejo")(app, pool, authRequired);
 app.use("/v1/urus", require("./urus-chat")(pool));
 app.use("/v1/urus", require("./urus-agents")(pool));
+require('./services/studio-live').probe(app);
+app.post(['/v1/studio/build','/v1/studio/self-edit','/v1/studio/self-edit/approve'],(_req,res)=>res.status(409).json({error:'Usa Preparar cambio y la rama de revisión supervisada.'}));
 app.use("/v1/os-brain", require("./urus-core/routes")({ pool, openai }));
 app.use("/v1/tenant", require("./routes/tenant.routes"));
 const trustRoutes = require("./routes/trust.routes");
@@ -12908,6 +12910,7 @@ app.post('/v1/radar/enviar-austin-auto', async (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'trust-landing.html'));
 });
     app.listen(PORT, () => {
+    require("./services/studio-live").verify(PORT);
   console.log(`URUS backend listening on ${PORT}`);
 });
     

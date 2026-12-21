@@ -74,7 +74,7 @@ module.exports = function osRouter({ pool, openai }) {
   router.use('/reveal', require('./reveal.routes')({ pool }));
   router.use(require('./studio-auth'));
   // Los encargos de ingeniería tienen su propio ciclo de vida, independiente de os_runs.
-  require('../services/studio-engineering').mount(router, pool, generateFactoryText);
+  require('../services/studio-live').install(router);
 
   // Recuperar runs interrumpidos por un reinicio. Supone una sola instancia.
   router.use(async (req, res, next) => {

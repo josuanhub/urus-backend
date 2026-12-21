@@ -1,6 +1,6 @@
 'use strict';
-const BASE='studio/pruebas';
-const allowed=p=>typeof p==='string'&&p.length<155&&/^(public|services|urus-core|test|routes)\/(?:[\w-]+\/)*[\w-][\w.-]*\.(js|cjs|css|html|json|md)$/.test(p)&&!/(?:auth|secrets?|token|credentials?|permissions?|password|keyfile|dealer-pause|studio-(?:git|checks|engineering|dialog|governance|runner|atlas|observability)|studio-auth|^urus-core\/routes\.js)/i.test(p);
+const BASE='studio/integracion-04';
+const allowed=p=>typeof p==='string'&&p.length<155&&/^(public|services|urus-core|test|routes)\/(?:[\w-]+\/)*[\w-][\w.-]*\.(js|cjs|css|html|json|md)$/.test(p)&&!/(?:auth|secrets?|token|credentials?|permissions?|password|keyfile|dealer-pause|studio-(?:live|git|checks|engineering|dialog|governance|runner|atlas|observability)|studio-auth|^urus-core\/routes\.js)/i.test(p);
 const readable=p=>allowed(p)||(typeof p==='string'&&p.length<180&&!p.includes('..')&&
  /^(?:[\w-]+\/)*[\w-][\w.-]*\.(?:[cm]?[jt]sx?|html?|css|md|sql|py|toml|ya?ml|json)$/i.test(p)&&
  !/(?:^|\/)(?:node_modules|private|vendor)\/|auth|secrets?|token|credentials?|password|keyfile|config\.json|account|backup|dump|^server[\w .()-]*\.js$/i.test(p));

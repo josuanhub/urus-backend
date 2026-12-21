@@ -1,0 +1,84 @@
+'use strict';
+const env=process.env;
+const {git,BASE}=require('./studio-git');
+const {mount,orchestrate}=require('./studio-engineering');
+const runner=require('./studio-runner');
+const roles=require('../urus-core/role-pack');
+const {callModel}=require('../urus-gateway');
+const {Pool}=require('pg');
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),db:'pending',github:'pending',ai:'pending',checks:0};
+const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
+let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
+async function generate(prompt,max_tokens,ids=[]){
+ const system=roles.profile(...ids);
+ const messages=[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}];
+ const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,thinking:{type:'disabled'},raw:true});
+ const c=result.choices?.[0];
+ if(c?.finish_reason!=='stop'||!c.message?.content?.trim())throw Error('length');
+ return c.message.content.trim();
+}
+async function probeAI(){
+ try{
+  const r=await fetch('https://api.deepseek.com/models',{headers:{Authorization:'Bearer '+env.DEEPSEEK_API_KEY},signal:AbortSignal.timeout(8000)});
+  if(r.ok){
+   const names=(await r.json()).data.map(x=>x.id);
+   if(!names.includes(model))model=names.find(x=>/flash/i.test(x))||names.find(x=>/chat/i.test(x))||model;
+  }
+ }catch{}
+ const proof=await orchestrate({input:{mode:'auto',goal:'Hola, responde solo con la palabra LISTO. Es una conversación sin herramientas.',limit:1},guard:async()=>{},event:async()=>{},generate});
+ state.ai=/listo/i.test(proof.plan)?'ok':'unconfirmed';
+}
+async function start(router){
+ if(!staging)return;
+ const repo=git();
+ const url=new URL(env.DATABASE_URL);
+ const host=url.hostname.toLowerCase();
+ if(host!=='postgres-zo5c.railway.internal'&&host!=='postgres-zo5c'){
+  state.db='host-unconfirmed';return;
+ }
+ const pool=new Pool({connectionString:env.DATABASE_URL,max:3,connectionTimeoutMillis:7000,options:'-c search_path=studio_integration'});
+ await pool.query('CREATE SCHEMA IF NOT EXISTS studio_integration');
+ if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
+ state.db='ok';
+ mount(router,pool,generate,repo);
+}
+function install(router){
+ if(!staging)return;
+ const sub=require('express').Router();
+ router.use('/engineering',(req,res,next)=>state.db==='ok'?next():res.status(503).json({error:'Comprobando el aislamiento de Studio.'}));
+ router.use(sub);
+ start(sub).catch(()=>{state.db='failed'});
+}
+function probe(app){
+ if(!staging)return;
+ app.get('/studio-live-health',(_,res)=>res.set('Cache-Control','no-store').json(state));
+ state.profiles=roles.status().loaded;
+ state.access=!!env.STUDIO_PASSWORD&&['studio/pruebas',BASE].includes(env.STUDIO_EDIT_BRANCH);
+ const repo=git();
+ (async()=>{
+  const catalog=await repo.catalog();
+  const file=await repo.read('services/studio-timeline.js',catalog.sha);
+  state.github=file.length>0&&catalog.sha===env.RAILWAY_GIT_COMMIT_SHA?'ok':'different-version';
+ })().catch(e=>{state.github='failed-'+(e.message.match(/HTTP (\d+)/)?.[1]||'read')});
+ (async()=>{state.checks=(await runner.run('sintaxis')).length+(await runner.run('trazabilidad')).length})().catch(()=>{state.checks=-1});
+ probeAI().catch(e=>{state.ai='failed-'+(Number(e.status)||'reply')});
+}
+module.exports={install,probe};
+module.exports.verify=async function(port){
+ if(!staging)return;
+ const call=async(path,data)=>{
+  const res=await fetch('http://127.0.0.1:'+port+'/v1/os-brain/engineering'+path,{
+   redirect:'error',headers:{'x-studio-password':env.STUDIO_PASSWORD,'content-type':'application/json'},
+   method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(25000)});
+  if(!res.ok)throw Error(String(res.status));
+  return res.json();
+ };
+ try{
+  for(let i=0;i<20&&state.db==='pending';i++)await new Promise(r=>setTimeout(r,500));
+  if(state.db!=='ok')return;
+  await call('/status');
+  const {id}=await call('/tests',{task:'trazabilidad'});
+  const result=await call('/jobs/'+id);
+  state.replay=result.state==='diagnosed'&&result.events.length>1?'ok':'failed';
+ }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
+};

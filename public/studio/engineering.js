@@ -13,7 +13,7 @@ main.docked{display:flex;flex-direction:column;background:transparent;height:aut
 </style>
 <main>
 <aside><h1>⬡ URUS Studio</h1><button id=new>＋ Nueva tarea</button><button id=close>↩ Chat de proyectos</button>
-<small id=env>studio/pruebas</small>
+<small id=env>studio/integracion-04</small>
 <b>Archivos</b><input id=query placeholder="Buscar en el repositorio"><div id=files></div><small id=chosen></small>
 <b>Tareas recientes</b><div id=recent></div><select aria-label="Historial técnico" id=history></select></aside>
 <section><header><button id=tools>Archivos</button><strong>urus-backend　/　Ingeniería</strong><span id=state>En espera</span><button id=activity>Agentes</button><button id=refresh>Actualizar</button></header>
