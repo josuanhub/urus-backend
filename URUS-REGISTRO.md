@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Corrección de anclas
+
+studio/integracion-04 @ 7612736469978e9fe278f108df8c5885cde72b05 · Railway studio-pruebas af546c12-a56a-4dbb-b093-ab1abffcad29 SUCCESS. Inserciones por líneas únicas visibles y diagnóstico por archivo. 43 pruebas locales correctas, incluida recuperación con respuestas simuladas. Pendiente propuesta real del indicador con DeepSeek y revisión humana. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Preparación de cambios en pruebas
 
 studio/integracion-04 @ c6a9ab1a4638bef418d3b851f09047be96f994f5 · Railway studio-pruebas b41dd28d-75ac-4f4a-b986-c5bbb76a8c40. Corregida interpretación de «No modifiques producción» y selección de fuentes. 42 pruebas locales correctas. Navegador local confirmó modo edit. Salud de arranque verificada con 11 controles, DB, GitHub, IA y replay OK. Pendiente generar y revisar propuesta del indicador desde la sesión del fundador. Sin aprobación ni despliegue a producción.
