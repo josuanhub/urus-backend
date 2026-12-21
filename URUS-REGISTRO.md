@@ -1,3 +1,12 @@
+# Studio 1.1 · revisión del 21 diciembre 2026
+
+Rama studio/revision-coordinacion-compuesta-20261221 desde 67b5f3b. Registro limitado a esta rama. Consultar también el relevo de studio/pruebas sobre Studio 1.0.
+
+- 5f2d30e · parche revisado de coordinación. Suite original test/studio-engineering.test.cjs con QuickJS 0.32.0 y Node 24.24.0, 43/43 antes y después. Se añaden seis casos aprobados en test/studio-coordination.test.cjs con proveedor y repositorio simulados. Sin despliegues.
+- Pendientes de revisión local: evidencia parcial, memoria, perfiles y registros. Validación en entorno de pruebas pendiente.
+
+---
+
 # Estado vigente · 21 diciembre 2026 · Paso 04 parcial
 
 [Studio QA](https://brain-qa-staging.up.railway.app/studio/) · Railway urus-brain-qa / staging / brain-qa · studio/qa-04 fijada a 3a537b18789b3ea629a7589f3b3b0e16b1413bc1 · despliegue 83a1f363-b701-42e6-9a79-024cf36050c6 SUCCESS. /studio/health confirmó 11 controles de sintaxis y trazabilidad y versión 3a537b187. Pantalla de acceso verificada. Esquema urus_qa comprobado al iniciar. Acceso con URUS_TEST_PASSWORD existente, sin cambios de credenciales. Catálogo local limitado, pruebas predefinidas, sin modelos externos ni escritura en GitHub. Los 20 archivos de la integración se comprobaron contra el commit 7997386. El ensayo aislado no despliega esa rama completa.
