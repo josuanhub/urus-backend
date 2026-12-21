@@ -1,3 +1,15 @@
+# Studio 1.0 · 21 de diciembre de 2026 · Producción
+
+Publicado en https://urus-backend-production.up.railway.app/studio/ desde main, commit 8a230b54fa87145b1c62cd7634b62479334302c2. Railway 415551f8-1f16-449a-a415-3af5f0097515 SUCCESS. El primer despliegue 1725e7f46 dejó ingeniería bloqueada por la clave compartida. El segundo usa STUDIO_OPERATOR_PASSWORD solo para Studio en producción. Obtener la clave desde Variables del servicio urus-backend. No incluir secretos en el registro.
+
+- Verificación real de arranque con 11 comprobaciones, login, operador, repositorio, IA, GitHub y BD correctos. HTML y JS iguales a la candidata. Acceso sin credenciales rechazado con 401. Historial de ingeniería en studio_production.
+- Pruebas locales con 47 casos aprobados y navegador de 320 a 1440 px. Integración simulada en local. Última integración real aprobada desde pruebas en 26023b001. Falta primera operación de usuario desde la interfaz productiva.
+- La rama de trabajo sigue siendo studio/integracion-04 y la publicación supervisada de Studio solo llega a studio/despliegue-pruebas. Producción requiere una publicación independiente autorizada.
+- Recuperación disponible desde studio/respaldo-produccion-d97975b, commit d97975b3a29f4fa20cab3a0e06b29d713e7808ca, Railway c7b5cd42-bca9-4dd5-beaf-5cda2692cc77. Antes de revertir revisar acceso anterior y rutas heredadas. No se ensayó reversión en producción.
+- Pendientes de paridad con pruebas y operación avanzada. Perfiles personalizados ausentes en producción, historial remoto de Railway sin configurar. Próximo paso de aceptación en producción con consulta de solo lectura sobre Business Scan.
+
+---
+
 # Studio · 21 diciembre 2026 · Primer despliegue supervisado desde Studio
 
 Herramientas de ingeniería · 26023b00123c2ded37c18f8a35894f26662ddcdf en studio/integracion-04 y studio/despliegue-pruebas. Railway 75388767-b0c7-41ba-81e1-c91f78f58fdd SUCCESS tras aprobación en Studio. Salud y HTML verificados en pruebas. Panel comprobado localmente con HTML servido. Última captura aún en espera de confirmación. Producción intacta.
