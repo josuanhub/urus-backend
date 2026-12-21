@@ -1,3 +1,5 @@
+> **Continuidad vigente** · [Leer y actualizar aquí la dirección y el registro principal de URUS](https://github.com/josuanhub/urus-backend/blob/studio/pruebas/URUS-REGISTRO.md). Esta rama conserva el historial técnico de Studio 1.1. No fusionarla en producción.
+
 # Studio 1.1 · 21 diciembre 2026 · Publicada y verificada en producción
 
 main e441aaa863a680a4e7ef30c7d7e05382f86e532d mediante avance sin forzar desde 8a230b54f. Railway 3c2df254-7171-4435-9257-4b863a667752 SUCCESS. HTML y engineering.js v17 idénticos a la candidata. Salud e441aaa86 con 11 controles, IA, GitHub, BD, operador, inicio de sesión, repositorio y alineación de pruebas confirmados. Sin sesión, access, engineering/status y engineering/files devolvieron 401. Respaldo de código en studio/respaldo-1-0-8a230b54f.
