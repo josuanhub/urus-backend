@@ -1,3 +1,13 @@
+# Studio 1.1 · 21 diciembre 2026 · Publicada y verificada en producción
+
+main e441aaa863a680a4e7ef30c7d7e05382f86e532d mediante avance sin forzar desde 8a230b54f. Railway 3c2df254-7171-4435-9257-4b863a667752 SUCCESS. HTML y engineering.js v17 idénticos a la candidata. Salud e441aaa86 con 11 controles, IA, GitHub, BD, operador, inicio de sesión, repositorio y alineación de pruebas confirmados. Sin sesión, access, engineering/status y engineering/files devolvieron 401. Respaldo de código en studio/respaldo-1-0-8a230b54f.
+
+Respaldo lógico pg_dump de Postgres antes de publicar, servicio privado studio-respaldo-20261221 en production, volumen studio-backup-20261221 (500 MB), /archive/studio11/urus.dump de 16701318 bytes y checksum. Railway c0c992b3-9f9c-4945-937c-a0244a032a1f. SHA256 correcto. pg_restore sin propietarios ni privilegios en PostgreSQL 17 temporal con vector, sin escucha TCP. Lectura confirmada de studio_production.studio_engineering_jobs y public.studio_conversations. Servidor temporal apagado y BACKUP_VERIFIED. Sin reinicio automático, sin dominio ni proxy. Referencias PG retiradas de la configuración activa tras la copia. Revisar el 20 de enero de 2027. No eliminar sin autorización. No es un respaldo de roles globales o variables de Railway.
+
+Pendiente de paridad. En producción perfiles estándar y sin token remoto dedicado. No copiar credenciales desde pruebas ni habilitar STUDIO_EDIT_BRANCH en producción. Falta aceptación conversacional autenticada de ambos objetivos y comprobación de replay de usuario en producción. Pruebas en fff4fbf1f. No fusionar esta rama de registro.
+
+---
+
 # Studio 1.1 · 21 diciembre 2026 · Preparación verificada tras autorización del cierre
 
 Josuan autorizó el cierre, condicionado a respaldar la base antes de publicar. Railway rechazó el respaldo manual por requerir Pro. La recuperación a un punto en el tiempo está desactivada. Última copia observada del 12 de diciembre. Se solicitó decisión sobre almacenamiento privado para pg_dump. No se cambió el plan.
