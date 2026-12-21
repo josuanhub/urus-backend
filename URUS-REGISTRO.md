@@ -1,3 +1,15 @@
+# Studio 1.1 · 21 diciembre 2026 · Preparación verificada tras autorización del cierre
+
+Josuan autorizó el cierre, condicionado a respaldar la base antes de publicar. Railway rechazó el respaldo manual por requerir Pro. La recuperación a un punto en el tiempo está desactivada. Última copia observada del 12 de diciembre. Se solicitó decisión sobre almacenamiento privado para pg_dump. No se cambió el plan.
+
+Ramas studio/integracion-04 y studio/despliegue-pruebas avanzadas sin forzar a fff4fbf1fd11e915541c4efdea6551ade7a50c6d. Railway SUCCESS en pruebas, 11 controles, IA, BD, GitHub, perfiles y replay correctos. Producción sigue en 8a230b54f con acceso de operador y perfiles estándar. No trasladar el token de pruebas. El conector no permite leer el paquete de perfiles ni emitir un token de producción.
+
+Respaldo de código studio/respaldo-1-0-8a230b54f y candidata studio/candidata-1-1-e441aaa86 comprobados. Se verificaron los ocho archivos de la candidata frente a GitHub. Suite local de Studio y Business Scan con los ocho archivos completos, 65/65 en Node 18 y 24. Navegación local correcta de 320 a 1440 px, recuperación de errores y aprobación simulada. La primera ejecución con server.js todavía en 1.0 falló en el aislamiento del historial y se repitió con el archivo correcto.
+
+Antes de mover main resolver respaldo y configuración de producción. No fusionar esta rama de bitácora.
+
+---
+
 # RELEVO VIGENTE · Studio 1.1 · 21 diciembre 2026
 
 Leer este registro completo desde studio/revision-coordinacion-compuesta-20261221. Fuente de continuidad técnica en GitHub. No se ha verificado una copia completa de esta bitácora en PostgreSQL.
