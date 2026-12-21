@@ -1,3 +1,9 @@
+# Studio · 21 diciembre 2026 · Primer despliegue supervisado desde Studio
+
+Herramientas de ingeniería · 26023b00123c2ded37c18f8a35894f26662ddcdf en studio/integracion-04 y studio/despliegue-pruebas. Railway 75388767-b0c7-41ba-81e1-c91f78f58fdd SUCCESS tras aprobación en Studio. Salud y HTML verificados en pruebas. Panel comprobado localmente con HTML servido. Última captura aún en espera de confirmación. Producción intacta.
+
+---
+
 # Studio · 21 diciembre 2026 · Integración y despliegue supervisados en pruebas
 
 Versión e38bc71e2e070d15e1f10facfde8eb1494e28858 · Railway 7454f534-05fb-4149-a575-a816e38df3bf SUCCESS. Solo lucid-consideration en studio-pruebas sigue ahora studio/despliegue-pruebas (antes fix/studio-factory-market-fb79175). Guardar crea una revisión independiente. Una segunda confirmación en Cambios permite avanzar studio/integracion-04 y studio/despliegue-pruebas sin forzar, con revisión de base, hash, pruebas y registro. Todo avance de la rama de despliegue dispara Railway.
