@@ -1,3 +1,9 @@
+# 21 diciembre 2026 · Paso 04B · Prueba de lectura aceptada
+
+El fundador compartió el informe de Studio 5455f3c64, RUN 4294720b. Reconstruyó la conexión indirecta del botón Business Scan hasta PostgreSQL. Confirmación adicional en esa revisión desplegada en pruebas: server.js L380, urus-core/studio-auth.js L9–10 y urus-core/tools.js L199, L358 y L378. Sin prueba en vivo de búsqueda externa o persistencia de Scan en Railway. Pendiente validar un cambio supervisado desde Studio, sin autorización de producción. Los números de línea del pie de fuentes indican coincidencias, no el rango completo de lectura.
+
+---
+
 # 21 diciembre 2026 · Paso 04B · Evidencia HTTP
 
 Studio en studio/integracion-04 @ 5455f3c6426e5d098a7f7d43822d153e85ab4dce · Railway studio-pruebas 9cc4dd07-5d6e-4601-8d1e-92d5ec1d3d6d SUCCESS. Salud verificada, 11 controles, IA, GitHub, perfiles, historial y clasificación. Se conservan líneas de llamadas indirectas y contexto reducido al reintentar. 38 pruebas Studio y 3 de Scan aprobadas localmente. No se modificó Scan. En Chromium local con autenticación de ensayo, PGlite y búsqueda simulada se abrió Business Scan, se consultaron fuentes, se guardó y se reabrió un caso. HTTP 200 en las cuatro rutas. No se probó Tavily ni persistencia de Scan en Railway. El informe anterior confundió ausencia de fetch directo con desconexión. Próxima prueba de aceptación: verificar el texto del informe corregido desde una sesión autenticada y continuar con el cambio supervisado. Sin cambios en producción.
