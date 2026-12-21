@@ -1,3 +1,9 @@
+# Candidata Studio 1.1 · preparada para autorización
+
+Commit de GitHub e441aaa863a680a4e7ef30c7d7e05382f86e532d creado sin mover ramas, árbol 6c8faacaa01781b65882a3f2c9f3d0a999b8fd5c, padre 8a230b54fa87145b1c62cd7634b62479334302c2. Comparación contra main: un commit, solo los ocho archivos previstos. Verificados los ocho blobs remotos. El commit sin rama puede caducar, conservar la receta inferior. Se repitieron 62/62 pruebas en Node 18 y 24 y ensayo aislado 1.0 → 1.1 → 1.0 con replay correcto.
+
+Producción continúa en 8a230b54f SUCCESS, redespliegue disponible. Postgres de producción muestra un respaldo del 12 de diciembre. Falta respaldo actualizado y confirmar el alcance de publicación con perfiles estándar y registros locales. No copiar el token de pruebas. Antes de mover main verificar padre, autorización y respaldo. Usar avance directo sin forzar, nunca fusionar la rama de revisión. Esta candidata no se desplegó en Railway.
+
 # Studio 1.1 · Aceptación aislada y preparación de publicación · 21 diciembre 2026
 
 Los ocho blobs de la candidata local coinciden con la receta anterior. main y el despliegue activo de urus-backend en producción siguen en 8a230b54fa87145b1c62cd7634b62479334302c2. Sin cambios pendientes en Railway al consultar. Despliegue 415551f8-1f16-449a-a415-3af5f0097515 disponible para redespliegue. Es una referencia de código, no una copia de datos.
