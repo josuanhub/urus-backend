@@ -50,13 +50,14 @@ async function start(){
     'El agente recibió las instrucciones de la biblioteca. ':'Se utilizó una habilidad de fábrica. ')+
     'Se comprobó el recorrido del encargo en el entorno de pruebas. No se consultó ningún modelo de IA ni se ejecutaron acciones externas.'});
  app.use((req,res,next)=>{res.set('Cache-Control','no-store');res.set('X-Frame-Options','DENY');next();});
+ await require('./studio-qa')(app,pool,auth);
  app.get('/health',async(req,res)=>{
    try{await pool.query('SELECT 1');res.json({ok:true,mode:'simulation'});}
    catch{res.sendStatus(503);}
  });
  app.get('/',(req,res)=>res.redirect('/brain/'));
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
-   .replace('<nav id="projects"', '<a class="proj" style="color:var(--gold2)" href="/memory">Probar memoria</a><nav id="projects"')
+   .replace('<nav id="projects"', '<a class="proj" style="color:var(--gold2)" href="/studio/">Studio QA</a><a class="proj" href="/memory">Probar memoria</a><nav id="projects"')
    .replace('<h1>URUS Brain</h1>','<h1>URUS Brain · Pruebas</h1>')
    .replace('<section id="sec-run">','<section id="sec-run"><strong>SIMULACIÓN · Sin IA externa. Usa solo datos ficticios.</strong>');
  app.get(['/brain/','/brain/index.html'],(req,res)=>res.type('html').send(html));

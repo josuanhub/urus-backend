@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),express=require('express');
+module.exports=async function(app,pool,auth){
+ const env=process.env;
+ if(env.URUS_STAGE!=='isolated'||env.DATABASE_URL||env.GITHUB_TOKEN||env.RAILWAY_PROJECT_ID!=='c3eba051-6c30-4764-8feb-58a01f31e506'||env.RAILWAY_ENVIRONMENT_NAME!=='staging')throw Error('QA isolation required');
+ if((await pool.query('select current_schema() as s')).rows[0].s!=='urus_qa')throw Error('QA schema required');
+ env.STUDIO_EDIT_BRANCH='studio/pruebas';
+ const sha=env.RAILWAY_GIT_COMMIT_SHA;
+ const content=new Map(["services/studio-atlas.js","services/studio-checks.js","services/studio-dialog.js","services/studio-engineering.js","services/studio-git.js","services/studio-governance.js","services/studio-observability.js","services/studio-orchestrator.js","services/studio-runner.js","services/studio-strategy.js","services/studio-timeline.js"].map(p=>[p,fs.readFileSync(path.join(__dirname,'..',p),'utf8')]));
+ const repo={head:async()=>({sha}),catalog:async()=>({sha,files:[],readable:[...content.keys()]}),read:async p=>{if(!content.has(p))throw Error('Fuera del catálogo');return content.get(p)}};
+ const runner=require('../services/studio-runner');
+ const checks=[...await runner.run('sintaxis'),...await runner.run('trazabilidad')];
+ const router=express.Router();
+ const disabled=(_req,res)=>res.status(403).json({error:'Ensayo aislado. Escribe «Ejecuta las pruebas de Studio». Sin IA externa ni publicación.'});
+ app.get('/studio/',(_req,res)=>res.sendFile(path.resolve(__dirname,'../public/studio/index.html')));
+ app.get('/studio/engineering.js',(_req,res)=>res.sendFile(path.resolve(__dirname,'../public/studio/engineering.js')));
+ app.get('/studio/health',(_req,res)=>res.json({checks:checks.length,version:sha.slice(0,9),mode:'isolated'}));
+ app.use(['/v1/studio','/api/studio','/v1/os-brain/engineering'],auth);
+ app.get('/v1/studio/access',(_req,res)=>res.json({ok:true}));
+ app.get(['/v1/studio/memory/load','/v1/studio/conversations/last'],(_req,res)=>res.json({messages:[],memories:[]}));
+ app.use(['/v1/studio','/api/studio'],disabled);
+ router.use(express.json({limit:'8kb'}));
+ router.use((req,res,next)=>((req.method==='GET'&&/^\/engineering\/(status|files?|jobs\/[a-f0-9-]+)$/.test(req.path))||(req.method==='POST'&&req.path==='/engineering/tests'))?next():disabled(req,res));
+ require('../services/studio-engineering').mount(router,pool,async()=>{throw Error('QA')},repo);
+ app.use('/v1/os-brain',(req,res,next)=>req.path.startsWith('/engineering')?router(req,res,next):next());
+};
