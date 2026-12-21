@@ -374,6 +374,9 @@ app.use("/v1/decision", decisionRoutes);
 app.use("/v1/jarvis", require("./routes/jarvis.routes"));
 app.use("/v1/urus", require("./urus-chat")(pool));
 app.use("/v1/urus", require("./urus-agents")(pool));
+const studioLive=require('./services/studio-live');
+app.post(['/v1/studio/build','/v1/studio/self-edit','/v1/studio/self-edit/approve'],(_req,res)=>res.status(409).json({error:'Usa Preparar cambio y la revisión supervisada.'}));
+studioLive.install(app,needsSsl(DATABASE_URL)?{rejectUnauthorized:false}:false);
 app.use("/v1/os-brain", require("./urus-core/routes")({ pool, openai }));
 app.use("/v1/tenant", require("./routes/tenant.routes"));
 const trustRoutes = require("./routes/trust.routes");
@@ -12881,6 +12884,7 @@ app.post('/v1/radar/enviar-austin-auto', async (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'trust-landing.html'));
 });
     app.listen(PORT, () => {
+      studioLive.verify(PORT).catch(()=>console.error('[Studio] Verificación pendiente'));
   console.log(`URUS backend listening on ${PORT}`);
 });
     
