@@ -1,6 +1,5 @@
-(()=>{
+window.mountUrusPlanet=function(home,canvas,toggle){
   'use strict';
-  const home=document.getElementById('home'),canvas=document.getElementById('planet');
   if(!canvas||!window.IntersectionObserver||!window.CanvasRenderingContext2D)return;
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const {sin,cos,sqrt,PI}=Math,tau=2*PI;
@@ -98,7 +97,8 @@
   resize();new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;start()}).observe(canvas);
   document.addEventListener('visibilitychange',start);motion.addEventListener('change',start);
-  document.getElementById('orbitToggle').onclick=function(){
+  toggle.onclick=function(){
     paused=!paused;this.textContent=!paused?'Ⅱ':'▷';this.setAttribute('aria-label',!paused?'Pausar rotación':'Reanudar rotación');start()
   };
-})();
+};
+window.mountUrusPlanet(document.getElementById('home'),document.getElementById('planet'),document.getElementById('orbitToggle'));
