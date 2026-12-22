@@ -33,3 +33,7 @@ test('URUS Arecibo descarta homónimos extranjeros y resultados solo de la ciuda
  results.push(row('https://empresa.test','Urus · Arecibo, Puerto Rico'));
  assert.equal((await run()).items.length,1);
 });
+test('una mención textual no confirma la identidad de la sede',async()=>{
+ const r=await research(async()=>({results:[row('https://example.test','Crossway · Puerto Rico')]}),'Crossway','Puerto Rico','');
+ assert.match(r.items[0].topic,/confirma negocio y sede/);
+});

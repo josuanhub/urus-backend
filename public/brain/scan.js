@@ -346,7 +346,7 @@ window.installScan=function(api,enter,factory){
    p(pilot,val('scope'));
    line(pilot,'Revisión',val('due'));
    if(m)line(pilot,'Responsable',val('owner'+i));
-   p(pilot,'Comparar tres casos históricos similares antes y después. Registrar minutos y errores. Detener si se omite una aprobación.');
+   p(pilot,'Comparar tres casos históricos si existen. Para una operación nueva, simular tres casos y documentar la primera medición. Registrar minutos y errores. Detener si se omite una aprobación.');
    el(pilot,'div','Criterio de éxito · '+val('successRule'),'decision');
    small(pilot,'Propuesta sujeta a autorización. Este informe no activa automatizaciones ni envía datos a clientes.');
  }
@@ -517,11 +517,11 @@ window.installScan=function(api,enter,factory){
      }));
      btn(stage,'Corregir búsqueda',start,'swlink');
    }
-   async function ask(valid,next,finish){
+   async function ask(valid,next,finish,orion=false){
      const first=!next;
      const adaptive=!first&&!finish&&turn<4&&next.length<9600;
      progress(first?'Contrastando las fuentes…':'Preparando el diagnóstico y revisando qué falta…');
-     const r=first&&!refs?{draft:{summary:sources.length?'Partimos de lo que tú nos cuentes.':'No pude verificar que los resultados correspondan a '+name+' en '+location+'. Podemos continuar con tu relato o buscar de nuevo con tu página web.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked});
+     const r=first&&!refs?{draft:{summary:sources.length?'Partimos de lo que tú nos cuentes.':'No pude verificar que los resultados correspondan a '+name+' en '+location+'. Podemos continuar con tu relato o buscar de nuevo con tu página web.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked,orion});
      if(!valid())return;
      conversation=next;draft=r.draft;
      if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return deliver();
@@ -539,18 +539,19 @@ window.installScan=function(api,enter,factory){
      el(help,'summary','¿Qué puedo responder?');
      p(help,first?'Ejemplo · Quiero organizar la contabilidad. Hoy recibo facturas en papel y por correo. Quiero reunirlas y revisarlas antes de pasarlas al contador.':'Puedes explicar un caso reciente o decir que no conoces ese dato.');
      small(stage,'Puedes terminar después de tu primera respuesta. Si algún dato falta, te indicaremos cómo medirlo.');
-     const reply=done=>guard(async valid=>{
+     const reply=(done,orion=false)=>guard(async valid=>{
        if(listening())throw Error('Termina el dictado y revisa el texto.');
        stopAudio();
        const answer=response.value.trim();
        if(!answer&&(!done||!conversation))throw Error('Cuéntame al menos qué quieres resolver o crear.');
        const skip=/^(?:no (?:lo )?s[eé]|no tengo ese dato|desconozco|prefiero no responder|no estoy segur[oa])[.! ]*$/i.test(answer);
-       if(!first&&(!answer||skip))return deliver();
+       if(!first&&(!answer||skip))return orion?ask(valid,conversation,true,true):deliver();
        const next=conversation+'\nURUS · '+prompt+'\nEmpresa · '+answer;
-       await ask(valid,next,done||skip||turn>=4);
+       await ask(valid,next,done||skip||turn>=4,orion);
      });
      if(turn<4)btn(stage,'Responder   →',()=>reply(false),'go');
      btn(stage,'Preparar diagnóstico',()=>reply(true),'go');
+     btn(stage,'Diagnóstico con Orión · hasta 10 llamadas de IA',()=>reply(true,true),'swlink');
      if(!first)btn(stage,'No sé · cerrar con lo disponible',()=>reply(true),'swlink');
      if(first&&sources.length)btn(stage,'Revisar fuentes',()=>review(),'swlink');
      if(first)btn(stage,'Corregir nombre o añadir sitio web',start,'swlink');
@@ -571,6 +572,7 @@ window.installScan=function(api,enter,factory){
      const body=el(root,'div');
      report(body);
      const tools=el(body,'div',null,'ui');
+     if(d.orionTrace)small(tools,d.orionTrace);
      btn(tools,'Nuevo diagnóstico',()=>{if(change()){client=false;key='';d={};dirty=false;desk=false;render()}});
      btn(tools,'Volver a Brain · gestión privada',()=>{client=false;render()});
      const shell=root.closest('main');if(shell)shell.scrollTop=0;

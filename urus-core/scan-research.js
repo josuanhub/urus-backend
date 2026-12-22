@@ -27,7 +27,7 @@ async function research(search,name,location,domain='',focus=''){
     if(!matched||(!local&&!site))continue;
     const op=operations.test(norm(title+" "+content));
     const score=8*Number(matched)+4*Number(site)+2*Number(op)+Number(norm(location).split(' ').some(w=>w.length>3&&t.includes(w)));
-    const item={title,content,url:u.href,score,topic:local?'Nombre y ubicación coinciden':'Dominio indicado · valida la ubicación',site,matched};
+    const item={title,content,url:u.href,score,topic:local?'Coincidencia textual · confirma negocio y sede':'Dominio indicado · valida la ubicación',site,matched};
     const prev=found.get(u.href);if(!prev||prev.score<score||(prev.score===score&&content.length>prev.content.length))found.set(u.href,item);
   }
   return {partial:batches.some(b=>!b.value?.length),items:[...found.values()].sort((a,b)=>b.score-a.score).slice(0,8)};
