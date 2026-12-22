@@ -21,6 +21,11 @@ test('Orión separa especialistas, LYRA excluye propuestas y la traza omite dato
  assert.ok(!r.calls[2].messages[1].content.includes('Usar copias'));
  const advice=JSON.parse(r.calls[4].messages[1].content).advice;
  assert.deepEqual(advice.findings.map(f=>f.id),['DEX']);
+ const team=JSON.parse(r.data.draft.teamReview);
+ assert.deepEqual(team.participants.map(x=>x.id),['DEX','VORLAN']);
+ assert.deepEqual(team.findings,advice.findings);
+ assert.equal(team.caution,'Revisar');
+ assert.doesNotMatch(r.data.draft.teamReview,/Sin revisión/);
  assert.equal(advice.caution,'Revisar');
  assert.match(r.data.draft.orionTrace,/ORION.*DEX.*VORLAN.*LYRA.*ORION/);
  assert.doesNotMatch(r.data.draft.orionTrace,/protocolos/);
@@ -38,4 +43,17 @@ test('bloquea selección inválida, cita falsa, revisión ajena y filtro del pro
    const r=await run(body,steps);
    assert.equal(r.code,502);assert.ok(!r.data.draft);
  }
+});
+
+test('entrevista admite seis aclaraciones distintas y evita repetir un tema',async()=>{
+ const asked=['objetivo','operacion','impacto','responsable','riesgo','ejemplo'];
+ for(let i=0;i<=6;i++){
+   const input={...body,adaptive:true,orion:false,asked:asked.slice(0,i)};
+   const r=await run(input,[{...final,gap:asked[i]||'objetivo',question:'¿Quién puede revisar el primer caso?'}]);
+   assert.equal(r.code,200);
+   assert.equal(r.data.draft.gap,asked[i]);
+   assert.ok(!r.data.draft.teamReview);
+ }
+ const repeated=await run({...body,adaptive:true,orion:false,asked:['riesgo']},[{...final,gap:'riesgo',question:'¿Qué riesgo hay?'}]);
+ assert.ok(!repeated.data.draft.question);
 });

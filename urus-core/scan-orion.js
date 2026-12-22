@@ -45,5 +45,5 @@ module.exports=async function coordinate(input,call){
     if(!Array.isArray(accepted)||accepted.length>ids.length||accepted.some(x=>!ids.includes(x))||!brief(caution,350))throw Error();
     return {accepted,caution};
   });
-  return {trace,advice:{findings:findings.filter(f=>review.accepted.includes(f.id)),caution:review.caution}};
+  return {trace,participants:ids.map(id=>({id,role:roles[id]})),advice:{findings:findings.filter(f=>review.accepted.includes(f.id)),caution:review.caution}};
 };

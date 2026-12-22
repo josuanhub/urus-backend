@@ -90,3 +90,12 @@ body:has(#scan:not(.hide)) aside,body:has(#scan:not(.hide)) #menuToggle,#scan>.u
 #scan .swsource input{width:auto;margin-right:10px;accent-color:#ebce86}
 #scan .swsource a,#scan .swpane .swstatus{color:#efcf88}
 @media(max-width:800px){#scan .sw{display:block}#scan .sky canvas{height:230px}#scan .swpane{border:0;padding-top:0}}
+#scan .scanTeam{background:#102421;color:#fcf7eb;padding:clamp(18px,3vw,38px);border-radius:18px;overflow-wrap:anywhere}
+#scan .scanTeam h2{font:normal clamp(24px,3vw,38px)/1.15 Georgia;margin:14px 0}
+#scan .scanTeam .muted{color:#bdd1c9}
+#scan .scanGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:12px;margin:20px 0}
+#scan .scanCheck{border:1px solid #ffffff26;border-radius:12px;padding:15px;margin:8px 0;background:#ffffff06;overflow-wrap:anywhere}
+#scan .scanCheck strong,#scan .scanTeam>small{color:#ebce91}
+#scan .scanLabel{font:bold 13px/1.5 Arial;color:#005346;letter-spacing:.05em;margin:18px 0 6px}
+#scan .scanAdvice{border-left:3px solid #9c7c44;padding:6px 14px;margin:10px 0;break-inside:avoid}
+#scan #bsReport .scanAdvice p{margin:5px 0;font-size:11pt}

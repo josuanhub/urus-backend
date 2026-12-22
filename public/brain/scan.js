@@ -289,6 +289,13 @@ window.installScan=function(api,enter,factory){
    const rate=num('rate');
    const mins=num('focusMinutes'+i),base=num('before'+i);
    const valid=m&&m.hours!=null&&base>0&&mins!=null&&mins<=base&&d['focus'+i]?.trim();
+   const team=teamData();
+   if(team){
+     el(a,'div','ORIÓN   /   RECOMENDACIÓN PARA REVISIÓN HUMANA','scanLabel');
+     small(a,'Equipo consultado · '+team.participants.map(x=>x.id).join(' + ')+' · Revisión de evidencia por LYRA');
+     small(a,d.refs?'Fuentes seleccionadas y entrevista · validar la identidad antes de actuar':'Solo entrevista · sin verificación externa');
+
+   }else if(d.notes)small(a,'Borrador de entrevista · sin revisión de especialistas');
    el(a,'h3','01   Resumen ejecutivo');
    el(a,'h2',valid?fmt(mins*num('freq'+i)/60)+' h al mes en '+val('focus'+i):m?m.name:'Prioridad por determinar');
    p(a,val('sector')+' · '+val('goal'));
@@ -303,6 +310,9 @@ window.installScan=function(api,enter,factory){
    }
    el(now,'h3','02   Mapa operativo actual');el(now,'h2',m?.name||'Proceso pendiente');
    flow(now,'currentMap');
+   if(team){
+     el(now,'div','LYRA · Límites de la evidencia','scanLabel');p(now,team.caution);
+   }
    if(m)line(now,'Responsable',val('owner'+i));
    el(risk,'h3','03   Diagnóstico operacional');
    el(risk,'h2',valid?val('focus'+i):'Evidencia y riesgos');
@@ -332,7 +342,16 @@ window.installScan=function(api,enter,factory){
      if(m.delta!=null)line(b,'Cambio estimado en horas al mes',fmt(m.delta));
      if(m.money!=null)line(b,'Valor mensual del tiempo',usd(m.money));
    }
-   p(b,val('successRule'));
+   if(team){
+     el(b,'div','Medición y aportes de los especialistas','scanLabel');
+     p(b,val('successRule'));
+     for(const agent of team.participants){
+       const f=team.findings.find(x=>x.id===agent.id);
+       const block=el(b,'div',null,'scanAdvice');
+       el(block,'strong',agent.id+' · '+agent.role);
+       p(block,f?f.proposal:'LYRA dejó esta propuesta fuera de la síntesis.');
+     }
+   }else p(b,val('successRule'));
    if(annual==null)p(b,'Todavía no hay datos suficientes para expresar el impacto en dinero. Registra tiempo, volumen y errores en una muestra y compara con el piloto.');
    small(b,'El tiempo recuperado solo reduce gastos si se evita un desembolso. No se han supuesto ahorros ni ventas.');
    el(future,'h3','05   Automatización y gobernanza');
@@ -347,7 +366,7 @@ window.installScan=function(api,enter,factory){
    line(pilot,'Revisión',val('due'));
    if(m)line(pilot,'Responsable',val('owner'+i));
    p(pilot,'Comparar tres casos históricos si existen. Para una operación nueva, simular tres casos y documentar la primera medición. Registrar minutos y errores. Detener si se omite una aprobación.');
-   el(pilot,'div','Criterio de éxito · '+val('successRule'),'decision');
+   el(pilot,'div',team?'Antes de ampliar · Revisar la medición de la sección 04 y registrar la decisión del responsable.':'Criterio de éxito · '+val('successRule'),'decision');
    small(pilot,'Propuesta sujeta a autorización. Este informe no activa automatizaciones ni envía datos a clientes.');
  }
  function furniture(){
@@ -362,7 +381,34 @@ window.installScan=function(api,enter,factory){
    d={name:'Ejemplo ficticio · Taller Norte',sector:'Servicios comerciales',goal:'Reducir retrasos en cotizaciones',a0:'Cotizaciones',a1:'Archivo de facturas',choice:'A',freq0:'120',before0:'20',after0:'8',rate:'25',monthly:'150',price:'900',focus0:'Buscar tarifas',focusMinutes0:'19',pain0:'El equipo consulta tres listas. El encargado detectó cuatro precios desactualizados antes del envío.',source0:'Supuestos ficticios para demostración',risk0:'El encargado aprueba precios antes del envío.',owner0:'Ventas',approvedPlan0:'Consultar la lista vigente y preparar el borrador para revisión.',freq1:'40',before1:'10',after1:'7',source1:'Supuestos ficticios',evidence:'Entrevista simulada. Sin pérdida de ventas confirmada. Validar volumen, tiempos y costos.',scope:'Borradores de cotización sin envío automático.',due:'Ventas · revisión tras tres casos'};
    render();
  }
+ function teamData(){
+   try{
+     const t=JSON.parse(d.teamReview);
+     if(Array.isArray(t.participants)&&Array.isArray(t.findings)&&typeof t.caution==='string'&&
+        t.participants.every(x=>x&&typeof x.id==='string'&&typeof x.role==='string')&&
+        t.findings.every(x=>x&&typeof x.proposal==='string'))return t;
+   }catch{}
+   return null;
+ }
  function report(n){
+   const team=teamData();
+   if(team){
+     const banner=el(n,'div',null,'ui scanTeam');
+     el(banner,'small','ORIÓN   /   ANÁLISIS COMPLETADO');
+     el(banner,'h2',val('goal'));
+     p(banner,val('approvedPlan0'));
+     const grid=el(banner,'div',null,'scanGrid');
+     for(const agent of team.participants){
+       const f=team.findings.find(x=>x.id===agent.id);
+       const box=el(grid,'div',null,'scanCheck');
+       el(box,'strong',agent.id+' · '+agent.role);
+       p(box,f?f.proposal:'Propuesta excluida en la revisión de evidencia.');
+       if(f)small(box,'Fragmento citado · «'+f.quote+'»');
+     }
+     const audit=el(grid,'div',null,'scanCheck');
+     el(audit,'strong','LYRA · Qué falta comprobar');p(audit,team.caution);
+     if(d.orionTrace)small(banner,d.orionTrace);
+   }
    const r=row(n);r.classList.add('ui');
    btn(r,'Presentar solo el informe',()=>out.requestFullscreen().catch(()=>{status.textContent='Usa la vista de impresión para presentar.'}));
    btn(r,'Imprimir / Guardar PDF',()=>window.print(),'go');
@@ -436,7 +482,7 @@ window.installScan=function(api,enter,factory){
    status=el(pane,'p','','swstatus');status.setAttribute('role','status');
    const progress=t=>{status.textContent=t};
    const title=(step,t)=>{stage.replaceChildren();progress('');el(stage,'div','URUS WORLD    /    '+step,'ey');el(stage,'h2',t)};
-   let domain='',chosen=new Set(),partial=false;let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
+   let domain='',chosen=new Set(),partial=false;let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft;
    function input(n,label,placeholder,max=120,area=false){
      const wrap=el(n,'label',label),i=el(wrap,area?'textarea':'input');
      i.placeholder=placeholder;i.maxLength=max;i.required=true;return i
@@ -470,12 +516,12 @@ window.installScan=function(api,enter,factory){
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
    }
    function interview(valid){
-     refs='';chosen=new Set();asked=[];turn=0;
+     refs='';chosen=new Set();asked=[];
      evidence='Sin fuentes seleccionadas. Solo entrevista, sin verificación externa.';
      return ask(valid,'',false);
    }
    function review(keep=chosen){
-     stopAudio();turn=0;asked=[];
+     stopAudio();asked=[];
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
      if(partial)small(stage,'Investigación parcial. Una búsqueda no aportó resultados. Puedes ampliar las fuentes.');
@@ -517,17 +563,44 @@ window.installScan=function(api,enter,factory){
      }));
      btn(stage,'Corregir búsqueda',start,'swlink');
    }
-   async function ask(valid,next,finish,orion=false){
+   function checkpoint(){
+     title('04   REVISIÓN','¿Entendimos bien tu caso?');
+     small(stage,name+' · '+location+' · '+(refs?'Fuentes seleccionadas, pendientes de contraste':'Sin verificación externa'));
+     for(const [label,k] of [['Objetivo','goal'],['Situación interpretada','currentMap'],['Riesgo por validar','risk0'],['Quién decide','owner0'],['Cómo medirlo','successRule']]){
+       const block=el(stage,'div',null,'scanCheck');
+       el(block,'strong',label);p(block,draft[k]||'Por confirmar');
+     }
+     small(stage,'Esta lectura es provisional. Confirma la situación actual y distingue lo que ya ocurre de lo que quieres crear.');
+     const history=el(stage,'details');el(history,'summary','Ver entrevista');p(history,conversation);
+     const room=11000-conversation.length-40;
+     const correction=room>0?input(stage,'¿Qué falta o qué interpretamos mal?','Añade un ejemplo o corrige la interpretación…',Math.min(3000,room),true):null;
+     if(correction)correction.required=false;
+     const close=(orion,more=false)=>guard(async valid=>{
+       const note=correction?.value.trim();
+       if(more&&!note)throw Error('Añade una corrección o un ejemplo para profundizar.');
+       const next=conversation+(note?'\nEmpresa · Aclaración: '+note:'');
+       if(!note&&!orion)return deliver();
+       await ask(valid,next,!more,orion);
+     });
+     if(correction)btn(stage,'Revisar con mis aclaraciones',()=>close(false,true),'swlink');
+     p(stage,'Orión selecciona hasta dos especialistas según tu caso. LYRA contrasta sus propuestas con la evidencia. Tú decides qué hacer.');
+     btn(stage,'Generar informe con Orión',()=>close(true),'go');
+     small(stage,'4 a 5 consultas de IA, hasta 10 intentos con respaldo. No ejecuta cambios.');
+     btn(stage,'Solo borrador sin especialistas',()=>close(false),'swlink');
+   }
+   async function ask(valid,next,finish,orion=false,reviewNow=false){
      const first=!next;
-     const adaptive=!first&&!finish&&turn<4&&next.length<9600;
-     progress(first?'Contrastando las fuentes…':'Preparando el diagnóstico y revisando qué falta…');
-     const r=first&&!refs?{draft:{summary:sources.length?'Partimos de lo que tú nos cuentes.':'No pude verificar que los resultados correspondan a '+name+' en '+location+'. Podemos continuar con tu relato o buscar de nuevo con tu página web.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked,orion});
+     const adaptive=!first&&!finish&&!reviewNow&&asked.length<6&&next.length<9600;
+     progress(first?'Contrastando las fuentes…':orion?'Análisis de Orión solicitado · esperando la revisión de evidencia…':'Revisando tu respuesta y los datos pendientes…');
+     const r=first&&!refs?{draft:{summary:'No hay fuentes confirmadas para '+name+' en '+location+'. Trabajaremos con lo que declares.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked,orion});
      if(!valid())return;
      conversation=next;draft=r.draft;
-     if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return deliver();
+     if(finish)return deliver();
+     if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return checkpoint();
      if(!first)asked.push(draft.gap);
      title('03   CONVERSACIÓN',name);
-     turn++;small(stage,first?'Conversación libre · '+location:'Aclaración '+(turn-1)+' de hasta 3 · '+draft.gap);
+     small(stage,first?'Conversación libre · '+location:'Aclaración '+asked.length+' de hasta 6 · '+draft.gap);
+     small(stage,'Entrevista → Revisar el caso → Elegir análisis con Orión');
      const summary=first?draft.summary:draft.goal;
      p(stage,summary);
      if(first&&refs){const detail=el(stage,'details');el(detail,'summary','Fuentes de esta lectura');p(detail,refs)}
@@ -539,20 +612,17 @@ window.installScan=function(api,enter,factory){
      el(help,'summary','¿Qué puedo responder?');
      p(help,first?'Ejemplo · Quiero organizar la contabilidad. Hoy recibo facturas en papel y por correo. Quiero reunirlas y revisarlas antes de pasarlas al contador.':'Puedes explicar un caso reciente o decir que no conoces ese dato.');
      small(stage,'Puedes terminar después de tu primera respuesta. Si algún dato falta, te indicaremos cómo medirlo.');
-     const reply=(done,orion=false)=>guard(async valid=>{
+     const reply=reviewNow=>guard(async valid=>{
        if(listening())throw Error('Termina el dictado y revisa el texto.');
        stopAudio();
        const answer=response.value.trim();
-       if(!answer&&(!done||!conversation))throw Error('Cuéntame al menos qué quieres resolver o crear.');
-       const skip=/^(?:no (?:lo )?s[eé]|no tengo ese dato|desconozco|prefiero no responder|no estoy segur[oa])[.! ]*$/i.test(answer);
-       if(!first&&(!answer||skip))return orion?ask(valid,conversation,true,true):deliver();
+       if(!answer&&reviewNow&&conversation)return checkpoint();
+       if(!answer)throw Error('Cuéntame qué quieres resolver o crear.');
        const next=conversation+'\nURUS · '+prompt+'\nEmpresa · '+answer;
-       await ask(valid,next,done||skip||turn>=4,orion);
+       await ask(valid,next,false,false,reviewNow);
      });
-     if(turn<4)btn(stage,'Responder   →',()=>reply(false),'go');
-     btn(stage,'Preparar diagnóstico',()=>reply(true),'go');
-     btn(stage,'Diagnóstico con Orión · hasta 10 llamadas de IA',()=>reply(true,true),'swlink');
-     if(!first)btn(stage,'No sé · cerrar con lo disponible',()=>reply(true),'swlink');
+     btn(stage,'Responder y continuar',()=>reply(false),'go');
+     btn(stage,'Revisar ahora con lo disponible',()=>reply(true),'swlink');
      if(first&&sources.length)btn(stage,'Revisar fuentes',()=>review(),'swlink');
      if(first)btn(stage,'Corregir nombre o añadir sitio web',start,'swlink');
      dirty=true;
@@ -572,7 +642,7 @@ window.installScan=function(api,enter,factory){
      const body=el(root,'div');
      report(body);
      const tools=el(body,'div',null,'ui');
-     if(d.orionTrace)small(tools,d.orionTrace);
+
      btn(tools,'Nuevo diagnóstico',()=>{if(change()){client=false;key='';d={};dirty=false;desk=false;render()}});
      btn(tools,'Volver a Brain · gestión privada',()=>{client=false;render()});
      const shell=root.closest('main');if(shell)shell.scrollTop=0;
