@@ -17,3 +17,14 @@ Diagnóstico asistido inicial que puede regalarse → piloto pagado de una opera
 
 ## Relevo
 Lee este documento y la dirección maestra en docs/direccion-urus de josuanhub/urus-backend. Contrasta GitHub y Railway dynamic-spirit / studio-pruebas / lucid-consideration antes de continuar. Si falta el cierre de B2, revisa primero los commits de la rama de revisión. No tocar main ni producción. Registrar pruebas reales, simulaciones y pendientes por separado.
+
+## B2 · 22 diciembre · Evidencia técnica
+
+Revisión [e10ab6283](https://github.com/josuanhub/urus-backend/commit/e10ab628348bc071457021cae165826bc828f8ca) en studio/scan-b2-20261222 y studio/despliegue-pruebas. Solo entorno de pruebas. Sin cambios en producción.
+
+- Investigación inicial en dos consultas en paralelo, básica de identidad y avanzada de operación, con dominio opcional. Se envían datos públicos de identificación, nunca el relato privado en estas búsquedas. Hasta ocho resultados ordenados por coincidencia, dominio, términos operativos y ubicación. Se deduplican enlaces y se avisa si falla una consulta. Se muestran extractos y el usuario confirma hasta cinco fuentes. Es búsqueda por extractos, sin rastreo completo de páginas. Mayor consumo potencial por búsqueda avanzada. No confundir coincidencia con identidad verificada.
+- Conversación libre de mejora o creación. Se conservan fuentes al volver, se pide citar hechos, identificar contradicciones y diseñar entradas, resultado, revisión humana y prueba reversible. Máximo tres aclaraciones. El diagnóstico propone, Factory aún no ejecuta.
+- 17/17 pruebas Node locales del conjunto Scan y proveedor. Ocho recorridos Chromium con datos simulados en 390 y 1280 px, dos solicitudes (facturas y nueva biblioteca de protocolos), cierre directo, límite, desconocido y manual. Se comprobó transmisión del objetivo nuevo, seis hojas y ocultación de precios. No demuestran calidad del modelo real.
+- Pendiente en sesión autenticada de pruebas validar búsqueda pública y respuesta de IA real con Crossway, luego petición de creación libre. Verificar citas, conflictos de ubicación, preguntas, PDF, fallo de proveedor y costes antes de ampliar. No declarar agente activado. Siguiente fase B3 solo después de validar B2.
+
+Railway confirmó SUCCESS para e10ab628348bc071457021cae165826bc828f8ca en studio-pruebas. [Abrir Brain en pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/brain/).
