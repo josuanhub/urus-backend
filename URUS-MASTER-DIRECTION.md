@@ -1,0 +1,155 @@
+# URUS · Dirección maestra y continuidad de ejecución
+
+**Marco Simbiótico MS-Ω / A33 · Josuán Rivera Bayón · Corte del 22 de diciembre de 2026**
+
+Punto de entrada permanente en josuanhub/urus-backend, rama docs/direccion-urus, archivo URUS-MASTER-DIRECTION.md. Leer la última revisión de esta rama al retomar. La rama documental puede contener código antiguo. Comprobar siempre las ramas técnicas antes de trabajar.
+
+## 1. Mandato y alcance de las decisiones
+
+La Dirección Maestra aprobada del 15 de diciembre de 2026 rige la compañía. Esta consolidación incorpora el borrador comercial 1.2 del 22 de diciembre, la propuesta de continuidad del 19, los acuerdos posteriores sobre el diagnóstico y el estado técnico conocido. Guardar este documento no aprueba todas las hipótesis, precios, gastos ni despliegues. Solo Josuán cambia la dirección estratégica. Conservar el historial de decisiones.
+
+**Promesa al cliente: Tu empresa con su propia inteligencia artificial, trabajando para ti y bajo tu control.**
+
+URUS es una compañía de infraestructura de inteligencia simbiótica. Su categoría comercial propuesta es inteligencia empresarial y gobernanza de agentes de IA. Un producto, URUS Enterprise, con capacidades modulares y un entorno privado personalizado por organización. El cliente delega trabajo, fija límites y comprueba resultados. URUS identifica problemas, diseña, construye y opera soluciones bajo supervisión humana.
+
+**Objetivo inmediato:** demostrar con un comprador que existe un trabajo frecuente por el que pagaría y que URUS puede mejorarlo con evidencia. El diagnóstico es la entrada comercial. El primer cierre Enterprise exige una operación útil gobernada y medible. No abrir otra línea de producto para resolver cada petición.
+
+## 2. Qué controla URUS y por qué tendría valor
+
+Un modelo produce análisis o contenido. Un agente utiliza contexto, herramientas y permisos para perseguir un objetivo. Orión coordina especialistas. La organización conserva la autoridad sobre la ejecución. El punto estratégico está entre la intención y la acción en los sistemas conectados. El alcance real se limita a las operaciones que pasan por URUS.
+
+- **RUN** registra objetivo, organización, actor, versión, entradas autorizadas, límites, pasos y resultado.
+- **GOVERN** comprueba identidad, rol, herramienta, política, topes, destinatario y autorización antes de ejecutar. Permitir, bloquear o escalar. Vincular la aprobación al contenido exacto y volver a pedirla si cambia.
+- **REPLAY** reconstruye lo sucedido sin repetir pagos, envíos, escrituras ni llamadas innecesarias.
+- **AUDIT** conserva quién propuso, quién aprobó, qué ocurrió, cuándo y con qué evidencia. El registro resistente a alteraciones es un requisito pendiente de demostrar.
+
+Gobernanza transversal para personas, agentes propios o externos y modelos compatibles. Un registro de texto aprobado no acredita por sí solo control de acciones. A largo plazo interesa ofrecer esta capacidad mediante API, una vez probada dentro del producto.
+
+## 3. Arquitectura de destino
+
+Una plataforma multitenant con interfaz común, identidad visual y módulos configurables. Alta de cada empresa con su espacio, administradores, reglas, fuentes y operación contratada. Compartir código, catálogo, motor de modelos, componentes visuales y actualizaciones generales. Aislar datos, archivos, memoria, índices, políticas, credenciales, tareas, consumo y auditoría en servidor, almacenamiento y herramientas. Validar aislamiento incluso ante accesos directos y procesos en segundo plano. Infraestructura dedicada opcional más adelante.
+
+| Componente | Responsabilidad |
+|---|---|
+| Enterprise | Entorno del cliente. Inicio y alertas, inteligencia, mapa de empresa, agentes, operaciones, aplicaciones, documentos, indicadores, aprobaciones, auditoría y configuración. Habilitar inicialmente solo lo necesario para el piloto. |
+| Core | Razonamiento, modelos, memoria, investigación, herramientas y selección de capacidades. |
+| Orión | Coordinar especialistas, contrastar evidencia, resolver discrepancias y comunicar conclusiones. Preservar su chat original. |
+| Brain | Espacio privado del fundador para investigación, expedientes, revisión y decisiones. Separar datos personales, Shadow y El Árbol. |
+| Business Scan | Nombre de trabajo del diagnóstico. Un único motor de conversación, investigación, análisis y prescripción. |
+| World | Entrada pública futura al mismo motor. Conservar invitaciones privadas. Antes de abrir, probar aislamiento de sesiones, límites de costo y abuso, y separación de Brain. |
+| Factory | Taller interno que configura módulos reutilizables en Enterprise. Cada empresa conserva sus datos. Reutilizar solo componentes permitidos, con versiones y permisos. |
+| Studio | Ingeniería, revisión, pruebas, cambios autorizados, despliegue y verificación. Mantener salvo bloqueos concretos del piloto. |
+| Workflows y conectores | Integrar los sistemas existentes y ejecutar operaciones con políticas, límites, seguimiento y recuperación ante errores. |
+| Governance | Control transversal durante todo el ciclo. GovTech es expansión institucional futura. |
+
+## 4. Recorrido de una empresa
+
+1. **Comprender.** Identificar la empresa, ubicación, interlocutor y permisos. Confirmar la entidad correcta. Conversar por texto o voz con consentimiento. Evitar entrevistas rígidas.
+2. **Investigar.** Buscar web oficial, servicios, mercado, competidores, reseñas y entidades relacionadas. Conservar URL, fecha, fragmento, calidad y contradicciones. Preguntar solo por vacíos importantes. No inferir pérdidas internas por señales públicas.
+3. **Diagnosticar.** Cruzar conversación, fuentes públicas y documentos autorizados. Mapear personas, tareas, tiempos, herramientas, transferencias, excepciones y controles. Buscar costos, retrasos, retrabajo, ventas detenidas, dependencia del dueño, experiencia del cliente, riesgos operacionales y uso de IA.
+4. **Prescribir.** Ordenar oportunidades por impacto, confianza, costo, esfuerzo y riesgo. Considerar simplificar, eliminar, automatizar o mantener revisión humana. Recomendar una prioridad y explicar qué dato cambiaría la decisión.
+5. **Autorizar.** Acordar problema, alcance, fuentes, frecuencia, responsable, presupuesto, límites, criterios de éxito y condiciones de parada.
+6. **Construir.** Factory configura el módulo o agente. Studio verifica los cambios y las integraciones.
+7. **Verificar.** Probar casos normales, errores, permisos, efectos duplicados, costo y resultado frente a la línea base.
+8. **Aprovisionar.** Entregar el espacio privado con usuarios, herramientas y políticas acordadas.
+9. **Operar.** Medir volumen, tiempo, errores, costos, bloqueos y utilidad recurrente. Detectar cambios, proponer mejoras, probar y obtener aprobación para cambios sensibles. Conservar reversión y memoria técnica.
+
+### Conocimiento y documentación
+
+Construir progresivamente el Business Model Canvas con segmentos de clientes, propuesta de valor, canales, relaciones, ingresos, recursos, actividades, socios y costos. Cada afirmación debe distinguir lo observado, lo declarado, lo estimado y lo desconocido. El empresario puede corregir la interpretación.
+
+Primeros formatos previstos: Excel, CSV y PDF. Después Word, imágenes con OCR y audio autorizado. Registrar archivo, hoja, celda o página, fecha y origen. Validar formatos y totales, evitar ejecución de macros, tratar documentos como datos, minimizar información sensible y acordar retención y envío a proveedores. No aceptar expedientes confidenciales reales hasta validar permisos y aislamiento. La función de adjuntar de otro módulo no demuestra análisis documental en Scan.
+
+## 5. Orión y los nueve perfiles originales
+
+| Perfil | Función empresarial propuesta | Evidencia actual |
+|---|---|---|
+| ORION | Coordinar, sintetizar y conversar | Síntesis observada |
+| AURION | Estrategia y lógica | Consultado en vivo |
+| MIRA | Personas y adopción | Consultado en vivo |
+| VORLAN | Organización y responsabilidades | Consultado en vivo |
+| KAIOS | Alternativas y oportunidades | Catálogo |
+| SINDRA | Experiencia y comunicación | Catálogo |
+| DEX | Viabilidad e ingeniería | Catálogo |
+| REX-4 | Datos, estructura y cálculos | Catálogo |
+| LYRA | Documentación, evidencia y propuestas | Catálogo |
+
+El controlador marca los nueve como activos. Solo tres especialistas tienen selección e instrucciones propias visibles en esa ruta. Completar los cinco restantes con instrucciones, herramientas, límites y pruebas. No confundir estos perfiles con los roles de Studio. Convocar solo los necesarios por caso, limitar rondas y costo, contrastar resultados y escalar discrepancias. El ciclo de dos rondas observado no demuestra operación autónoma continua. Scan todavía consulta al modelo por separado. Falta conectarlo a Orión.
+
+## 6. Entrega comercial y experiencia visual
+
+El dueño debe poder explicar cómo funciona su empresa, dónde pierde valor y cómo operaría mejor. La conversación privada usa la identidad oscura de URUS, acentos dorados, esfera de Orión, voz, texto y evidencia visible. Dirección visual propuesta, aún sin implementar por completo. Informe institucional claro, tipografía legible, verde petróleo, acentos dorados y mapas específicos de la empresa. PDF de seis páginas con anexos opcionales.
+
+1. **Resumen ejecutivo.** Decisión, hallazgo principal, evidencia y prioridad.
+2. **Operación actual.** Canvas resumido y mapa visual con responsables, fuentes, tiempos y cuellos de botella.
+3. **Puntos ciegos.** Hallazgos documentados, costos, riesgos y automatizaciones posibles. Buscar tres si la evidencia lo permite, sin inventar hallazgos.
+4. **Impacto económico.** Línea base, supuestos, sensibilidad, costo inicial y recurrente, valor neto y plazo de recuperación. Separar ahorro monetario, capacidad liberada e ingresos potenciales.
+5. **Operación optimizada.** Comparación antes/después, esquema de la herramienta, maqueta personalizada, controles, aprobaciones y trazabilidad. Identificar cualquier prototipo conceptual.
+6. **Propuesta y piloto.** Alcance, exclusiones, entregables, responsables, inversión, calendario, métricas, criterio para continuar o detenerse y autorización.
+
+Una maqueta explica la intervención. Un prototipo funcional procesa datos de prueba. Un piloto trabaja con un proceso real autorizado. Hoy Scan prepara un encargo editable para Factory. Falta validar la calidad de construcción, integración y seguridad antes de prometer una plataforma lista.
+
+### Caso ficticio reproducible · Taller Norte
+
+120 cotizaciones al mes × 20 minutos = 40 horas. Buscar tarifas consume 19 minutos por caso, 38 horas mensuales y 95 % del tiempo. El copiado consume 1 minuto. Se declararon cuatro precios desactualizados detectados antes del envío. No hay pérdida de ventas demostrada. La primera hipótesis de automatizar el copiado cambia al conocer la distribución del tiempo.
+
+Probar una lista vigente, preparar el borrador y exigir revisión del encargado. Al bajar hipotéticamente a 8 minutos por caso se liberarían 24 horas mensuales. A $25/h serían $600 de capacidad al mes. Menos $150 mensuales de servicio y $900 de implementación, el valor neto teórico del primer año es $4,500 y la recuperación teórica es de dos meses. A 16 minutos por caso serían 8 horas mensuales y un balance de −$300 el primer año. Las cifras son ilustrativas. Comparar tres casos iniciales y ampliar la muestra antes de generalizar. Bloquear el envío si falta autorización. Registrar errores además de minutos.
+
+## 7. Estrategia comercial y validación pendiente
+
+Diagnóstico contratable por separado → implementación de una prioridad → servicio recurrente Enterprise. La mensualidad se justifica con trabajo útil y resultados medibles. Segmento y precios abiertos. Cotizaciones es una hipótesis. Otros candidatos son protocolos, facturas, propuestas de agencia e inventario. No asumir el problema por el sector ni inventar datos de un prospecto.
+
+Hipótesis de precio en USD mencionadas en la conversación: diagnóstico $350–1,500, implementación $1,500–7,500, mensualidad $299–999 para empresas pequeñas y desde $1,500 para operaciones complejas. Evaluar hasta tres diagnósticos iniciales gratuitos o subvencionados a cambio de retroalimentación y permiso separado para documentar resultados. Ningún rango acredita demanda o margen. Presupuestar consumo, soporte y trabajo humano antes de cotizar.
+
+**Propuesta breve para una reunión:** «Muéstrame un proceso que te esté costando tiempo o dinero. Vamos a identificar dónde se atasca, qué vale corregirlo y qué puedes delegar sin perder el control. Te entrego el diagnóstico y tú decides si probamos la solución». Pedir un caso anonimizado, una medida inicial y una siguiente cita. Usar la narrativa El punto ciego en conferencias. Preservar el enfoque de fundador.
+
+**Simulación solicitada, pendiente.** El antecedente recuperado es MiroFish con 40 perfiles sintéticos de Puerto Rico para comparar discursos. No demuestra demanda. Para evaluar la oferta comparar diagnóstico pagado, diagnóstico subvencionado y piloto directo con los mismos perfiles. Registrar objeciones, confianza, precio, urgencia, intención de compartir datos y disposición a contratar. Contrastar con compradores reales y un compromiso observable. Si nadie aporta un caso o acepta un siguiente paso, revisar la oferta antes de añadir funciones.
+
+## 8. Estado comprobado y límites
+
+| Referencia | Evidencia y límites |
+|---|---|
+| main · e441aaa863a680a4e7ef30c7d7e05382f86e532d | Referencia GitHub comprobada. Captura anterior de producción coincide. Sin nueva validación funcional de producción. |
+| studio/integracion-04 y studio/despliegue-pruebas · 5f049ecb2137bfcf3bd946286aca23c886518e71 | GitHub y último despliegue Railway SUCCESS en dynamic-spirit / studio-pruebas / lucid-consideration. |
+| A · 982187b, bb53d5b y 5f049ec | Corrección de proveedor, tablas de mensajes y auditoría en pruebas. OpenAI devolvió 429. DeepSeek respondió en vivo con tres especialistas, dos rondas y message_approved. Respaldo OpenAI comprobado con simulación local, disponibilidad real pendiente. |
+| B · 172741e y siguientes | En Brain de pruebas hubo dos turnos, cambio de hipótesis, guardado y reapertura del caso ficticio QA 5f049 v1. Hay búsqueda opcional y registro de referencias. Investigación autónoma, análisis integrado de Excel y coordinación multiagente pendientes. |
+| C/D · studio/revision-informe-cd-20261222 · ec0467abe8503a29d793e94d27626d8b208eadf8 | Resumen económico y vista de presentación en revisión. Prueba previa local con respuesta simulada a 390 y 1280 px. Los cambios locales posteriores de diseño institucional no se consideran publicados. Las imágenes de seis páginas son referencias. |
+| Verificación local del corte | 18/18 en cuatro archivos de pruebas de proveedores, Orión, Scan y asistencia. Se cotejaron con GitHub las pruebas, controlador, gateway, Scan y selector. No equivale a la suite completa, aislamiento ni aceptación de clientes. |
+
+Rutas para retomar: [Brain de pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/brain/), [revisión C/D](https://github.com/josuanhub/urus-backend/tree/studio/revision-informe-cd-20261222), [Orión original](https://github.com/josuanhub/urus-orion-ui), [registro técnico](https://github.com/josuanhub/urus-backend/blob/studio/integracion-04/URUS-REGISTRO.md). Revisar routes/controllers/moltbook.controller.js, routes/moltbook.routes.js, urus-core/analysis-provider.js, urus-core/scan.js, public/brain/scan.js, public/brain/scan.css y services/brain-factory.js. Revisar la Factory original y decision-scan antes de duplicar capacidades. Ejemplo histórico de Starbucks sin confirmar.
+
+Studio 1.1 conserva el antecedente de coordinación compuesta. Hubo una investigación de Scan con inspección local parcial por límite de IA. No dar por cerrados los perfiles personalizados de Studio, historial remoto de Railway, REPLAY completo, respaldo recuperable ni pruebas de restauración sin evidencia específica. Mantener separado el registro técnico de la estrategia.
+
+## 9. Nueve hitos de trabajo, dos cierres comerciales
+
+Los hitos organizan trabajo técnico. La conversación con un comprador puede ocurrir ahora. Estimaciones históricas orientativas de esfuerzo, sin compromiso de entrega ni equivalencia en créditos.
+
+| Hito | Criterio verificable | Estado | Horas iniciales |
+|---|---|---|---|
+| 1. Dirección | Documento único recuperable y versionado | Este documento | 1–2 |
+| 2. Agentes | Nueve perfiles con selección, pruebas y límites | Parcial | 4–8 |
+| 3. Fuentes | Web, documentos y Canvas trazables | Parcial | 8–16 |
+| 4. Orión + Scan | Deliberación integrada demostrable | Pendiente | 4–8 |
+| 5. Informe | Seis páginas descargables y propuesta con evidencia | Parcial | 5–10 |
+| 6. Interfaz | Experiencia profesional probada en móvil y escritorio | Parcial | 6–12 |
+| 7. Cliente | Diagnóstico revisado con comprador y resultado comercial registrado | Pendiente | 4–8 |
+| 8. Factory | Un prototipo verificable para el piloto acordado | Pendiente | 8–20 |
+| 9. Enterprise | Una operación repetible, aislada y gobernada | Pendiente | 20–50 |
+
+Suma original 60–134 h. Es una referencia anterior a la medición del trabajo pendiente. El riesgo de retrasar la venta por ampliar el alcance queda registrado por petición del fundador.
+
+**Cierre 1 · diagnóstico comercial.** Una empresa real confirma el mapa, la evidencia y la prioridad. Recibe el informe con la incertidumbre explícita y una propuesta que puede aceptar o rechazar. Registrar si pagó, solicitó piloto o rechazó y por qué. No exigir completar todos los módulos para presentar el caso.
+
+**Cierre 2 · Enterprise.** Conocimiento privado, un agente útil y una operación real. Demostrar bloqueo efectivo, aprobación, ejecución única, auditoría y reconstrucción sin repetir efectos. Probar dos modelos sujetos a las mismas políticas y dos organizaciones aisladas. Medir antes y después con el cliente y revisar la utilidad recurrente.
+
+## 10. Horizonte y protocolo para futuros chats
+
+Puerto Rico como punto de partida y Latinoamérica como horizonte. La hoja 2027–2036 y aspiración de valoración de $1,000 millones son escenarios sin validar. Referencias como Palantir orientan la ambición. GovTech, marketplace, API externa, despliegues dedicados y nuevas versiones de Studio quedan en reserva. MASTERCORE y Blueprint conservan su contexto histórico. No desplazan Enterprise. Conferencias y demostraciones son canales de adquisición.
+
+Antes de proponer un cambio, comprobar si contribuye a Enterprise, aprovecha lo existente, pertenece a la fase activa y puede demostrarse. Si no cumple, dejar en reserva hasta decisión expresa. No crear otro motor Scan, CRM paralelo ni reemplazar el chat original de Orión.
+
+**Al retomar:** leer este archivo en docs/direccion-urus y el registro técnico. Comparar ramas, cambios locales y despliegue. Distinguir decisión aprobada, hipótesis, prueba local y evidencia real. Mantener la dirección salvo aprobación expresa del fundador. No deducir permiso de despliegue ni de cambios en producción por la existencia de este documento.
+
+**Próxima conversación:** decidir si la primera oferta merece una prueba comercial. Recuperar o diseñar la simulación, contrastar con un comprador y elegir un proceso. No ampliar alcance automáticamente. La instrucción actual termina al guardar y verificar la documentación.
+
+Al cierre de cada sesión con cambios autorizados, actualizar este mismo archivo y enlazar evidencia técnica con fecha, rama, commit, entorno, pruebas, resultados, pendientes, riesgos y siguiente decisión. No incluir secretos ni expedientes privados. La continuidad depende de que el siguiente chat tenga acceso al repositorio y lea esta referencia.
