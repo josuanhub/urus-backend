@@ -3,9 +3,10 @@ const { callModel } = require("../../urus-gateway");
 class ModelFailure extends Error {}
 
 async function ask(actor, system, user) {
-  const model = (process.env.URUS_DEFAULT_MODEL || "gpt-4o-mini").trim();
-  const provider = /^deepseek-/i.test(model) ? "deepseek" : "openai";
+  let provider;
   try {
+    const result = await require('../../urus-core/analysis-provider')(async (source, model) => {
+    provider = source;
     const response = await callModel({
       provider, model, raw: true, temperature: 0.2,
       thinking: { type: "disabled" }, max_tokens: 700,
@@ -16,8 +17,11 @@ async function ask(actor, system, user) {
     });
     const choice = response?.choices?.[0];
     const text = choice?.message?.content?.trim();
+    if (choice?.finish_reason==='content_filter') throw Object.assign(new Error(),{code:'content_filter'});
     if (!text || choice.finish_reason !== "stop") throw new Error("incomplete");
-    return { text, provider };
+    return text;
+    });
+    return { text:result.value, provider:result.provider };
   } catch (error) {
     const code = Number.isInteger(error.status) ? error.status : "incomplete_or_unavailable";
     console.error("MOLTBOOK_MODEL_ERROR", actor, provider, code);
