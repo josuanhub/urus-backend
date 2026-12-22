@@ -436,14 +436,14 @@ window.installScan=function(api,enter,factory){
    status=el(pane,'p','','swstatus');status.setAttribute('role','status');
    const progress=t=>{status.textContent=t};
    const title=(step,t)=>{stage.replaceChildren();progress('');el(stage,'div','URUS WORLD    /    '+step,'ey');el(stage,'h2',t)};
-   let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
+   let chosen=new Set(),partial=false;let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
    function input(n,label,placeholder,max=120,area=false){
      const wrap=el(n,'label',label),i=el(wrap,area?'textarea':'input');
      i.placeholder=placeholder;i.maxLength=max;i.required=true;return i
    }
    function start(){
      title('01   EMPRESA','Conozcamos tu negocio');
-     p(stage,'Investigamos tu empresa y conversamos contigo para descubrir dónde se detiene el trabajo y qué conviene automatizar.');
+     p(stage,'Investigamos tu empresa y conversamos contigo para descubrir qué mejorar, automatizar o crear desde cero.');
      const form=el(stage,'form');
      const who=input(form,'Nombre del negocio','Nombre comercial'),where=input(form,'Ubicación','Ciudad y país',100),site=input(form,'Sitio web · opcional','empresa.com',76);
      who.value=name;where.value=location;site.value=web;site.required=false;
@@ -460,23 +460,26 @@ window.installScan=function(api,enter,factory){
            domain=u.hostname;
          }catch{throw Error('Revisa el sitio web. Puedes dejarlo vacío.')}
        }
-       progress('Buscando fuentes públicas y ubicaciones…');
-       const r=await call('/research',{query:[name,location,domain].filter(Boolean).join(' ')});
+       progress('Investigando la empresa, sus servicios y reglas de operación…');
+       const r=await call('/research',{deep:true,name,location,domain,query:[name,location,domain].filter(Boolean).join(' ')});
        if(!valid())return;
-       sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,5);
+       partial=!!r.partial;chosen=new Set();sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,8);
        if(!sources.length)throw Error('Sin extractos disponibles. Ajusta el nombre o añade el sitio web.');
        review();
      })};
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
    }
-   function review(keep=new Set()){
+   function review(keep=chosen){
      stopAudio();turn=0;asked=[];
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
+     if(partial)small(stage,'Investigación parcial. Una búsqueda no aportó resultados. Puedes ampliar las fuentes.');
      const checks=sources.map(item=>{
        const box=el(stage,'div',null,'swsource'),l=el(box,'label'),c=el(l,'input');c.type='checkbox';c.checked=keep.has(item.url);
+       if(item.topic)small(box,item.topic+(item.site?' · dominio indicado':'')+(item.matched?'':' · comprobar identidad'));
        el(l,'span',(item.title||item.url).slice(0,100));
        small(box,item.content.slice(0,210));
+       if(item.content.length>210){const more=el(box,'details');el(more,'summary','Ver extracto completo');p(more,item.content)}
        const a=el(box,'a',new URL(item.url).hostname+' ↗');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
        return c;
      });
@@ -484,6 +487,7 @@ window.installScan=function(api,enter,factory){
        const selected=sources.filter((x,j)=>checks[j].checked);
        if(selected.length>5)throw Error('Elige las cinco fuentes más útiles como máximo.');
        if(!selected.length)throw Error('Selecciona al menos una fuente o corrige la búsqueda.');
+       chosen=new Set(selected.map(x=>x.url));
        evidence=selected.map((x,j)=>'['+(j+1)+'] '+(x.title||'').slice(0,100)+' '+x.content.slice(0,920)).join('\n');
        refs=selected.map((x,j)=>'['+(j+1)+'] '+x.url).join('\n');
        await ask(valid,'',false);
@@ -520,8 +524,9 @@ window.installScan=function(api,enter,factory){
      turn++;small(stage,first?'Conversación libre · '+location:'Aclaración '+(turn-1)+' de hasta 3 · '+draft.gap);
      const summary=first?draft.summary:draft.goal;
      p(stage,summary);
+     if(first&&refs){const detail=el(stage,'details');el(detail,'summary','Fuentes de esta lectura');p(detail,refs)}
      if(conversation){const history=el(stage,'details');el(history,'summary','Ver conversación');p(history,conversation)}
-     const prompt=first?'¿Qué quieres mejorar o crear? Puedes hablar de cualquier área, aunque no aparezca en internet.':draft.question;
+     const prompt=first?'Cuéntame cómo funciona tu negocio y qué te gustaría mejorar o crear desde cero. Puedes hablar de cualquier área.':draft.question;
      const response=input(stage,prompt,'Cuéntamelo a tu manera…',Math.min(6500,10950-conversation.length-prompt.length),true);
      const listening=audioControls(stage,response,prompt,summary,progress);
      const help=el(stage,'details');
