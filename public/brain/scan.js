@@ -290,14 +290,16 @@ window.installScan=function(api,enter,factory){
    const mins=num('focusMinutes'+i),base=num('before'+i);
    const valid=m&&m.hours!=null&&base>0&&mins!=null&&mins<=base&&d['focus'+i]?.trim();
    const team=teamData();
+   el(a,'h3','01   Resumen ejecutivo');
+   el(a,'h2',val('name'));
+   if(d.location)small(a,d.location);
    if(team){
      el(a,'div','ORIÓN   /   RECOMENDACIÓN PARA REVISIÓN HUMANA','scanLabel');
      small(a,'Equipo consultado · '+team.participants.map(x=>x.id).join(' + ')+' · Revisión de evidencia por LYRA');
      small(a,d.refs?'Fuentes seleccionadas y entrevista · validar la identidad antes de actuar':'Solo entrevista · sin verificación externa');
 
    }else if(d.notes)small(a,'Borrador de entrevista · sin revisión de especialistas');
-   el(a,'h3','01   Resumen ejecutivo');
-   el(a,'h2',valid?fmt(mins*num('freq'+i)/60)+' h al mes en '+val('focus'+i):m?m.name:'Prioridad por determinar');
+   el(a,'div',valid?fmt(mins*num('freq'+i)/60)+' h al mes en '+val('focus'+i):m?m.name:'Prioridad por determinar','scanLead');
    p(a,val('sector')+' · '+val('goal'));
    p(a,m?val('pain'+i):priority());
    small(a,(dirty?'Borrador':'Versión '+rev)+' · '+new Date().toLocaleDateString('es-PR',{timeZone:'America/Puerto_Rico'}));
@@ -339,6 +341,14 @@ window.installScan=function(api,enter,factory){
      p(b,m.name);
      if(num('freq'+i)!=null)line(b,'Casos al mes',fmt(num('freq'+i)));
      if(base!=null)line(b,'Minutos actuales por caso',fmt(base));
+     const after=num('after'+i);
+     if(base>0&&after!=null){
+       const peak=Math.max(base,after);
+       for(const [label,value] of [['Actual',base],['Piloto · '+(m.measured?'declarado':'estimación'),after]]){
+         line(b,label,fmt(value)+' min por caso');
+         const bar=el(b,'div',null,'ratio');el(bar,'div').style.width=(100*value/peak)+'%';
+       }
+     }
      if(m.delta!=null)line(b,'Cambio estimado en horas al mes',fmt(m.delta));
      if(m.money!=null)line(b,'Valor mensual del tiempo',usd(m.money));
    }
@@ -365,7 +375,7 @@ window.installScan=function(api,enter,factory){
    p(pilot,val('scope'));
    line(pilot,'Revisión',val('due'));
    if(m)line(pilot,'Responsable',val('owner'+i));
-   p(pilot,'Comparar tres casos históricos si existen. Para una operación nueva, simular tres casos y documentar la primera medición. Registrar minutos y errores. Detener si se omite una aprobación.');
+   p(pilot,'Usar únicamente los casos autorizados para el piloto. Registrar tiempos, errores y decisiones. Detener la prueba si se omite una aprobación.');
    el(pilot,'div',team?'Antes de ampliar · Revisar la medición de la sección 04 y registrar la decisión del responsable.':'Criterio de éxito · '+val('successRule'),'decision');
    small(pilot,'Propuesta sujeta a autorización. Este informe no activa automatizaciones ni envía datos a clientes.');
  }
@@ -390,13 +400,40 @@ window.installScan=function(api,enter,factory){
    }catch{}
    return null;
  }
+ function pdfPages(out){
+   return Array.from(out.children,page=>Array.from(page.children)
+     .filter(x=>!x.matches('header,.folio'))
+     .map(x=>{
+       if(x.matches('.ratio'))return {kind:'ratio',text:'',percent:parseFloat(x.firstChild.style.width)};
+       const kind=x.matches('h2')?'title':x.matches('h3,.scanLabel')?'label':
+         x.matches('.step')?'step':x.matches('.ledger')?'ledger':x.matches('.decision')?'decision':
+         x.matches('.scanAdvice')?'advice':x.matches('.muted')?'note':'text';
+       const text=['step','ledger','advice'].includes(kind)?
+         Array.from(x.children,c=>c.textContent).join('   ·   '):x.textContent;
+       return {kind,text};
+     }));
+ }
  function report(n){
    const team=teamData();
+   const r=row(n);r.classList.add('ui','reportActions');
+   const savePdf=btn(r,'Descargar PDF',async()=>{
+     savePdf.disabled=true;savePdf.textContent='Preparando PDF…';notice.textContent='';
+     try{
+       const result=await call('/pdf',{name:val('name'),pages:pdfPages(out)});
+       const bytes=Uint8Array.from(atob(result.pdf),c=>c.charCodeAt(0));
+       if(String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')throw Error();
+       const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+       const link=el(r,'a');link.href=url;link.download='URUS-Business-Scan-'+val('name').replace(/[^a-z0-9áéíóúñ]+/gi,'-')+'.pdf';
+       link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+     }catch{notice.textContent='No se pudo descargar el PDF. Usa Imprimir y selecciona Guardar como PDF.'}
+     finally{savePdf.disabled=false;savePdf.textContent='Descargar PDF'}
+   },'go');
+   btn(r,'Imprimir',()=>window.print());
+   btn(r,'Presentar',async()=>{try{await out.requestFullscreen()}catch{notice.textContent='Usa la vista de impresión para presentar.'}});
+   const notice=el(n,'div',null,'ui');notice.setAttribute('role','status');
    if(team){
-     const banner=el(n,'div',null,'ui scanTeam');
-     el(banner,'small','ORIÓN   /   ANÁLISIS COMPLETADO');
-     el(banner,'h2',val('goal'));
-     p(banner,val('approvedPlan0'));
+     const banner=el(n,'details',null,'ui scanTeam');
+     el(banner,'summary','Equipo de Orión · '+team.participants.map(x=>x.id).join(' + ')+' · LYRA');
      const grid=el(banner,'div',null,'scanGrid');
      for(const agent of team.participants){
        const f=team.findings.find(x=>x.id===agent.id);
@@ -409,10 +446,7 @@ window.installScan=function(api,enter,factory){
      el(audit,'strong','LYRA · Qué falta comprobar');p(audit,team.caution);
      if(d.orionTrace)small(banner,d.orionTrace);
    }
-   const r=row(n);r.classList.add('ui');
-   btn(r,'Presentar solo el informe',()=>out.requestFullscreen().catch(()=>{status.textContent='Usa la vista de impresión para presentar.'}));
-   btn(r,'Imprimir / Guardar PDF',()=>window.print(),'go');
-   btn(r,'Descargar informe',()=>download('URUS-Business-Scan.txt',out.innerText));
+   btn(r,'Texto',()=>download('URUS-Business-Scan.txt',out.innerText));
    if(window.speechSynthesis)btn(r,'Escuchar resumen',()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(val('name')+'. '+priority()+' '+(chosen()==null?'':recommend(chosen())));u.lang='es-PR';speechSynthesis.speak(u)});
    const out=el(n,'section');out.id='bsReport';
    executive(out);
@@ -646,6 +680,7 @@ window.installScan=function(api,enter,factory){
      btn(tools,'Nuevo diagnóstico',()=>{if(change()){client=false;key='';d={};dirty=false;desk=false;render()}});
      btn(tools,'Volver a Brain · gestión privada',()=>{client=false;render()});
      const shell=root.closest('main');if(shell)shell.scrollTop=0;
+     root.scrollIntoView({block:'start',behavior:'instant'});
      return;
    }
    if(!key&&!desk){landing();return}

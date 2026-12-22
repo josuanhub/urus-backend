@@ -35,6 +35,17 @@ function mount(router,pool,tools={}){
     res.json({ok:true,rev:r.rows[0].rev});
   }));
   let pending=false,last=0;
+  router.post('/scans/pdf',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{
+      const pdf=require('./scan-pdf');
+      if(!pdf.valid(req.body))return res.status(400).json({ok:false,error:'Revisa la extensión del informe.'});
+      const file=await pdf.render(req.body);
+      res.json({ok:true,pdf:file.toString('base64')});
+    }catch{
+      res.status(500).json({ok:false,error:'No se pudo generar el PDF. Usa Imprimir.'});
+    }
+  });
   router.post('/scans/assist',route(async(req,res)=>{
     const fields=['sector','goal','notes','evidence','conversation','answer'];
     const data=Object.fromEntries(fields.map(k=>[k,req.body?.[k]??'']));

@@ -99,3 +99,27 @@ body:has(#scan:not(.hide)) aside,body:has(#scan:not(.hide)) #menuToggle,#scan>.u
 #scan .scanLabel{font:bold 13px/1.5 Arial;color:#005346;letter-spacing:.05em;margin:18px 0 6px}
 #scan .scanAdvice{border-left:3px solid #9c7c44;padding:6px 14px;margin:10px 0;break-inside:avoid}
 #scan #bsReport .scanAdvice p{margin:5px 0;font-size:11pt}
+#scan .reportActions{margin:0 0 12px;flex-wrap:wrap;gap:8px}
+#scan .reportActions .go{background:#e8cc8a;color:#182330;border-color:#e8cc8a;font-weight:700}
+#scan details.scanTeam{background:#19212d;padding:12px 18px;border-radius:9px;margin:0 0 14px;color:#faf8f3}
+#scan details.scanTeam summary{cursor:pointer;color:#e9d4a4;font:600 14px/1.5 Arial}
+#scan #bsReport .sheet{border-top-color:#15263c;color:#15263c}
+#scan #bsReport h2{font:normal clamp(28px,4vw,42px)/1.12 Georgia;color:#14253b}
+#scan #bsReport .scanLead{font:600 19px/1.35 Arial;margin:18px 0}
+#scan #bsReport .decision{background:#fbf5e9;border-color:#ae8543;color:#14253b}
+#scan #bsReport .step{background:#f0f4f8;border-color:#1d3454}
+#scan #bsReport .step b,#scan #bsReport .scanLabel{color:#825e24}
+@media screen{
+ #scan #bsReport{display:block;padding:clamp(8px,2vw,28px);background:#222833;border-radius:12px}
+ #scan #bsReport .sheet{max-width:830px;margin:0 auto 24px;padding:clamp(20px,5vw,58px);box-shadow:0 6px 18px #0003}
+ #scan #bsReport .sheet:first-child{background:linear-gradient(135deg,#fdfbf6,#fff 65%);border-top:6px solid #ba9553}
+ #scan #bsReport .sheet:first-child h2{font-size:clamp(36px,5vw,62px)}
+ #scan #bsReport header{padding:0 0 14px;color:#15263c}
+ #scan #bsReport .folio{margin:15px 0}
+ #scan #bsReport:fullscreen{overflow:auto}
+}
+@media print{#scan details.scanTeam,#scan .reportActions{display:none!important}}
+@media screen{
+ #scan #bsReport .sheet:first-child header{background:#14253b;color:#fff;padding:22px;border:0;border-left:4px solid #cba564;letter-spacing:.07em}
+ #scan #bsReport .sheet:first-child header:after{content:"INFORME EJECUTIVO";display:block;color:#e8ca8b;font:600 11px Arial;letter-spacing:.18em;margin-top:8px}
+}
