@@ -13,7 +13,7 @@ async function research(search,name,location,domain='',focus=''){
   if(batches.every(b=>b.status==='rejected'))throw Error('search');
   const found=new Map(),identity=norm(name),city=norm(location.split(/[,·]/)[0]);
   const host=domain.toLowerCase().replace(/^www[.]/,'');
-  for(const batch of batches)for(const r of batch.value||[]){
+  function collect(batch){for(const r of batch.value||[]){
     if(!r||typeof r.content!=='string'||!r.content.trim())continue;
     let u;try{u=new URL(r.url)}catch{continue}
     if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.href.length>500)continue;
@@ -26,10 +26,25 @@ async function research(search,name,location,domain='',focus=''){
     const site=!!host&&(u.hostname===host||u.hostname.endsWith('.'+host));
     if(!matched||(!local&&!site))continue;
     const op=operations.test(norm(title+" "+content));
-    const score=8*Number(matched)+4*Number(site)+2*Number(op)+Number(norm(location).split(' ').some(w=>w.length>3&&t.includes(w)));
-    const item={title,content,url:u.href,score,topic:local?'Coincidencia textual · confirma negocio y sede':'Dominio indicado · valida la ubicación',site,matched};
+    const score=6*Number(local)+8*Number(matched)+4*Number(site)+2*Number(op)+Number(norm(location).split(' ').some(w=>w.length>3&&t.includes(w)));
+    const item={title,content,url:u.href,score,topic:local?'Coincidencia textual · confirma negocio y sede':'Dominio indicado · valida la ubicación',site,matched,local};
     const prev=found.get(u.href);if(!prev||prev.score<score||(prev.score===score&&content.length>prev.content.length))found.set(u.href,item);
   }
-  return {partial:batches.some(b=>!b.value?.length),items:[...found.values()].sort((a,b)=>b.score-a.score).slice(0,8)};
+  }
+  batches.forEach(collect);
+  const enough=()=>[...found.values()].some(x=>x.local&&(!host||x.site));
+  if(!focus&&!enough()){
+    const municipality=location.split(/[,·]/)[0].replace(/"/g,' ');
+    for(const query of [id+'"'+municipality+'" dirección contacto ubicación teléfono', (host?'site:'+host+' ':id)+location+' ubicación sucursal horarios contacto']){
+      try{
+        const data=await search({query,max_results:6,depth:'advanced'});
+        if(!Array.isArray(data?.results))throw Error();
+        const batch={value:data.results};
+        batches.push(batch);collect(batch);
+      }catch{batches.push({status:'rejected'})}
+      if(enough())break;
+    }
+  }
+  return {attempts:batches.length,partial:batches.some(b=>!b.value?.length),items:[...found.values()].sort((a,b)=>b.score-a.score).slice(0,8)};
 }
 module.exports=research;

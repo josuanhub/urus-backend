@@ -279,7 +279,7 @@ window.installScan=function(api,enter,factory){
      if(!items.length){p(page,'Pendiente de validar con el equipo.');return}
      items.forEach((t,j)=>{
        const node=el(page,'div',null,'step');
-       el(node,'b',String(j+1).padStart(2,'0'));el(node,'span',t);
+       el(node,'b',String(j+1).padStart(2,'0'));el(node,'span',t.replace(/^\d{1,2}[.)]\s+/,''));
      });
    }
    const line=(s,label,value)=>{
@@ -310,7 +310,7 @@ window.installScan=function(api,enter,factory){
      line(a,'Valor potencial mensual',usd(m.money));
      small(a,'Estimación basada en los datos declarados. Validar con tiempos reales y contrastar el resultado del piloto.');
    }
-   el(now,'h3','02   Mapa operativo actual');el(now,'h2',m?.name||'Proceso pendiente');
+   el(now,'h3','02   Mapa operativo actual');el(now,'h2',team?'Recorrido y puntos por confirmar':m?.name||'Proceso pendiente');
    flow(now,'currentMap');
    if(team){
      el(now,'div','LYRA · Límites de la evidencia','scanLabel');p(now,team.caution);
@@ -328,7 +328,7 @@ window.installScan=function(api,enter,factory){
    for(const j of [0,1]){
      const v=metrics(j);
      if(j!==i&&v.hours==null&&!d['pain'+j])continue;
-     line(risk,v.name,v.hours==null?'Por medir':fmt(v.hours)+' h/mes');
+     if(!team||v.hours!=null||j!==i)line(risk,v.name,v.hours==null?'Por medir':fmt(v.hours)+' h/mes');
      if(j!==i)p(risk,val('pain'+j));
      small(risk,'Fuente · '+val('source'+j)+' / '+val('quality'+j));
    }
@@ -338,7 +338,7 @@ window.installScan=function(api,enter,factory){
    el(b,'h3','04   Impacto económico');
    el(b,'h2',annual==null?'Cómo medir el impacto':usd(annual)+' de capacidad anual estimada');
    if(m){
-     p(b,m.name);
+     if(!team)p(b,m.name);
      if(num('freq'+i)!=null)line(b,'Casos al mes',fmt(num('freq'+i)));
      if(base!=null)line(b,'Minutos actuales por caso',fmt(base));
      const after=num('after'+i);
@@ -544,7 +544,13 @@ window.installScan=function(api,enter,factory){
        const r=await call('/research',{deep:true,name,location,domain,query:[name,location,domain].filter(Boolean).join(' ')});
        if(!valid())return;
        partial=!!r.partial;chosen=new Set();sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,8);
-       if(!sources.length)return interview(valid);
+       if(!sources.length){
+         title('02   INVESTIGACIÓN','Falta confirmar el negocio');
+         p(stage,'Tras '+r.attempts+' consultas no encontré una fuente que permita identificar '+name+' en '+location+'. Comprueba el nombre comercial, el municipio o el dominio oficial.');
+         btn(stage,'Precisar la búsqueda',start,'go');
+         btn(stage,'Continuar solo con mi relato',()=>guard(interview),'swlink');
+         return;
+       }
        review();
      })};
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');

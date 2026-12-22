@@ -41,7 +41,7 @@ module.exports=async function coordinate(input,call){
       return {id,quote,proposal};
     }));
   }
-  const review=await stage('LYRA','Contrasta las fuentes de investigación disponibles. Audita las citas, identidad, sedes, contradicciones y permisos. Devuelve accepted (lista de IDs respaldados, puede estar vacía) y caution (límites y revisión humana, máximo 350 caracteres).',{findings},({accepted,caution})=>{
+  const review=await stage('LYRA','Contrasta las fuentes de investigación disponibles. Descarta recomendaciones que extrapolen reglas entre productos o presenten supuestos como resultados. Revisa unidades, cálculos, márgenes y condiciones omitidas. Audita las citas, identidad, sedes, contradicciones y permisos. Devuelve accepted (lista de IDs respaldados, puede estar vacía) y caution (límites y revisión humana, máximo 350 caracteres).',{findings},({accepted,caution})=>{
     if(!Array.isArray(accepted)||accepted.length>ids.length||accepted.some(x=>!ids.includes(x))||!brief(caution,350))throw Error();
     return {accepted,caution};
   });
