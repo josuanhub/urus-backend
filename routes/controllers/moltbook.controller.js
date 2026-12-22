@@ -1,8 +1,40 @@
-const OpenAI = require("openai").default;
+const { callModel } = require("../../urus-gateway");
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+class ModelFailure extends Error {}
+
+async function ask(actor, system, user) {
+  const model = (process.env.URUS_DEFAULT_MODEL || "gpt-4o-mini").trim();
+  const provider = /^deepseek-/i.test(model) ? "deepseek" : "openai";
+  try {
+    const response = await callModel({
+      provider, model, raw: true, temperature: 0.2,
+      thinking: { type: "disabled" }, max_tokens: 700,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user }
+      ]
+    });
+    const choice = response?.choices?.[0];
+    const text = choice?.message?.content?.trim();
+    if (!text || choice.finish_reason !== "stop") throw new Error("incomplete");
+    return { text, provider };
+  } catch (error) {
+    const code = Number.isInteger(error.status) ? error.status : "incomplete_or_unavailable";
+    console.error("MOLTBOOK_MODEL_ERROR", actor, provider, code);
+    await getPool().query(
+      "INSERT INTO moltbook_audit (event, actor, target, reason, message) VALUES ($1,$2,$3,$4,$5)",
+      ["model_failed", actor, "ORION", provider + ":" + code, "Sin conclusión"]
+    );
+    throw new ModelFailure();
+  }
+}
+
+function unavailable(res) {
+  return res.status(503).json({
+    ok: false, error: "model_unavailable", execution: "failed",
+    message: "No pude completar la consulta al modelo. No hay conclusión verificada."
+  });
+}
 
 function getPool() {
   const pool = global.__URUS_DB__;
@@ -181,42 +213,8 @@ Movimiento sistemico recomendado:`;
 }
 
 async function runAgentInsight(agentName, userMessage) {
-  const system = getAgentSystemPrompt(agentName);
-
-  try {
-    const response = await openai.chat.completions.create({
-      model: process.env.URUS_DEFAULT_MODEL || "gpt-4o-mini",
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: userMessage }
-      ]
-    });
-
-    const insight =
-      response?.choices?.[0]?.message?.content?.trim() ||
-      `${agentName} no devolvió insight.`;
-
-    return {
-      agent: agentName,
-      insight,
-      source: "openai"
-    };
-  } catch (err) {
-    console.error("MOLTBOOK_AGENT_INSIGHT_ERROR", agentName, err?.message || err);
-
-    const fallbackMap = {
-      AURION: "AURION recomienda evaluar prioridades, dirección estratégica y consecuencias antes de actuar.",
-      MIRA: "MIRA recomienda separar objetivo, prioridades, secuencia y próximos pasos ejecutables.",
-      VORLAN: "VORLAN recomienda revisar riesgo, límites y lenguaje antes de continuar."
-    };
-
-    return {
-      agent: agentName,
-      insight: fallbackMap[agentName] || `${agentName} no disponible.`,
-      source: "fallback"
-    };
-  }
+  const { text, provider } = await ask(agentName, getAgentSystemPrompt(agentName), userMessage);
+  return { agent: agentName, insight: text, source: provider };
 }
 
 async function runAgentLoop(seedMessage, options = {}) {
@@ -420,29 +418,7 @@ ${consultedSummary || "No se consultaron agentes."}
 
 Ahora responde como ORION al humano.`;
 
-  try {
-    const response = await openai.chat.completions.create({
-      model: process.env.URUS_DEFAULT_MODEL || "gpt-4o-mini",
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user }
-      ]
-    });
-
-    return (
-      response?.choices?.[0]?.message?.content?.trim() ||
-      "Soy ORION. Ya tengo una lectura clara del sistema sobre esto."
-    );
-  } catch (err) {
-    console.error("MOLTBOOK_ORION_REPLY_ERROR", err?.message || err);
-
-    if (!consultedAgents.length) {
-      return "Soy ORION. Ya tengo una lectura inicial clara sobre lo que planteas.";
-    }
-
-    return "Soy ORION. Ya integré la lectura interna y el siguiente paso es ordenar esto en una decisión concreta antes de expandir más.";
-  }
+  return (await ask("ORION", system, user)).text;
 }
 
 async function state(req, res) {
@@ -533,31 +509,13 @@ async function agents(req, res) {
 async function message(req, res) {
   try {
     const pool = getPool();
-    const { to = "ORION", message = "", mode = "", seed = "" } = req.body || {};
-
+    const { to = "ORION", message = "", mode = "" } = req.body || {};
     const cleanTo = String(to || "").toUpperCase();
     const cleanMessage = String(message || "");
-    const cleanMode = String(mode || "").toLowerCase().trim();
-    const cleanSeed = String(seed || "").trim();
+    if (String(mode).trim().toLowerCase() === "autonomous") {
+      return autonomousRun(req, res);
+    }
 
-if (cleanMode === "autonomous") {
-  const autonomousResult = await runAutonomousCycle(cleanSeed);
-
-  return res.json({
-    ok: true,
-    mode: "autonomous",
-    input: {
-      seed: autonomousResult.seed
-    },
-    output: {
-      from: "ORION",
-      reply: autonomousResult.reply
-    },
-    consulted_agents: autonomousResult.consulted_agents,
-    loop: autonomousResult.loop
-  });
-}
-  
     if (cleanTo !== "ORION") {
       return res.status(400).json({
         ok: false,
@@ -634,6 +592,7 @@ if (cleanMode === "autonomous") {
 
     
   } catch (err) {
+    if (err instanceof ModelFailure) return unavailable(res);
     console.error("MOLTBOOK_MESSAGE_ERROR", err);
     return res.status(500).json({ ok: false, error: "message_failed" });
   }
@@ -661,6 +620,9 @@ async function autonomousRun(req, res) {
     const { seed = "" } = req.body || {};
     const cleanSeed = String(seed || "").trim();
 
+    if (cleanSeed && reviewByURUS(cleanSeed).status === "blocked") {
+      return res.status(400).json({ ok: false, error: "seed_blocked" });
+    }
     const autonomousResult = await runAutonomousCycle(cleanSeed);
 
     return res.json({
@@ -677,6 +639,7 @@ async function autonomousRun(req, res) {
       loop: autonomousResult.loop
     });
   } catch (err) {
+    if (err instanceof ModelFailure) return unavailable(res);
     console.error("MOLTBOOK_AUTONOMOUS_RUN_ERROR", err);
     return res.status(500).json({
       ok: false,
