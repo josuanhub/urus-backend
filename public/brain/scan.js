@@ -205,6 +205,7 @@ window.installScan=function(api,enter,factory){
    const choose=field(a,'choice','A · '+val('a0')+'   /   B · '+val('a1'),'text',['','A','B']);
    const action=el(a,'p');
    field(a,'scope','Alcance, límites y entregables','area');field(a,'due','Responsable y fecha de revisión del piloto');
+   el(a,'h3','Presupuesto privado · solo para el fundador');
    const cols=el(a,'div',null,'cols');
    for(const [k,l] of [['rate','Valor de una hora en USD'],['price','Precio de implementación en USD'],['monthly','Servicio mensual en USD']])field(cols,k,l,'number');
    const out=card(n);
@@ -285,8 +286,7 @@ window.installScan=function(api,enter,factory){
      const r=el(s,'div',null,'ledger');el(r,'span',label);el(r,'strong',value);
    };
    const annual=m?.money!=null?m.money*12:null;
-   const fee=num('monthly'),cost=num('price'),rate=num('rate');
-   const net=chosen()!=null&&fee!=null&&cost!=null&&annual!=null?annual-12*fee-cost:null;
+   const rate=num('rate');
    const mins=num('focusMinutes'+i),base=num('before'+i);
    const valid=m&&m.hours!=null&&base>0&&mins!=null&&mins<=base&&d['focus'+i]?.trim();
    el(a,'h3','01   Resumen ejecutivo');
@@ -294,12 +294,12 @@ window.installScan=function(api,enter,factory){
    p(a,val('sector')+' · '+val('goal'));
    p(a,m?val('pain'+i):priority());
    small(a,(dirty?'Borrador':'Versión '+rev)+' · '+new Date().toLocaleDateString('es-PR',{timeZone:'America/Puerto_Rico'}));
-   if(m){
+   if(m&&m.hours!=null){
      line(a,'Operación prioritaria',m.name);
      line(a,'Dedicación actual al mes',fmt(m.hours)+' h');
      line(a,'Tiempo recuperable estimado',fmt(m.delta)+' h/mes');
      line(a,'Valor potencial mensual',usd(m.money));
-     small(a,'Estimación basada en los datos declarados. Validar con tiempos reales y revisar los costos de la página 4.');
+     small(a,'Estimación basada en los datos declarados. Validar con tiempos reales y contrastar el resultado del piloto.');
    }
    el(now,'h3','02   Mapa operativo actual');el(now,'h2',m?.name||'Proceso pendiente');
    flow(now,'currentMap');
@@ -324,24 +324,17 @@ window.installScan=function(api,enter,factory){
    if(d.refs)p(risk,d.refs);
    el(a,'div',m?'Decisión propuesta · '+(d['approvedPlan'+i]?.trim()||recommend(i)):'Documentar tiempos y elegir un proceso en Propuesta.','decision');
    el(b,'h3','04   Impacto económico');
-   el(b,'h2',usd(net));p(b,'Valor neto potencial del primer año');
+   el(b,'h2',annual==null?'Cómo medir el impacto':usd(annual)+' de capacidad anual estimada');
    if(m){
-     line(b,m.name,fmt(num('freq'+i))+' casos/mes');
-     line(b,'Minutos por caso · actual → piloto',fmt(base)+' → '+fmt(num('after'+i)));
-     line(b,'Tiempo liberado al mes',m.delta==null?'Pendiente':fmt(m.delta)+' h');
-     line(b,'Valor por hora',usd(rate));
-     line(b,'Valor mensual del tiempo',usd(m.money));
+     p(b,m.name);
+     if(num('freq'+i)!=null)line(b,'Casos al mes',fmt(num('freq'+i)));
+     if(base!=null)line(b,'Minutos actuales por caso',fmt(base));
+     if(m.delta!=null)line(b,'Cambio estimado en horas al mes',fmt(m.delta));
+     if(m.money!=null)line(b,'Valor mensual del tiempo',usd(m.money));
    }
-   line(b,'Valor anual del tiempo',usd(annual));
-   line(b,'Costo anual del servicio',usd(fee==null?null:fee*12));
-   line(b,'Costo de implementación',usd(cost));
-   small(b,(m?.measured?'Tiempos reportados como medidos. ':'Escenario por validar. ')+'Se restan ambos costos al valor anual. Liberar tiempo solo reduce gastos si se evita un desembolso.');
-   if(net!=null&&net<=0)p(b,'El tiempo recuperado no cubre la inversión del primer año.');
-   if(net!=null&&m.money>fee)line(b,'Recuperación si se aprovecha el 100 %',fmt(cost/(m.money-fee))+' meses');
-   if(net!=null){
-     line(b,'Balance si se aprovecha el 50 % del tiempo',usd(annual*.5-12*fee-cost));
-     line(b,'Valor mensual necesario para cubrir el primer año',usd(fee+cost/12));
-   }
+   p(b,val('successRule'));
+   if(annual==null)p(b,'Todavía no hay datos suficientes para expresar el impacto en dinero. Registra tiempo, volumen y errores en una muestra y compara con el piloto.');
+   small(b,'El tiempo recuperado solo reduce gastos si se evita un desembolso. No se han supuesto ahorros ni ventas.');
    el(future,'h3','05   Automatización y gobernanza');
    el(future,'h2','Operación propuesta');
    flow(future,'targetMap');
@@ -349,13 +342,12 @@ window.installScan=function(api,enter,factory){
    el(future,'div','Regla de bloqueo · '+val('decisionRule'),'decision');
    small(future,'Diseño propuesto. Registrar la fuente, la versión, el responsable, la decisión y el resultado de cada caso.');
    el(pilot,'h3','06   Plan piloto');
-   el(pilot,'h2','Decisión de inversión');
+   el(pilot,'h2','Prueba propuesta');
    p(pilot,val('scope'));
    line(pilot,'Revisión',val('due'));
    if(m)line(pilot,'Responsable',val('owner'+i));
    p(pilot,'Comparar tres casos históricos similares antes y después. Registrar minutos y errores. Detener si se omite una aprobación.');
    el(pilot,'div','Criterio de éxito · '+val('successRule'),'decision');
-   p(pilot,net==null?'Completar la medición y los costos antes de contratar.':net<=0?'Revisar el alcance antes de invertir. El valor estimado no cubre el primer año.':'Validar qué parte del tiempo recuperado genera valor real antes de contratar.');
    small(pilot,'Propuesta sujeta a autorización. Este informe no activa automatizaciones ni envía datos a clientes.');
  }
  function furniture(){
@@ -431,7 +423,7 @@ window.installScan=function(api,enter,factory){
    return ()=>!!rec;
  }
 
- let desk=false,sky;
+ let desk=false,sky,client=false;
  function landing(){
    const main=el(root,'section',null,'sw');
    if(!sky){
@@ -444,7 +436,7 @@ window.installScan=function(api,enter,factory){
    status=el(pane,'p','','swstatus');status.setAttribute('role','status');
    const progress=t=>{status.textContent=t};
    const title=(step,t)=>{stage.replaceChildren();progress('');el(stage,'div','URUS WORLD    /    '+step,'ey');el(stage,'h2',t)};
-   let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
+   let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
    function input(n,label,placeholder,max=120,area=false){
      const wrap=el(n,'label',label),i=el(wrap,area?'textarea':'input');
      i.placeholder=placeholder;i.maxLength=max;i.required=true;return i
@@ -478,7 +470,7 @@ window.installScan=function(api,enter,factory){
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
    }
    function review(keep=new Set()){
-     stopAudio();turn=0;
+     stopAudio();turn=0;asked=[];
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
      const checks=sources.map(item=>{
@@ -516,56 +508,62 @@ window.installScan=function(api,enter,factory){
      btn(stage,'Corregir búsqueda',start,'swlink');
    }
    async function ask(valid,next,finish){
-     progress(finish?'Preparando diagnóstico y mapas…':'Contrastando información y preparando la siguiente pregunta…');
-     const r=await call('/world',{name,location,evidence,conversation:next,finish});
+     const first=!next;
+     const adaptive=!first&&!finish&&turn<4&&next.length<9600;
+     progress(first?'Contrastando las fuentes…':'Preparando el diagnóstico y revisando qué falta…');
+     const r=await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked});
      if(!valid())return;
      conversation=next;draft=r.draft;
-     if(finish){numbers();return}
+     if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return deliver();
+     if(!first)asked.push(draft.gap);
      title('03   CONVERSACIÓN',name);
-     turn++;small(stage,'Pregunta '+turn+' de 3 como máximo · '+location+' · '+r.provider);
-     p(stage,draft.summary);
+     turn++;small(stage,first?'Conversación libre · '+location:'Aclaración '+(turn-1)+' de hasta 3 · '+draft.gap);
+     const summary=first?draft.summary:draft.goal;
+     p(stage,summary);
      if(conversation){const history=el(stage,'details');el(history,'summary','Ver conversación');p(history,conversation)}
-     const response=input(stage,draft.question,'Cuéntame cómo ocurre en la práctica…',Math.min(900,Math.max(0,5950-conversation.length-draft.question.length)),true);
-     const listening=audioControls(stage,response,draft.question,draft.summary,progress);
+     const prompt=first?'¿Qué quieres mejorar o crear? Puedes hablar de cualquier área, aunque no aparezca en internet.':draft.question;
+     const response=input(stage,prompt,'Cuéntamelo a tu manera…',Math.min(6500,10950-conversation.length-prompt.length),true);
+     const listening=audioControls(stage,response,prompt,summary,progress);
      const help=el(stage,'details');
      el(help,'summary','¿Qué puedo responder?');
-     p(help,['Ejemplo ficticio · Un cliente pidió un cambio por teléfono. El equipo trabajó con el mensaje anterior y tuvimos que repetir la tarea.','Ejemplo ficticio · Dos personas revisan mensajes distintos para confirmar la última versión. El encargado decide cuál vale.','Ejemplo ficticio · No medimos el tiempo todavía. Queremos evitar errores y que el encargado apruebe los cambios.'][turn-1]);
-     small(stage,'Puedes decir «No lo sé». Con una respuesta ya puedes preparar el diagnóstico. Los importes son opcionales.');
+     p(help,first?'Ejemplo · Quiero organizar la contabilidad. Hoy recibo facturas en papel y por correo. Quiero reunirlas y revisarlas antes de pasarlas al contador.':'Puedes explicar un caso reciente o decir que no conoces ese dato.');
+     small(stage,'Puedes terminar después de tu primera respuesta. Si algún dato falta, te indicaremos cómo medirlo.');
      const reply=done=>guard(async valid=>{
-       if(listening())throw Error('Pulsa Terminar dictado y revisa la respuesta antes de enviarla.');
+       if(listening())throw Error('Termina el dictado y revisa el texto.');
        stopAudio();
        const answer=response.value.trim();
-       if(!answer&&(!done||!conversation))throw Error('Cuéntame un caso antes de continuar.');
-       const next=answer?conversation+'\nURUS · '+draft.question+'\nEmpresa · '+answer:conversation;
-       await ask(valid,next,done);
+       if(!answer&&(!done||!conversation))throw Error('Cuéntame al menos qué quieres resolver o crear.');
+       const skip=/^(?:no (?:lo )?s[eé]|no tengo ese dato|desconozco|prefiero no responder|no estoy segur[oa])[.! ]*$/i.test(answer);
+       if(!first&&(!answer||skip))return deliver();
+       const next=conversation+'\nURUS · '+prompt+'\nEmpresa · '+answer;
+       await ask(valid,next,done||skip||turn>=4);
      });
-     if(conversation.length<4200&&turn<3)btn(stage,'Responder   →',()=>reply(false),'go');
-     btn(stage,'Preparar diagnóstico',()=>reply(true),conversation?'go':'swlink');
-     if(!conversation)btn(stage,'Revisar fuentes',()=>review(),'swlink');
+     if(turn<4)btn(stage,'Responder   →',()=>reply(false),'go');
+     btn(stage,'Preparar diagnóstico',()=>reply(true),'go');
+     if(!first)btn(stage,'No sé · cerrar con lo disponible',()=>reply(true),'swlink');
+     if(first)btn(stage,'Revisar fuentes',()=>review(),'swlink');
      dirty=true;
    }
-   function numbers(){
-     title('04   IMPACTO','Validemos el impacto');
-     p(stage,draft.a0+' · '+draft.pain0);
-     small(stage,'Confirma solo lo que conoces. Los campos vacíos aparecerán pendientes. El tiempo liberado no garantiza ahorro en efectivo.');
-     const form=el(stage,'form'),grid=el(form,'div',null,'cols');
-     const values={};
-     for(const [k,l] of Object.entries({freq0:'Casos al mes',before0:'Minutos por caso hoy',after0:'Minutos objetivo',rate:'Costo por hora · USD',price:'Instalación · USD',monthly:'Mensualidad · USD'})){
-       const v=values[k]=input(grid,l,'Opcional');v.type='number';v.min='0';v.max='100000000';v.step=k==='freq0'?'1':'any';v.required=false;
-     }
-     el(form,'button','Ver informe ejecutivo   →','go').type='submit';
-     form.onsubmit=e=>{
-       e.preventDefault();
-       d={...draft,name,location,query:[name,location,web].join(' ').trim(),refs,notes:conversation,source0:'Entrevista y fuentes seleccionadas · '+new Date().toISOString().slice(0,10),quality0:'Estimación',choice:'A'};
-       for(const k in values)d[k]=values[k].value;
-       key=crypto.randomUUID();idx=0;rev=0;dirty=true;page=5;render();
-     };
+   function deliver(){
+     stopAudio();
+     const {question,gap,...doc}=draft;
+     d={...doc,name,location,query:[name,location,web].join(' ').trim(),refs,notes:conversation,source0:'Entrevista y fuentes seleccionadas · '+new Date().toISOString().slice(0,10),quality0:'Declaración por validar',choice:'A'};
+     key=crypto.randomUUID();idx=0;rev=0;dirty=true;page=5;client=true;render();
    }
    start();
  }
 
  function render(){
    root.replaceChildren();
+   if(client){
+     const body=el(root,'div');
+     report(body);
+     const tools=el(body,'div',null,'ui');
+     btn(tools,'Nuevo diagnóstico',()=>{if(change()){client=false;key='';d={};dirty=false;desk=false;render()}});
+     btn(tools,'Volver a Brain · gestión privada',()=>{client=false;render()});
+     const shell=root.closest('main');if(shell)shell.scrollTop=0;
+     return;
+   }
    if(!key&&!desk){landing();return}
    const head=el(root,'div',null,'ui');el(head,'div','URUS   /   BUSINESS BLUEPRINT','ey');
    el(head,'h2','Business Scan');
@@ -601,7 +599,7 @@ window.installScan=function(api,enter,factory){
    if(page!==5)body.className='ui';
    const main=root.closest('main');if(main)main.scrollTop=0;
  }
- function reset(){stopAudio();desk=false;session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
+ function reset(){client=false;stopAudio();desk=false;session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  return {reset,open(){
    enter();if(root.children.length)return;
