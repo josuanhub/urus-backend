@@ -74,3 +74,19 @@ body:has(#scan:not(.hide)) aside,body:has(#scan:not(.hide)) #menuToggle,#scan>.u
 #scan #bsReport .sheet .folio{font-size:9pt;color:#80632d!important}
 #scan #bsReport .sheet .muted{font-size:10pt;color:#455956!important}
 }
+#scan .sw{display:grid;grid-template-columns:1.08fr 1fr;align-items:center;min-height:75vh;background:radial-gradient(ellipse at 22% 43%,#242014 0,transparent 42%),#090b0c;border:1px solid #282824;border-radius:24px;overflow:hidden}
+#scan .sky{position:relative;min-width:0}
+#scan .sky canvas{width:100%;aspect-ratio:1;display:block}
+#scan .sky button{position:absolute;bottom:6%;left:10%;border-radius:50%;width:38px;height:38px;padding:0}
+#scan .swpane{padding:clamp(22px,4vw,54px);min-width:0;border-left:1px solid #ffffff14}
+#scan .swpane h2{font:normal clamp(30px,3.6vw,46px)/1.06 Georgia;letter-spacing:-.03em}
+#scan .swpane p{color:#c3c3bb;font-size:15px;margin:14px 0}
+#scan .swpane .muted{font-size:13px;color:#adafae}
+#scan .swpane label{display:block;color:#e4ded1;margin:15px 0 6px;font:14px/1.55 Arial}
+#scan .swpane input,#scan .swpane textarea{background:#111517;border-radius:10px;border:1px solid #363b3c;padding:13px;width:100%;font-size:16px;margin-top:5px;color:white}
+#scan .swpane button.go{display:block;background:#e8cc8a;color:#1d180f;width:100%;padding:14px;border:0;margin-top:15px;border-radius:10px}
+#scan .swpane .swlink{background:none;border:none;color:#d6c49e;padding:12px 0}
+#scan .swsource{padding:10px 0;border-bottom:1px solid #423b30}
+#scan .swsource input{width:auto;margin-right:10px;accent-color:#ebce86}
+#scan .swsource a,#scan .swpane .swstatus{color:#efcf88}
+@media(max-width:800px){#scan .sw{display:block}#scan .sky canvas{height:230px}#scan .swpane{border:0;padding-top:0}}
