@@ -10,15 +10,14 @@ test('dos búsquedas, prioriza coincidencia, deduplica y descarta enlaces invál
  },'Salon Norte','Arecibo','ejemplo.test');
  assert.deepEqual(calls.map(x=>x.depth),['basic','advanced']);
  assert.match(calls[1].query,/site:ejemplo.test/);
- assert.equal(r.items.length,2);
+ assert.equal(r.items.length,1);
  assert.equal(r.items[0].content,site.content);
- assert.equal(r.items[1].matched,false);
  assert.equal(r.partial,false);
 });
 test('conserva búsqueda parcial y propaga fallo total',async()=>{
- const r=await research(async x=>{if(x.depth==='advanced')throw Error();return {results:[site]}},'Salon','PR');
+ const r=await research(async x=>{if(x.depth==='advanced')throw Error();return {results:[site]}},'Salon','Norte');
  assert.ok(r.partial);assert.equal(r.items.length,1);
- await assert.rejects(research(async()=>{throw Error()},'Salon','PR'));
+ await assert.rejects(research(async()=>{throw Error()},'Salon','Norte'));
 });
 test('ruta profunda excluye respuestas y notas privadas de ambas consultas',async()=>{
  let handler;const queries=[];
@@ -26,4 +25,11 @@ test('ruta profunda excluye respuestas y notas privadas de ambas consultas',asyn
  let result;
  await handler({body:{query:'privado',conversation:'privado',deep:true,name:'Salon Norte',location:'PR'}},{set(){},json(x){result=x},status(){return this}});
  assert.ok(result.ok);assert.equal(queries.length,2);assert.ok(!queries.join('').includes('privado'));
+});
+test('URUS Arecibo descarta homónimos extranjeros y resultados solo de la ciudad',async()=>{
+ const results=['URUS Educación Metepec México','URUS equipos médicos Santo Domingo','Universidad de Arecibo','Lamborghini Urus en México','URUS Arecibos'].map((x,i)=>row('https://ejemplo.test/'+i,x));
+ const run=()=>research(async()=>({results}),'URUS','Arecibo, Puerto Rico');
+ assert.deepEqual((await run()).items,[]);
+ results.push(row('https://empresa.test','Urus · Arecibo, Puerto Rico'));
+ assert.equal((await run()).items.length,1);
 });
