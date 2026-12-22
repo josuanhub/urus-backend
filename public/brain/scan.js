@@ -379,6 +379,58 @@ window.installScan=function(api,enter,factory){
    const out=el(n,'section');out.id='bsReport';
    executive(out);
  }
+ let stopAudio=()=>{};
+ function audioControls(stage,response,question,summary,progress){
+   const bar=row(stage),say=window.speechSynthesis;
+   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+   let rec=null,utter=null;
+   const mic=btn(bar,'🎙 Hablar',()=>{
+     if(rec){rec.stop();return}
+     stopAudio();
+     if(!Rec){progress('Dictado no disponible aquí. Usa el micrófono del teclado o prueba Chrome.');return}
+     const before=response.value.trim();
+     try{
+       const r=rec=new Rec();r.lang='es-PR';r.interimResults=true;r.continuous=true;
+       r.onresult=e=>{
+         if(rec!==r)return;
+         const text=[before,...Array.from(e.results,x=>x[0].transcript.trim())].filter(Boolean).join(' ');
+         response.value=text.slice(0,response.maxLength);
+         if(text.length>=response.maxLength){progress('Llegaste al límite. Revisa tu respuesta.');r.stop()}
+       };
+       r.onerror=e=>{
+         if(rec!==r)return;
+         progress(e.error==='not-allowed'?'Permite el micrófono en el navegador o escribe tu respuesta.':'Dictado interrumpido. Revisa el texto o usa el teclado.');
+       };
+       r.onend=()=>{
+         if(rec!==r)return;
+         rec=null;mic.textContent='🎙 Hablar';response.readOnly=false;
+         if(status.textContent==='Escuchando…')progress('Revisa tu respuesta antes de continuar.');
+       };
+       r.start();response.readOnly=true;mic.textContent='■ Terminar dictado';progress('Escuchando…');
+     }catch{rec=null;progress('No se pudo iniciar el micrófono. Puedes escribir.')}
+   });
+   function speak(text){
+     stopAudio();
+     if(!say||!window.SpeechSynthesisUtterance){progress('Lectura de voz no disponible en este navegador.');return}
+     const u=utter=new SpeechSynthesisUtterance(text);
+     u.lang='es-PR';
+     const v=say.getVoices?.().find(v=>/^es[-_]/i.test(v.lang));
+     if(v){u.voice=v;u.lang=v.lang}
+     u.onerror=()=>{if(utter===u)progress('No se pudo reproducir la voz. Revisa el audio del dispositivo.')};
+     u.onend=()=>{if(utter===u)utter=null};
+     say.speak(u);
+   }
+   btn(bar,'Escuchar pregunta',()=>speak(question));
+   btn(bar,'Escuchar análisis',()=>speak(summary));
+   btn(bar,'Detener voz',()=>{stopAudio();progress('')});
+   stopAudio=()=>{
+     if(utter){utter=null;say.cancel()}
+     if(rec){const r=rec;rec=null;r.abort();mic.textContent='🎙 Hablar';response.readOnly=false}
+   };
+   small(stage,'El dictado puede usar servicios de voz externos. Revisa el texto antes de enviarlo. Evita información sensible.');
+   return ()=>!!rec;
+ }
+
  let desk=false,sky;
  function landing(){
    const main=el(root,'section',null,'sw');
@@ -425,11 +477,12 @@ window.installScan=function(api,enter,factory){
      })};
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
    }
-   function review(){
+   function review(keep=new Set()){
+     stopAudio();turn=0;
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
      const checks=sources.map(item=>{
-       const box=el(stage,'div',null,'swsource'),l=el(box,'label'),c=el(l,'input');c.type='checkbox';
+       const box=el(stage,'div',null,'swsource'),l=el(box,'label'),c=el(l,'input');c.type='checkbox';c.checked=keep.has(item.url);
        el(l,'span',(item.title||item.url).slice(0,100));
        small(box,item.content.slice(0,210));
        const a=el(box,'a',new URL(item.url).hostname+' ↗');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
@@ -437,11 +490,29 @@ window.installScan=function(api,enter,factory){
      });
      btn(stage,'Confirmar y conversar   →',()=>guard(async valid=>{
        const selected=sources.filter((x,j)=>checks[j].checked);
+       if(selected.length>5)throw Error('Elige las cinco fuentes más útiles como máximo.');
        if(!selected.length)throw Error('Selecciona al menos una fuente o corrige la búsqueda.');
        evidence=selected.map((x,j)=>'['+(j+1)+'] '+(x.title||'').slice(0,100)+' '+x.content.slice(0,920)).join('\n');
        refs=selected.map((x,j)=>'['+(j+1)+'] '+x.url).join('\n');
        await ask(valid,'',false);
      }),'go');
+     const deeper=el(stage,'details');
+     el(deeper,'summary','Profundizar la investigación');
+     const focus=input(deeper,'Tema que quieres investigar','Ej. pedidos, reservas, reseñas o servicios',90);
+     small(deeper,'Consulta pública adicional. Puede consumir crédito. Conserva hasta cinco fuentes para el informe.');
+     btn(deeper,'Buscar más fuentes',()=>guard(async valid=>{
+       if(!focus.value.trim())throw Error('Escribe un tema de investigación.');
+       const keep=new Set(sources.filter((x,j)=>checks[j].checked).map(x=>x.url));
+       const r=await call('/research',{query:[name,focus.value.trim(),location].join(' ').slice(0,300)});
+       if(!valid())return;
+       const seen=new Set(sources.map(x=>x.url)),count=sources.length;
+       for(const x of r.items){
+         if(sources.length>=15||seen.has(x.url)||!URL.canParse(x.url)||!/^https?:[/][/]/i.test(x.url)||x.url.length>500||typeof x.content!=='string'||!x.content.trim())continue;
+         sources.push(x);seen.add(x.url);
+       }
+       if(count===sources.length)throw Error('Sin fuentes adicionales. Prueba otro tema o continúa con las seleccionadas.');
+       review(keep);progress('Fuentes nuevas · '+(sources.length-count));
+     }));
      btn(stage,'Corregir búsqueda',start,'swlink');
    }
    async function ask(valid,next,finish){
@@ -451,19 +522,26 @@ window.installScan=function(api,enter,factory){
      conversation=next;draft=r.draft;
      if(finish){numbers();return}
      title('03   CONVERSACIÓN',name);
-     small(stage,location+'  ·  '+r.provider);
+     turn++;small(stage,'Pregunta '+turn+' de 3 como máximo · '+location+' · '+r.provider);
      p(stage,draft.summary);
      if(conversation){const history=el(stage,'details');el(history,'summary','Ver conversación');p(history,conversation)}
      const response=input(stage,draft.question,'Cuéntame cómo ocurre en la práctica…',Math.min(900,Math.max(0,5950-conversation.length-draft.question.length)),true);
+     const listening=audioControls(stage,response,draft.question,draft.summary,progress);
+     const help=el(stage,'details');
+     el(help,'summary','¿Qué puedo responder?');
+     p(help,['Ejemplo ficticio · Un cliente pidió un cambio por teléfono. El equipo trabajó con el mensaje anterior y tuvimos que repetir la tarea.','Ejemplo ficticio · Dos personas revisan mensajes distintos para confirmar la última versión. El encargado decide cuál vale.','Ejemplo ficticio · No medimos el tiempo todavía. Queremos evitar errores y que el encargado apruebe los cambios.'][turn-1]);
+     small(stage,'Puedes decir «No lo sé». Con una respuesta ya puedes preparar el diagnóstico. Los importes son opcionales.');
      const reply=done=>guard(async valid=>{
+       if(listening())throw Error('Pulsa Terminar dictado y revisa la respuesta antes de enviarla.');
+       stopAudio();
        const answer=response.value.trim();
        if(!answer&&(!done||!conversation))throw Error('Cuéntame un caso antes de continuar.');
        const next=answer?conversation+'\nURUS · '+draft.question+'\nEmpresa · '+answer:conversation;
        await ask(valid,next,done);
      });
-     if(conversation.length<4200&&turn++<6)btn(stage,'Responder   →',()=>reply(false),'go');
+     if(conversation.length<4200&&turn<3)btn(stage,'Responder   →',()=>reply(false),'go');
      btn(stage,'Preparar diagnóstico',()=>reply(true),conversation?'go':'swlink');
-     if(!conversation)btn(stage,'Revisar fuentes',review,'swlink');
+     if(!conversation)btn(stage,'Revisar fuentes',()=>review(),'swlink');
      dirty=true;
    }
    function numbers(){
@@ -523,7 +601,7 @@ window.installScan=function(api,enter,factory){
    if(page!==5)body.className='ui';
    const main=root.closest('main');if(main)main.scrollTop=0;
  }
- function reset(){desk=false;session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
+ function reset(){stopAudio();desk=false;session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  return {reset,open(){
    enter();if(root.children.length)return;
