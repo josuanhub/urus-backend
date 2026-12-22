@@ -153,3 +153,7 @@ Antes de proponer un cambio, comprobar si contribuye a Enterprise, aprovecha lo 
 **Próxima conversación:** decidir si la primera oferta merece una prueba comercial. Recuperar o diseñar la simulación, contrastar con un comprador y elegir un proceso. No ampliar alcance automáticamente. La instrucción actual termina al guardar y verificar la documentación.
 
 Al cierre de cada sesión con cambios autorizados, actualizar este mismo archivo y enlazar evidencia técnica con fecha, rama, commit, entorno, pruebas, resultados, pendientes, riesgos y siguiente decisión. No incluir secretos ni expedientes privados. La continuidad depende de que el siguiente chat tenga acceso al repositorio y lea esta referencia.
+
+## 22 diciembre 2026 · Business Scan B2
+
+[Relevo operativo y plan completo](URUS-SCAN-CONTINUIDAD.md). Railway studio-pruebas SUCCESS e10ab628348bc071457021cae165826bc828f8ca. 17 pruebas locales y 8 recorridos con servicios simulados. Falta validar citas e IA con sesión real antes de B3. Aceptar mejoras y nuevas capacidades sin imponer sector. Mantener producción intacta.
