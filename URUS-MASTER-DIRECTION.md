@@ -179,3 +179,11 @@ Autorización exclusiva de pruebas. Avance directo de studio/despliegue-pruebas 
 Prueba autenticada con IA real. Crossway Puerto Rico mostró ocho candidatos sin marcar, incluidos homónimos etiquetados como coincidencia textual. Selección manual de Facebook Montehiedra y Fresha Hatillo. Caso ficticio de biblioteca de protocolos solo para Hatillo. Traza de cierre DeepSeek ORION → VORLAN → MIRA → LYRA → ORION, 5 llamadas, 4974 tokens del diagnóstico, sin incluir investigación ni conversación inicial. Seis secciones, dos fuentes, simulación de tres casos y regla propuesta de bloqueo sin aprobación o ante sedes ajenas. Sin publicar protocolos. No se guardó expediente.
 
 Validación de un recorrido. Pendiente probar selección con otro objetivo, aclaraciones, impresión real y coste facturado. Revisar precisión de fuentes (el informe dijo «solo directorios» pese a incluir Facebook) y evitar sugerir vínculo entre sedes sin confirmar. No extender la evidencia a los demás perfiles.
+
+## Scan · Revisión de la entrevista y del informe · 22 diciembre 2026
+
+[43f1f29e0](https://github.com/josuanhub/urus-backend/commit/43f1f29e03d59a1a24517736a7d1f91784fdfee1) en studio/scan-b3-20261222. Pendiente de autorización para nuevo despliegue en pruebas. Railway sigue en 30060de20. Producción intacta.
+
+Reproducido en Chromium con datos simulados URUS / Arecibo, sin fuentes. Antes, dos respuestas podían cerrar sin especialistas. Ahora hay revisión previa editable, hasta seis aclaraciones según vacíos y elección explícita de informe con Orión o borrador simple. Panel inicial con aportes, citas y reservas. PDF incluye equipo, límites de LYRA y recomendaciones aceptadas. Los roles dependen del caso. No implica que MIRA y VORLAN participen siempre.
+
+15 pruebas Node aprobadas. Recorrido local simulado con dos respuestas, corrección, informe y anchos 390/1280 sin desbordamiento horizontal. PDF de muestra de seis páginas comprobado por extracción de texto. Pendiente probar en Railway con IA real, revisar profundidad de preguntas, caso sin datos y paginación de informes extensos.
