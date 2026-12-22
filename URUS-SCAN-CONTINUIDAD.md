@@ -28,3 +28,7 @@ Revisión [e10ab6283](https://github.com/josuanhub/urus-backend/commit/e10ab6283
 - Pendiente en sesión autenticada de pruebas validar búsqueda pública y respuesta de IA real con Crossway, luego petición de creación libre. Verificar citas, conflictos de ubicación, preguntas, PDF, fallo de proveedor y costes antes de ampliar. No declarar agente activado. Siguiente fase B3 solo después de validar B2.
 
 Railway confirmó SUCCESS para e10ab628348bc071457021cae165826bc828f8ca en studio-pruebas. [Abrir Brain en pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/brain/).
+
+## Corrección B2 · Identidad de la empresa · 22 diciembre 2026
+
+Commit 678e4adb269991b36a0eced6c2ab897db3d95633 en studio/despliegue-pruebas. Sustituye e10ab6283 para continuar. La captura de URUS en Arecibo mostró homónimos extranjeros y una universidad. Ahora se exige nombre y ciudad o nombre y dominio aportado. Es un filtro textual conservador que puede omitir fuentes válidas o dejar coincidencias ambiguas. El usuario confirma las fuentes. Sin coincidencias se entra directamente a la conversación sin atribuir datos web. También se pueden omitir los resultados. 18 pruebas Node y 12 recorridos Chromium simulados, incluidos cuatro de entrevista sin fuentes hasta las seis hojas. Falta verificar con el proveedor real en sesión autenticada. Producción intacta.
