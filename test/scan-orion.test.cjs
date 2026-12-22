@@ -113,3 +113,11 @@ for(const [sector,quote,id] of [['Turismo','Turnos por orden de llegada','SINDRA
    assert.ok(result.calls.every(x=>!x.tools));
  });
 }
+test('referencias de citas resueltas por servidor, sin aceptar claves cruzadas',()=>{
+ const raw=make(),row=raw.map.company;
+ row.status='public';row.quote='S1_0';
+ assert.equal(validate(raw,input).map.company.quote,'Reserva anticipada');
+ row.quote='A1_0';assert.throws(()=>validate(raw,input));
+ row.status='declared';assert.equal(validate(raw,input).map.company.quote,'Crear protocolos');
+ row.quote='S99_1';assert.throws(()=>validate(raw,input));
+});
