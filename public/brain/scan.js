@@ -142,9 +142,24 @@ window.installScan=function(api,enter,factory){
    }));
    const refs=field(b,'refs','Referencias, documentos y enlaces revisados','area');
    field(b,'evidence','¿Qué confirman las fuentes y qué queda por comprobar?','area');
+   const panel=card(n);
+   el(panel,'h3','Diagnóstico conversacional');
+   small(panel,'Al solicitar análisis enviarás al proveedor de IA la actividad, objetivo, notas, resumen de evidencia y conversación. Usa información anonimizada. Puede consumir crédito.');
+   if(d.conversation)p(panel,d.conversation);
+   if(d.hypothesis)p(panel,d.hypothesis);
+   field(panel,'answer','Cuéntame qué ocurre o responde la última pregunta','area');
+   btn(panel,'Analizar y preguntar',()=>guard(async valid=>{
+     const {sector,goal,notes,evidence,conversation,answer}=d;
+     const {draft:x}=await call('/assist',{sector,goal,notes,evidence,conversation,answer});
+     if(!valid())return;
+     d.conversation=[conversation,answer?.trim()?'Empresa · '+answer.trim():'','URUS · '+x.question].filter(Boolean).join('\n');
+     d.hypothesis=['Borrador pendiente de validar','Dato aportado · '+x.quote,'Posible fricción · '+x.pain,'Automatización · '+x.automation,'Medición · '+x.measure].join('\n');
+     d.answer='';render();mark();
+   }),'go');
    btn(n,'Iniciar entrevista',()=>{page=1;render()},'go');
  }
  function diagnosis(n,report=false){
+   if(!report&&d.hypothesis)p(n,d.hypothesis);
    el(n,'h3','Mapa y prioridades');p(n,priority());
    for(const i of [0,1]){
      const m=metrics(i),a=el(n,'article',null,report?'':'card');
