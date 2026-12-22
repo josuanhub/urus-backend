@@ -187,3 +187,9 @@ Validación de un recorrido. Pendiente probar selección con otro objetivo, acla
 Reproducido en Chromium con datos simulados URUS / Arecibo, sin fuentes. Antes, dos respuestas podían cerrar sin especialistas. Ahora hay revisión previa editable, hasta seis aclaraciones según vacíos y elección explícita de informe con Orión o borrador simple. Panel inicial con aportes, citas y reservas. PDF incluye equipo, límites de LYRA y recomendaciones aceptadas. Los roles dependen del caso. No implica que MIRA y VORLAN participen siempre.
 
 15 pruebas Node aprobadas. Recorrido local simulado con dos respuestas, corrección, informe y anchos 390/1280 sin desbordamiento horizontal. PDF de muestra de seis páginas comprobado por extracción de texto. Pendiente probar en Railway con IA real, revisar profundidad de preguntas, caso sin datos y paginación de informes extensos.
+
+## Scan · Prueba real URUS Arecibo · 22 diciembre 2026
+
+Autorizado y desplegado 43f1f29e03d59a1a24517736a7d1f91784fdfee1 en studio/despliegue-pruebas. Railway lucid-consideration / studio-pruebas SUCCESS 985b0390-8be9-4729-b277-4af48b26f1cc. Producción intacta.
+
+Caso ficticio de propuestas comerciales, IA real, sin fuentes externas confirmadas. Tras dos respuestas siguió preguntando por responsable y escalado. Tercera respuesta y revisión manual. Incorporó corrección de usar propuestas ficticias y revisar cada viernes. Panel visible y seis secciones imprimibles. DeepSeek ORION → VORLAN → DEX → LYRA → ORION, 5 llamadas y 3957 tokens del cierre. Sin guardar expediente ni enviar mensajes. Pendiente verificar paginación física con texto real y evitar la referencia genérica a casos históricos cuando el usuario exige solo simulaciones.
