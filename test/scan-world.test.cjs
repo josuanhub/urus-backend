@@ -20,3 +20,13 @@ test('respeta la lista de campos para el informe',async()=>{
  const {result}=await check({...base,finish:true,conversation:'hay demoras'},{...body,price:'5000',approved:true});
  assert.deepEqual(result.draft,body);
 });
+test('aclara solo temas nuevos y respeta cierre manual o por límite',async()=>{
+ const body=Object.fromEntries('sector goal a0 pain0 risk0 owner0 currentMap focus0 approvedPlan0 targetMap decisionRule scope successRule due evidence'.split(' ').map(k=>[k,'Por confirmar']));
+ const query={...base,finish:true,conversation:'Necesito contabilidad',adaptive:true};
+ const model={...body,gap:'operacion',question:'¿Cómo llegan las facturas?'};
+ assert.equal((await check(query,model)).result.draft.question,model.question);
+ for(const change of [{asked:['operacion']},{adaptive:false},{asked:['objetivo','operacion','impacto']},{conversation:model.question}])
+   assert.deepEqual((await check({...query,...change},model)).result.draft,body);
+ assert.deepEqual((await check(query,{...model,gap:'listo'})).result.draft,body);
+ assert.equal((await check({...query,conversation:'x'.repeat(11001)},model)).status,400);
+});
