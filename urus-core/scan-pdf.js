@@ -4,7 +4,7 @@ const kinds=new Set(['title','label','text','decision','step','ledger','note','a
 const ink='#14253b', gold='#946a28', slate='#526479';
 function valid(body){
   return typeof body?.name==='string'&&body.name.length<=120&&Array.isArray(body.pages)&&
-    body.pages.length===6&&body.pages.every(page=>Array.isArray(page)&&page.length&&page.length<=60&&
+    [6,12].includes(body.pages.length)&&body.pages.every(page=>Array.isArray(page)&&page.length&&page.length<=60&&
       page.every(b=>b&&kinds.has(b.kind)&&typeof b.text==='string'&&b.text.length<=16000&&
         (b.kind!=='ratio'||(Number.isFinite(b.percent)&&b.percent>=0&&b.percent<=100))))&&
     Buffer.byteLength(JSON.stringify(body))<=95000;
@@ -26,9 +26,10 @@ function render({name,pages}){
     pdf.rect(0,0,612,6).fill(ink);
     pdf.polygon([52,39],[62,33],[72,39],[72,51],[62,57],[52,51]).lineWidth(1.6).stroke(gold);
     style('Helvetica-Bold',12,ink).text('U R U S    /    ENTERPRISE',84,41);
-    style('Helvetica-Bold',9,gold).text('BUSINESS SCAN    /    0'+(i+1)+'   DE   06',368,43,{width:192,align:'right'});
+    style('Helvetica-Bold',9,gold).text('BUSINESS SCAN    /    '+String(i+1).padStart(2,'0')+'   DE   '+String(pages.length).padStart(2,'0'),368,43,{width:192,align:'right'});
     pdf.rect(52,72,508,1).fill('#d6dce2');
-    for(let j=0;j<6;j++)pdf.rect(52+j*85,725,80,2).fill(i===j?gold:'#dde3ea');
+    const stride=508/pages.length;
+    for(let j=0;j<pages.length;j++)pdf.rect(52+j*stride,725,stride-4,2).fill(i===j?gold:'#dde3ea');
     style('Helvetica',9,slate).text(clean(name),52,742,{width:426,height:14,ellipsis:true});
     style('Helvetica-Bold',9,ink).text('P. '+number,500,742,{width:60,align:'right'});
     y=94;

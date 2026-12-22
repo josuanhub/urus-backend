@@ -265,14 +265,62 @@ window.installScan=function(api,enter,factory){
  }
  function executive(out){
    const i=chosen()??ranking(),m=i==null?null:metrics(i);
+   const line=(s,label,value)=>{
+     const r=el(s,'div',null,'ledger');el(r,'span',label);el(r,'strong',value);
+   };
+   let economicsBlock;
+   const full=d.businessMap&&d.opportunities&&d.strategy;
    const sheet=()=>{
      const s=el(out,'section',null,'sheet');
      el(s,'header','◉  URUS Enterprise   /   '+val('name'));
      return s;
    };
    const a=sheet(),now=sheet(),risk=sheet(),b=sheet(),future=sheet(),pilot=sheet();
-   [a,now,risk,b,future,pilot].forEach((page,j)=>{
-     el(page,'div','BUSINESS SCAN     /     0'+(j+1)+'   —   06','folio');
+   const pages=[a,now,risk,b,future,pilot];
+   const number=j=>String(j+1).padStart(2,'0');
+   if(full){
+     const map=JSON.parse(d.businessMap),options=JSON.parse(d.opportunities);
+     const {economics,privateSpace,plan,review}=JSON.parse(d.strategy);
+     const extra=Array.from({length:6},sheet);
+     const [profile,journey,insights,choices,space,roadmap]=extra;
+     const labels={public:'Evidencia pública',declared:'Declaración',hypothesis:'Hipótesis',unknown:'Por investigar'};
+     const area=(page,key,title)=>{
+       const x=map[key];
+       el(page,'div',title+' · '+labels[x.status],'scanLabel');
+       p(page,x.insight);
+       if(x.quote)small(page,(x.source||'Entrevista')+' «'+x.quote+'»');
+       small(page,'Verificar · '+x.verify);
+     };
+     const heading=(page,section,title)=>{el(page,'h3',section);el(page,'h2',title)};
+     heading(profile,'02   Radiografía empresarial','Cómo genera valor');
+     area(profile,'company','Empresa y mercado');area(profile,'model','Modelo de negocio');
+     heading(journey,'03   Recorrido del cliente','De la captación a la entrega');
+     area(journey,'sales','Relación comercial');area(journey,'operations','Operación y excepciones');
+     heading(insights,'06   Dirección y capacidad','Dónde intervenir');
+     area(insights,'strategy','Oportunidad estratégica');area(insights,'automation','Trabajo delegable');
+     heading(choices,'07   Alternativas','Prioridades por validar');
+     for(const [j,x] of options.entries()){
+       el(choices,'div',number(j)+'   '+x.title,'scanLabel');
+       p(choices,x.basis+' '+x.action);
+       small(choices,'Beneficio esperado · '+x.benefit);
+       small(choices,'Prueba · '+x.test+'  /  Descartar si · '+x.stop);
+     }
+     heading(space,'10   URUS Enterprise','Espacio privado de la empresa');
+     small(space,'Propuesta sobre una plataforma multiempresa. Requiere autorización, permisos y aislamiento verificado antes de conectar datos.');
+     area(space,'knowledge','Conocimiento del negocio');
+     for(const [label,key] of [['Pregunta de dirección','use'],['Fuentes a autorizar','sources'],['Acceso por función','permissions'],['Flujo propuesto','integration'],['Cuándo basta algo más sencillo','alternative']])line(space,label,privateSpace[key]);
+     heading(roadmap,'12   Hoja de ruta','Decisiones a 30, 60 y 90 días');
+     for(const day of [30,60,90])el(roadmap,'div','Día '+day+' · '+plan['day'+day],'step');
+     el(roadmap,'div','Revisión de LYRA · '+review,'decision');
+     small(roadmap,'Cada etapa exige una decisión del responsable. El diagnóstico no crea conexiones ni aprueba inversiones.');
+     pages.splice(0,6,a,profile,journey,now,risk,insights,choices,b,future,space,pilot,roadmap);
+     out.append(...pages);
+     economicsBlock=()=>{area(b,'finance','Capacidad y coste');
+       for(const [label,key] of [['Base','baseline'],['Cálculo','formula'],['Escenario conservador','conservative'],['Escenario favorable','favorable'],['Umbral para invertir','breakEven']])line(b,label,economics[key]);
+     };
+   }
+   pages.forEach((page,j)=>{
+     page.insertBefore(el(page,'div','BUSINESS SCAN     /     '+number(j)+'   —   '+String(pages.length).padStart(2,'0'),'folio'),page.children[1]);
    });
    function flow(page,k){
      const items=(d[k]||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -282,9 +330,6 @@ window.installScan=function(api,enter,factory){
        el(node,'b',String(j+1).padStart(2,'0'));el(node,'span',t.replace(/^\d{1,2}[.)]\s+/,''));
      });
    }
-   const line=(s,label,value)=>{
-     const r=el(s,'div',null,'ledger');el(r,'span',label);el(r,'strong',value);
-   };
    const annual=m?.money!=null?m.money*12:null;
    const rate=num('rate');
    const mins=num('focusMinutes'+i),base=num('before'+i);
@@ -310,13 +355,13 @@ window.installScan=function(api,enter,factory){
      line(a,'Valor potencial mensual',usd(m.money));
      small(a,'Estimación basada en los datos declarados. Validar con tiempos reales y contrastar el resultado del piloto.');
    }
-   el(now,'h3','02   Mapa operativo actual');el(now,'h2',team?'Recorrido y puntos por confirmar':m?.name||'Proceso pendiente');
+   el(now,'h3',(full?'04':'02')+'   Mapa operativo actual');el(now,'h2',team?'Recorrido y puntos por confirmar':m?.name||'Proceso pendiente');
    flow(now,'currentMap');
    if(team){
      el(now,'div','LYRA · Límites de la evidencia','scanLabel');p(now,team.caution);
    }
    if(m)line(now,'Responsable',val('owner'+i));
-   el(risk,'h3','03   Diagnóstico operacional');
+   el(risk,'h3',(full?'05':'03')+'   Diagnóstico operacional');
    el(risk,'h2',valid?val('focus'+i):'Evidencia y riesgos');
    if(m)p(risk,val('risk'+i));
    if(valid){
@@ -335,7 +380,7 @@ window.installScan=function(api,enter,factory){
    p(risk,'Evidencia y límites · '+val('evidence'));
    if(d.refs)p(risk,d.refs);
    el(a,'div',m?'Decisión propuesta · '+(d['approvedPlan'+i]?.trim()||recommend(i)):'Documentar tiempos y elegir un proceso en Propuesta.','decision');
-   el(b,'h3','04   Impacto económico');
+   el(b,'h3',(full?'08':'04')+'   Impacto económico');
    el(b,'h2',annual==null?'Cómo medir el impacto':usd(annual)+' de capacidad anual estimada');
    if(m){
      if(!team)p(b,m.name);
@@ -352,31 +397,33 @@ window.installScan=function(api,enter,factory){
      if(m.delta!=null)line(b,'Cambio estimado en horas al mes',fmt(m.delta));
      if(m.money!=null)line(b,'Valor mensual del tiempo',usd(m.money));
    }
+   if(full)economicsBlock();
    if(team){
-     el(b,'div','Medición y aportes de los especialistas','scanLabel');
+     const contributions=full?pages[5]:b;
+     el(contributions,'div','Aportes de los especialistas','scanLabel');
      p(b,val('successRule'));
      for(const agent of team.participants){
        const f=team.findings.find(x=>x.id===agent.id);
-       const block=el(b,'div',null,'scanAdvice');
+       const block=el(contributions,'div',null,'scanAdvice');
        el(block,'strong',agent.id+' · '+agent.role);
        p(block,f?f.proposal:'LYRA dejó esta propuesta fuera de la síntesis.');
      }
    }else p(b,val('successRule'));
    if(annual==null)p(b,'Todavía no hay datos suficientes para expresar el impacto en dinero. Registra tiempo, volumen y errores en una muestra y compara con el piloto.');
    small(b,'El tiempo recuperado solo reduce gastos si se evita un desembolso. No se han supuesto ahorros ni ventas.');
-   el(future,'h3','05   Automatización y gobernanza');
+   el(future,'h3',(full?'09':'05')+'   Automatización y gobernanza');
    el(future,'h2','Operación propuesta');
    flow(future,'targetMap');
    if(m)p(future,d['approvedPlan'+i]?.trim()||recommend(i));
    el(future,'div','Regla de bloqueo · '+val('decisionRule'),'decision');
    small(future,'Diseño propuesto. Registrar la fuente, la versión, el responsable, la decisión y el resultado de cada caso.');
-   el(pilot,'h3','06   Plan piloto');
+   el(pilot,'h3',(full?'11':'06')+'   Plan piloto');
    el(pilot,'h2','Prueba propuesta');
    p(pilot,val('scope'));
    line(pilot,'Revisión',val('due'));
    if(m)line(pilot,'Responsable',val('owner'+i));
    p(pilot,'Usar únicamente los casos autorizados para el piloto. Registrar tiempos, errores y decisiones. Detener la prueba si se omite una aprobación.');
-   el(pilot,'div',team?'Antes de ampliar · Revisar la medición de la sección 04 y registrar la decisión del responsable.':'Criterio de éxito · '+val('successRule'),'decision');
+   el(pilot,'div',team?'Antes de ampliar · Revisar la medición de la sección '+(full?'08':'04')+' y registrar la decisión del responsable.':'Criterio de éxito · '+val('successRule'),'decision');
    small(pilot,'Propuesta sujeta a autorización. Este informe no activa automatizaciones ni envía datos a clientes.');
  }
  function furniture(){
@@ -408,7 +455,7 @@ window.installScan=function(api,enter,factory){
        const kind=x.matches('h2')?'title':x.matches('h3,.scanLabel')?'label':
          x.matches('.step')?'step':x.matches('.ledger')?'ledger':x.matches('.decision')?'decision':
          x.matches('.scanAdvice')?'advice':x.matches('.muted')?'note':'text';
-       const text=['step','ledger','advice'].includes(kind)?
+       const text=x.children.length&&['step','ledger','advice'].includes(kind)?
          Array.from(x.children,c=>c.textContent).join('   ·   '):x.textContent;
        return {kind,text};
      }));
@@ -541,9 +588,9 @@ window.installScan=function(api,enter,factory){
          }catch{throw Error('Revisa el sitio web. Puedes dejarlo vacío.')}
        }
        progress('Investigando la empresa, sus servicios y reglas de operación…');
-       const r=await call('/research',{deep:true,name,location,domain,query:[name,location,domain].filter(Boolean).join(' ')});
+       const r=await call('/research',{deep:true,broad:true,name,location,domain,query:[name,location,domain].filter(Boolean).join(' ')});
        if(!valid())return;
-       partial=!!r.partial;chosen=new Set();sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,8);
+       partial=!!r.partial;chosen=new Set();sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,10);
        if(!sources.length){
          title('02   INVESTIGACIÓN','Falta confirmar el negocio');
          p(stage,'Tras '+r.attempts+' consultas no encontré una fuente que permita identificar '+name+' en '+location+'. Comprueba el nombre comercial, el municipio o el dominio oficial.');
@@ -564,6 +611,7 @@ window.installScan=function(api,enter,factory){
      stopAudio();asked=[];
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
+     small(stage,'Contrasta la oferta y las reglas con la experiencia del cliente. Elige hasta cinco fuentes. Una reseña por sí sola no confirma un problema.');
      if(partial)small(stage,'Investigación parcial. Una búsqueda no aportó resultados. Puedes ampliar las fuentes.');
      btn(stage,'Conversar sin usar estas fuentes',()=>guard(interview),'swlink');
      const checks=sources.map(item=>{
@@ -606,7 +654,7 @@ window.installScan=function(api,enter,factory){
    function checkpoint(){
      title('04   REVISIÓN','¿Entendimos bien tu caso?');
      small(stage,name+' · '+location+' · '+(refs?'Fuentes seleccionadas, pendientes de contraste':'Sin verificación externa'));
-     for(const [label,k] of [['Objetivo','goal'],['Situación interpretada','currentMap'],['Riesgo por validar','risk0'],['Quién decide','owner0'],['Cómo medirlo','successRule']]){
+     for(const [label,k] of [['Actividad y oferta','sector'],['Objetivo','goal'],['Situación interpretada','currentMap'],['Riesgo por validar','risk0'],['Quién decide','owner0'],['Cómo medirlo','successRule']]){
        const block=el(stage,'div',null,'scanCheck');
        el(block,'strong',label);p(block,draft[k]||'Por confirmar');
      }
@@ -625,21 +673,21 @@ window.installScan=function(api,enter,factory){
      if(correction)btn(stage,'Revisar con mis aclaraciones',()=>close(false,true),'swlink');
      p(stage,'Orión selecciona hasta dos especialistas según tu caso. LYRA contrasta sus propuestas con la evidencia. Tú decides qué hacer.');
      btn(stage,'Generar informe con Orión',()=>close(true),'go');
-     small(stage,'4 a 5 consultas de IA, hasta 10 intentos con respaldo. No ejecuta cambios.');
+     small(stage,'Informe integral · 12 secciones. De 6 a 9 consultas de IA, hasta 18 intentos con respaldo. No ejecuta cambios.');
      btn(stage,'Solo borrador sin especialistas',()=>close(false),'swlink');
    }
    async function ask(valid,next,finish,orion=false,reviewNow=false){
      const first=!next;
-     const adaptive=!first&&!finish&&!reviewNow&&asked.length<6&&next.length<9600;
+     const adaptive=!first&&!finish&&!reviewNow&&asked.length<9&&next.length<9600;
      progress(first?'Contrastando las fuentes…':orion?'Análisis de Orión solicitado · esperando la revisión de evidencia…':'Revisando tu respuesta y los datos pendientes…');
-     const r=first&&!refs?{draft:{summary:'No hay fuentes confirmadas para '+name+' en '+location+'. Trabajaremos con lo que declares.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked,orion});
+     const r=first&&!refs?{draft:{summary:'No hay fuentes confirmadas para '+name+' en '+location+'. Trabajaremos con lo que declares.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked,orion,integral:orion});
      if(!valid())return;
      conversation=next;draft=r.draft;
      if(finish)return deliver();
      if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return checkpoint();
      if(!first)asked.push(draft.gap);
      title('03   CONVERSACIÓN',name);
-     small(stage,first?'Conversación libre · '+location:'Aclaración '+asked.length+' de hasta 6 · '+draft.gap);
+     small(stage,first?'Conversación libre · '+location:'Aclaración '+asked.length+' de hasta 9 · '+draft.gap);
      small(stage,'Entrevista → Revisar el caso → Elegir análisis con Orión');
      const summary=first?draft.summary:draft.goal;
      p(stage,summary);

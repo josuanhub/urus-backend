@@ -1,0 +1,21 @@
+const {PGlite}=require('@electric-sql/pglite');
+const assert=require('node:assert/strict');
+(async()=>{
+ const db=new PGlite();
+ const make=require('../../urus-core/scan-tenants');
+ const team=make(db,async()=>null),old=make(db);
+ const a=crypto.randomUUID(),b=crypto.randomUUID(),key=crypto.randomUUID();
+ await old.init();await team.init();
+ await old.append(null,key,0,{name:'internal'});
+ assert.equal((await team.list(a)).rows.length,0);
+ await team.append(a,key,0,{name:'A'});
+ assert.equal((await team.read(b,key,1)).rows.length,0);
+ assert.equal((await team.append(b,key,1,{name:'attack'})).rows.length,0);
+ await team.append(b,key,0,{name:'B'});
+ await team.append(a,key,1,{name:'A2'});
+ assert.equal((await team.read(a,key,1)).rows[0].doc.name,'A');
+ assert.equal((await team.list(a)).rows[0].name,'A2');
+ assert.equal((await team.list(b)).rows[0].name,'B');
+ assert.equal((await old.list(null)).rows[0].name,'internal');
+ await db.close();console.log('isolation OK');
+})();

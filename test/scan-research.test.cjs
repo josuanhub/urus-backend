@@ -47,3 +47,10 @@ test('homónimos sin municipio no fuerzan una identidad tras agotar la búsqueda
  const r=await research(async()=>({results:[row('https://otro.test','Salón Norte en Lima')]}),'Salón Norte','Arecibo');
  assert.equal(r.attempts,4);assert.deepEqual(r.items,[]);
 });
+test('investigación integral incluye canales y experiencia con límite de búsquedas',async()=>{
+ const queries=[];
+ const r=await research(async x=>{queries.push(x.query);return {results:[site]}},'Salon Norte','Arecibo','ejemplo.test','',true);
+ assert.equal(r.attempts,4);assert.equal(r.items.length,1);
+ assert.ok(queries.some(x=>x.includes('canales de venta')));
+ assert.ok(queries.some(x=>x.includes('reseñas')));
+});

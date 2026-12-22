@@ -1,9 +1,10 @@
 'use strict';
 const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const operations=/\b(citas?|reservas?|booking|book online|appointments?|servicios?|services?|pedidos?|orders?|delivery|entregas?|cotizaciones?|quotes?|requisitos|cancelaciones?|returns?|devoluciones?|admisiones|admissions|payments?|pagos?)\b/;
-async function research(search,name,location,domain='',focus=''){
+async function research(search,name,location,domain='',focus='',broad=false){
   const id='"'+name.replace(/"/g,' ')+'" ';
   const queries=[id+location+' '+domain,id+(domain?'site:'+domain:location)+' servicios requisitos pedidos citas reservas entregas políticas services booking'];
+  if(broad&&!focus)queries.push(id+location+' canales de venta productos precios clientes distribuidores membresías',id+location+' experiencias reseñas alternativas competencia atención postventa');
   if(focus)queries.splice(0,2,id+location+' '+focus);
   const batches=await Promise.allSettled(queries.map(async(query,i)=>{
     const data=await search({query,max_results:6,depth:i?'advanced':'basic'});
@@ -45,6 +46,14 @@ async function research(search,name,location,domain='',focus=''){
       if(enough())break;
     }
   }
-  return {attempts:batches.length,partial:batches.some(b=>!b.value?.length),items:[...found.values()].sort((a,b)=>b.score-a.score).slice(0,8)};
+  const ranked=[...found.values()].sort((a,b)=>b.score-a.score);
+  const items=ranked.slice(0,8);
+  if(broad&&!focus){
+    for(const group of batches.slice(2,4)){
+      const candidate=ranked.find(x=>x.local&&group.value?.some(r=>r?.url===x.url));
+      if(candidate&&!items.includes(candidate))items.push(candidate);
+    }
+  }
+  return {attempts:batches.length,partial:batches.some(b=>!b.value?.length),items};
 }
 module.exports=research;

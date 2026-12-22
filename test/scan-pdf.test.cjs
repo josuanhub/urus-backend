@@ -20,3 +20,12 @@ test('rechaza estructuras ajenas al informe y tamaños excesivos',async()=>{
    assert.equal((await post({name:'URUS',pages:invalid})).code,400);
  }
 });
+test('el informe ampliado conserva las doce secciones y añade continuaciones si hacen falta',async()=>{
+ const extended=pages.concat(pages);
+ for(const [text,count] of [['Hoja breve',12],['Texto para una continuación. '.repeat(260),13]]){
+   const r=await post({name:'Demo',pages:[...extended.slice(0,11),[{kind:'text',text}]]});
+   const data=Buffer.from(r.data.pdf,'base64').toString('latin1');
+   const total=data.match(/\/Type \/Page\b/g).length;
+   assert.ok(count===12?total===12:total>=count);
+ }
+});
