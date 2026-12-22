@@ -121,3 +121,14 @@ test('referencias de citas resueltas por servidor, sin aceptar claves cruzadas',
  row.status='declared';assert.equal(validate(raw,input).map.company.quote,'Crear protocolos');
  row.quote='S99_1';assert.throws(()=>validate(raw,input));
 });
+
+test('LYRA corrige una forma inválida sin aceptar IDs ajenos ni repetir investigación',async t=>{
+ const env={...process.env};
+ t.after(()=>{process.env=env});
+ process.env.RAILWAY_ENVIRONMENT_ID='3c5a4d63-d7b5-4850-af38-62cb4db2dd66';
+ process.env.RAILWAY_SERVICE_ID='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
+ const r=await run(input,[{ids:['DEX']},{quote:'S1_0',proposal:'Validar'}, {accepted:['OTRO'],caution:'Verificar'}, {accepted:['DEX'],caution:'Revisar'},make(),ok,final]);
+ assert.equal(r.calls[3].provider,'deepseek');
+ assert.match(r.calls[3].messages[0].content,/Reconstruye/);
+ assert.equal(r.code,200);
+});
