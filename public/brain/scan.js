@@ -379,11 +379,120 @@ window.installScan=function(api,enter,factory){
    const out=el(n,'section');out.id='bsReport';
    executive(out);
  }
+ let desk=false,sky;
+ function landing(){
+   const main=el(root,'section',null,'sw');
+   if(!sky){
+     sky=el(main,'div',null,'sky');
+     const canvas=el(sky,'canvas'),toggle=btn(sky,'Ⅱ',()=>{});
+     toggle.setAttribute('aria-label','Pausar rotación');
+     window.mountUrusPlanet?.(sky,canvas,toggle);
+   }else main.append(sky);
+   const pane=el(main,'div',null,'swpane'),stage=el(pane,'div');
+   status=el(pane,'p','','swstatus');status.setAttribute('role','status');
+   const progress=t=>{status.textContent=t};
+   const title=(step,t)=>{stage.replaceChildren();progress('');el(stage,'div','URUS WORLD    /    '+step,'ey');el(stage,'h2',t)};
+   let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
+   function input(n,label,placeholder,max=120,area=false){
+     const wrap=el(n,'label',label),i=el(wrap,area?'textarea':'input');
+     i.placeholder=placeholder;i.maxLength=max;i.required=true;return i
+   }
+   function start(){
+     title('01   EMPRESA','Conozcamos tu negocio');
+     p(stage,'Investigamos tu empresa y conversamos contigo para descubrir dónde se detiene el trabajo y qué conviene automatizar.');
+     const form=el(stage,'form');
+     const who=input(form,'Nombre del negocio','Nombre comercial'),where=input(form,'Ubicación','Ciudad y país',100),site=input(form,'Sitio web · opcional','empresa.com',76);
+     who.value=name;where.value=location;site.value=web;site.required=false;
+     small(form,'Usamos datos públicos para buscar en internet. Las fuentes elegidas y tus respuestas se analizarán con IA. Omite información sensible.');
+     el(form,'button','Investigar empresa   →','go').type='submit';
+     form.onsubmit=e=>{e.preventDefault();guard(async valid=>{
+       name=who.value.trim();location=where.value.trim();web=site.value.trim();
+       if(!name||!location)throw Error('Indica nombre y ubicación.');
+       let domain='';
+       if(web){
+         try{
+           const u=new URL(/^https?:\/\//i.test(web)?web:'https://'+web);
+           if(!u.hostname.includes('.')||u.username||u.password||u.hostname.length>76)throw Error();
+           domain=u.hostname;
+         }catch{throw Error('Revisa el sitio web. Puedes dejarlo vacío.')}
+       }
+       progress('Buscando fuentes públicas y ubicaciones…');
+       const r=await call('/research',{query:[name,location,domain].filter(Boolean).join(' ')});
+       if(!valid())return;
+       sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,5);
+       if(!sources.length)throw Error('Sin extractos disponibles. Ajusta el nombre o añade el sitio web.');
+       review();
+     })};
+     btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
+   }
+   function review(){
+     title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
+     p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
+     const checks=sources.map(item=>{
+       const box=el(stage,'div',null,'swsource'),l=el(box,'label'),c=el(l,'input');c.type='checkbox';
+       el(l,'span',(item.title||item.url).slice(0,100));
+       small(box,item.content.slice(0,210));
+       const a=el(box,'a',new URL(item.url).hostname+' ↗');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
+       return c;
+     });
+     btn(stage,'Confirmar y conversar   →',()=>guard(async valid=>{
+       const selected=sources.filter((x,j)=>checks[j].checked);
+       if(!selected.length)throw Error('Selecciona al menos una fuente o corrige la búsqueda.');
+       evidence=selected.map((x,j)=>'['+(j+1)+'] '+(x.title||'').slice(0,100)+' '+x.content.slice(0,920)).join('\n');
+       refs=selected.map((x,j)=>'['+(j+1)+'] '+x.url).join('\n');
+       await ask(valid,'',false);
+     }),'go');
+     btn(stage,'Corregir búsqueda',start,'swlink');
+   }
+   async function ask(valid,next,finish){
+     progress(finish?'Preparando diagnóstico y mapas…':'Contrastando información y preparando la siguiente pregunta…');
+     const r=await call('/world',{name,location,evidence,conversation:next,finish});
+     if(!valid())return;
+     conversation=next;draft=r.draft;
+     if(finish){numbers();return}
+     title('03   CONVERSACIÓN',name);
+     small(stage,location+'  ·  '+r.provider);
+     p(stage,draft.summary);
+     if(conversation){const history=el(stage,'details');el(history,'summary','Ver conversación');p(history,conversation)}
+     const response=input(stage,draft.question,'Cuéntame cómo ocurre en la práctica…',Math.min(900,Math.max(0,5950-conversation.length-draft.question.length)),true);
+     const reply=done=>guard(async valid=>{
+       const answer=response.value.trim();
+       if(!answer&&(!done||!conversation))throw Error('Cuéntame un caso antes de continuar.');
+       const next=answer?conversation+'\nURUS · '+draft.question+'\nEmpresa · '+answer:conversation;
+       await ask(valid,next,done);
+     });
+     if(conversation.length<4200&&turn++<6)btn(stage,'Responder   →',()=>reply(false),'go');
+     btn(stage,'Preparar diagnóstico',()=>reply(true),conversation?'go':'swlink');
+     if(!conversation)btn(stage,'Revisar fuentes',review,'swlink');
+     dirty=true;
+   }
+   function numbers(){
+     title('04   IMPACTO','Validemos el impacto');
+     p(stage,draft.a0+' · '+draft.pain0);
+     small(stage,'Confirma solo lo que conoces. Los campos vacíos aparecerán pendientes. El tiempo liberado no garantiza ahorro en efectivo.');
+     const form=el(stage,'form'),grid=el(form,'div',null,'cols');
+     const values={};
+     for(const [k,l] of Object.entries({freq0:'Casos al mes',before0:'Minutos por caso hoy',after0:'Minutos objetivo',rate:'Costo por hora · USD',price:'Instalación · USD',monthly:'Mensualidad · USD'})){
+       const v=values[k]=input(grid,l,'Opcional');v.type='number';v.min='0';v.max='100000000';v.step=k==='freq0'?'1':'any';v.required=false;
+     }
+     el(form,'button','Ver informe ejecutivo   →','go').type='submit';
+     form.onsubmit=e=>{
+       e.preventDefault();
+       d={...draft,name,location,query:[name,location,web].join(' ').trim(),refs,notes:conversation,source0:'Entrevista y fuentes seleccionadas · '+new Date().toISOString().slice(0,10),quality0:'Estimación',choice:'A'};
+       for(const k in values)d[k]=values[k].value;
+       key=crypto.randomUUID();idx=0;rev=0;dirty=true;page=5;render();
+     };
+   }
+   start();
+ }
+
  function render(){
    root.replaceChildren();
+   if(!key&&!desk){landing();return}
    const head=el(root,'div',null,'ui');el(head,'div','URUS   /   BUSINESS BLUEPRINT','ey');
    el(head,'h2','Business Scan');
    const bar=row(head);
+   btn(bar,'URUS World',()=>{if(change()){key='';d={};dirty=false;desk=false;render()}});
    btn(bar,'Caso Santiago',()=>{
      const old=files.find(f=>f.santiago==='yes'||f.name==='Santiago · hogar de adultos mayores');
      if(d.santiago==='yes'){page=0;render()}else if(old)openFile(old.id);else fresh(true);
@@ -414,10 +523,10 @@ window.installScan=function(api,enter,factory){
    if(page!==5)body.className='ui';
    const main=root.closest('main');if(main)main.scrollTop=0;
  }
- function reset(){session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
+ function reset(){desk=false;session++;key='';rev=0;dirty=false;busy=false;files=[];d={};root.inert=false;root.replaceChildren()}
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  return {reset,open(){
-   enter();if(root.children.length&&key)return;
-   render();guard(async valid=>{const list=await call('');if(valid()){files=list.items;render()}});
+   enter();if(root.children.length)return;
+   render();guard(async valid=>{const list=await call('');if(valid()){files=list.items;if(desk)render();else status.textContent=''}});
  }};
 };
