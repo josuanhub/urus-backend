@@ -172,7 +172,8 @@ window.installScan=function(api,enter,factory){
      el(a,'div',m.delta==null?'Ahorro por medir':fmt(m.delta)+' h/mes','metric');
      p(a,'Carga actual · '+fmt(m.hours)+' h/mes. Valor del tiempo recuperado · '+usd(m.money));
      small(a,val('freq'+i)+' casos/mes × ('+val('before'+i)+' − '+val('after'+i)+') minutos ÷ 60. '+(m.measured?'Según piloto declarado.':'Escenario sin validación de piloto.')+(m.delta!==null&&m.delta<=0?' Sin ahorro positivo. Revisar el proceso.':''));
-     p(a,'Intervención propuesta · '+recommend(i));
+     if(!report)field(a,'approvedPlan'+i,'Automatización revisada para el informe','area');
+     p(a,'Intervención propuesta · '+(d['approvedPlan'+i]?.trim()||recommend(i)));
      const pending=questions().filter(x=>x[0]===i&&!d[x[1]]?.trim());
      if(pending.length)small(a,'Siguiente pregunta · '+pending[0][2]);
      if(!report)btn(a,'Revisar respuestas',()=>{idx=questions().findIndex(x=>x[0]===i);page=1;render()});
@@ -249,20 +250,48 @@ window.installScan=function(api,enter,factory){
    small(b,'Revisa el texto. Abrir Factory prepara el formulario. La construcción requiere que pulses el botón de crear.');
    btn(b,'Preparar en Factory',()=>guard(async valid=>{if(dirty)throw Error('Guarda el caso antes de abrir Factory.');await factory(brief.value,valid);status.textContent='Encargo preparado.'}));
  }
+ function executive(out){
+   const i=chosen()??ranking(),box=card(out,true);
+   el(box,'div','RESUMEN EJECUTIVO','ey');
+   if(i==null){p(box,'Selecciona un proceso en Propuesta o compara dos procesos con tiempos documentados.');return}
+   const m=metrics(i),fee=num('monthly'),cost=num('price');
+   const annual=chosen()!=null&&fee!=null&&cost!=null&&m.money!=null?12*(m.money-fee)-cost:null;
+   el(box,'h3',m.name);
+   p(box,'Problema observado · '+val('pain'+i));
+   const grid=el(box,'div',null,'summaryGrid');
+   for(const [label,value] of [['Horas liberadas al mes',fmt(m.delta)],['Valor mensual del tiempo',usd(m.money)],['Balance estimado del primer año',usd(annual)]]){
+     const item=el(grid,'div');small(item,label);el(item,'strong',value)
+   }
+   small(box,(m.measured?'Tiempos reportados como medidos':'Escenario pendiente de medición')+'. Fuente · '+val('source'+i));
+   if(annual!=null){
+     small(box,'Primer año = 12 × (valor mensual del tiempo − servicio mensual) − implementación. El tiempo recuperado solo genera ahorro en efectivo si reduce gastos reales.');
+     p(box,annual>0?'Validar con un piloto antes de invertir.':'Revisar costos y alcance. Estas cifras no justifican la inversión por tiempo recuperado.')
+   }
+   p(box,'Automatización propuesta · '+(d['approvedPlan'+i]?.trim()||recommend(i)));
+   p(box,'Control humano · '+val('risk'+i)+'\nResponsable · '+val('owner'+i));
+ }
+ function example(){
+   if(!change())return;
+   key=crypto.randomUUID();rev=0;idx=0;page=5;dirty=true;
+   d={name:'Ejemplo ficticio · Taller Norte',sector:'Servicios comerciales',goal:'Reducir retrasos en cotizaciones',a0:'Cotizaciones',a1:'Archivo de facturas',choice:'A',freq0:'120',before0:'20',after0:'8',rate:'25',monthly:'150',price:'900',pain0:'El equipo copia cada solicitud a una plantilla y espera revisión.',source0:'Supuestos ficticios para demostración',risk0:'El encargado aprueba precios antes del envío.',owner0:'Ventas',approvedPlan0:'Preparar un borrador con los datos recibidos y marcar información faltante.',freq1:'40',before1:'10',after1:'7',source1:'Supuestos ficticios',evidence:'Simulación sin datos de clientes. Validar volumen, tiempos y costos.',scope:'Borradores de cotización sin envío automático.',due:'Ventas · revisión tras tres casos'};
+   render();
+ }
  function report(n){
    const r=row(n);r.classList.add('ui');
+   btn(r,'Presentar solo el informe',()=>out.requestFullscreen().catch(()=>{status.textContent='Usa la vista de impresión para presentar.'}));
    btn(r,'Imprimir / Guardar PDF',()=>window.print(),'go');
    btn(r,'Descargar informe',()=>download('URUS-Business-Scan.txt',out.innerText));
    if(window.speechSynthesis)btn(r,'Escuchar resumen',()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(val('name')+'. '+priority()+' '+(chosen()==null?'':recommend(chosen())));u.lang='es-PR';speechSynthesis.speak(u)});
    const out=el(n,'section');out.id='bsReport';
    el(out,'div','URUS    /    BUSINESS SCAN     ·    '+new Date().toLocaleDateString('es-PR',{timeZone:'America/Puerto_Rico'}),'ey');
    el(out,'h2',val('name'));p(out,val('sector'));p(out,'Objetivo · '+val('goal'));
+   executive(out);
    const missing=questions().filter(x=>!d[x[1]]?.trim()).length;
    small(out,'Informe de diagnóstico · '+missing+' respuestas pendientes. '+(dirty?'Borrador sin guardar.':'Versión '+rev+'.'));
    p(out,'Referencias · '+val('refs')+'\nEvidencia y límites · '+val('evidence'));
    diagnosis(out,true);
    const b=el(out,'article');el(b,'h3','Propuesta para revisión');budget(b);
-   if(chosen()!=null)p(b,recommend(chosen()));
+   if(chosen()!=null)p(b,d['approvedPlan'+chosen()]?.trim()||recommend(chosen()));
    p(b,'Alcance · '+val('scope')+'\nResponsable y fecha · '+val('due'));
    p(b,'Próximo paso · Comparar tres casos similares antes y después, registrar tiempos de revisión y corregir errores antes de ampliar el piloto.');
  }
@@ -275,6 +304,7 @@ window.installScan=function(api,enter,factory){
      const old=files.find(f=>f.santiago==='yes'||f.name==='Santiago · hogar de adultos mayores');
      if(d.santiago==='yes'){page=0;render()}else if(old)openFile(old.id);else fresh(true);
    },'go');
+   btn(bar,'Ver ejemplo ficticio',example);
    btn(bar,'Nuevo caso',()=>fresh(false));
    const picker=el(bar,'select');picker.setAttribute('aria-label','Expedientes guardados');picker.add(new Option('Abrir expediente',''));
    files.forEach(f=>picker.add(new Option(f.name+' · v'+f.rev,f.id)));
