@@ -436,7 +436,7 @@ window.installScan=function(api,enter,factory){
    status=el(pane,'p','','swstatus');status.setAttribute('role','status');
    const progress=t=>{status.textContent=t};
    const title=(step,t)=>{stage.replaceChildren();progress('');el(stage,'div','URUS WORLD    /    '+step,'ey');el(stage,'h2',t)};
-   let chosen=new Set(),partial=false;let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
+   let domain='',chosen=new Set(),partial=false;let asked=[];let name='',location='',web='',sources=[],evidence='',conversation='',refs='',draft,turn=0;
    function input(n,label,placeholder,max=120,area=false){
      const wrap=el(n,'label',label),i=el(wrap,area?'textarea':'input');
      i.placeholder=placeholder;i.maxLength=max;i.required=true;return i
@@ -452,7 +452,7 @@ window.installScan=function(api,enter,factory){
      form.onsubmit=e=>{e.preventDefault();guard(async valid=>{
        name=who.value.trim();location=where.value.trim();web=site.value.trim();
        if(!name||!location)throw Error('Indica nombre y ubicación.');
-       let domain='';
+       domain='';
        if(web){
          try{
            const u=new URL(/^https?:\/\//i.test(web)?web:'https://'+web);
@@ -464,16 +464,22 @@ window.installScan=function(api,enter,factory){
        const r=await call('/research',{deep:true,name,location,domain,query:[name,location,domain].filter(Boolean).join(' ')});
        if(!valid())return;
        partial=!!r.partial;chosen=new Set();sources=r.items.filter(x=>URL.canParse(x.url)&&/^https?:\/\//i.test(x.url)&&x.url.length<=500&&typeof x.content==='string'&&x.content.trim()).slice(0,8);
-       if(!sources.length)throw Error('Sin extractos disponibles. Ajusta el nombre o añade el sitio web.');
+       if(!sources.length)return interview(valid);
        review();
      })};
      btn(stage,'Abrir expedientes y herramientas',()=>{desk=true;render()},'swlink');
+   }
+   function interview(valid){
+     refs='';chosen=new Set();asked=[];turn=0;
+     evidence='Sin fuentes seleccionadas. Solo entrevista, sin verificación externa.';
+     return ask(valid,'',false);
    }
    function review(keep=chosen){
      stopAudio();turn=0;asked=[];
      title('02   INVESTIGACIÓN','¿Es esta tu empresa?');
      p(stage,name+' · '+location+' — Selecciona solo las fuentes que corresponden al negocio.');
      if(partial)small(stage,'Investigación parcial. Una búsqueda no aportó resultados. Puedes ampliar las fuentes.');
+     btn(stage,'Conversar sin usar estas fuentes',()=>guard(interview),'swlink');
      const checks=sources.map(item=>{
        const box=el(stage,'div',null,'swsource'),l=el(box,'label'),c=el(l,'input');c.type='checkbox';c.checked=keep.has(item.url);
        if(item.topic)small(box,item.topic+(item.site?' · dominio indicado':'')+(item.matched?'':' · comprobar identidad'));
@@ -499,7 +505,7 @@ window.installScan=function(api,enter,factory){
      btn(deeper,'Buscar más fuentes',()=>guard(async valid=>{
        if(!focus.value.trim())throw Error('Escribe un tema de investigación.');
        const keep=new Set(sources.filter((x,j)=>checks[j].checked).map(x=>x.url));
-       const r=await call('/research',{query:[name,focus.value.trim(),location].join(' ').slice(0,300)});
+       const r=await call('/research',{deep:true,name,location,domain,focus:focus.value.trim(),query:[name,focus.value.trim(),location].join(' ').slice(0,300)});
        if(!valid())return;
        const seen=new Set(sources.map(x=>x.url)),count=sources.length;
        for(const x of r.items){
@@ -515,7 +521,7 @@ window.installScan=function(api,enter,factory){
      const first=!next;
      const adaptive=!first&&!finish&&turn<4&&next.length<9600;
      progress(first?'Contrastando las fuentes…':'Preparando el diagnóstico y revisando qué falta…');
-     const r=await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked});
+     const r=first&&!refs?{draft:{summary:sources.length?'Partimos de lo que tú nos cuentes.':'No pude verificar que los resultados correspondan a '+name+' en '+location+'. Podemos continuar con tu relato o buscar de nuevo con tu página web.'}}:await call('/world',{name,location,evidence,conversation:next,finish:!first,adaptive,asked});
      if(!valid())return;
      conversation=next;draft=r.draft;
      if(!first&&(!adaptive||!draft.gap||asked.includes(draft.gap)||!draft.question))return deliver();
@@ -546,13 +552,14 @@ window.installScan=function(api,enter,factory){
      if(turn<4)btn(stage,'Responder   →',()=>reply(false),'go');
      btn(stage,'Preparar diagnóstico',()=>reply(true),'go');
      if(!first)btn(stage,'No sé · cerrar con lo disponible',()=>reply(true),'swlink');
-     if(first)btn(stage,'Revisar fuentes',()=>review(),'swlink');
+     if(first&&sources.length)btn(stage,'Revisar fuentes',()=>review(),'swlink');
+     if(first)btn(stage,'Corregir nombre o añadir sitio web',start,'swlink');
      dirty=true;
    }
    function deliver(){
      stopAudio();
      const {question,gap,...doc}=draft;
-     d={...doc,name,location,query:[name,location,web].join(' ').trim(),refs,notes:conversation,source0:'Entrevista y fuentes seleccionadas · '+new Date().toISOString().slice(0,10),quality0:'Declaración por validar',choice:'A'};
+     d={...doc,name,location,query:[name,location,web].join(' ').trim(),refs,notes:conversation,source0:(refs?'Entrevista y fuentes seleccionadas · ':'Solo entrevista · ')+new Date().toISOString().slice(0,10),quality0:'Declaración por validar',choice:'A'};
      key=crypto.randomUUID();idx=0;rev=0;dirty=true;page=5;client=true;render();
    }
    start();
