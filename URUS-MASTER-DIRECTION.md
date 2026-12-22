@@ -157,3 +157,8 @@ Al cierre de cada sesión con cambios autorizados, actualizar este mismo archivo
 ## 22 diciembre 2026 · Business Scan B2
 
 [Relevo operativo y plan completo](URUS-SCAN-CONTINUIDAD.md). Railway studio-pruebas SUCCESS e10ab628348bc071457021cae165826bc828f8ca. 17 pruebas locales y 8 recorridos con servicios simulados. Falta validar citas e IA con sesión real antes de B3. Aceptar mejoras y nuevas capacidades sin imponer sector. Mantener producción intacta.
+
+## Corrección B2 · Identidad de la empresa · 22 diciembre 2026
+
+Commit 678e4adb269991b36a0eced6c2ab897db3d95633 en studio/despliegue-pruebas. Sustituye e10ab6283 para continuar. La captura de URUS en Arecibo mostró homónimos extranjeros y una universidad. Ahora se exige nombre y ciudad o nombre y dominio aportado. Es un filtro textual conservador que puede omitir fuentes válidas o dejar coincidencias ambiguas. El usuario confirma las fuentes. Sin coincidencias se entra directamente a la conversación sin atribuir datos web. También se pueden omitir los resultados. 18 pruebas Node y 12 recorridos Chromium simulados, incluidos cuatro de entrevista sin fuentes hasta las seis hojas. Falta verificar con el proveedor real en sesión autenticada. Producción intacta.
+Railway SUCCESS confirmado. [Continuidad](URUS-SCAN-CONTINUIDAD.md).
