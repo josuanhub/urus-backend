@@ -51,3 +51,5 @@ Aprobación conjunta. Revisión studio/enterprise-gobernanza-a-20261223, commit 
 ## 23 diciembre 2026 · Incidente de diagnóstico Enterprise
 
 Railway 18:22:41–18:23 UTC, dos rechazos schema ORION deepseek 4600 y ANALYSIS_FALLBACK unavailable. No consta el campo exacto ni si se ejecutó Tavily. El error previo impedía consultar al respaldo. Parche de revisión 8e260eb83d8947a510c378e2f26b28f2294196b6 permite respaldo en Enterprise manteniendo validación y LYRA, mejora diagnóstico, estado y reintento manual. 16/16 pruebas locales con proveedores simulados y navegador. Pendiente autorización específica de despliegue en pruebas y repetición autenticada. No se alteró el informe histórico.
+
+Despliegue autorizado el 23/12/2026. Railway studio-pruebas / lucid-consideration SUCCESS 692a7a8e-4a72-4721-b3bb-7ccfee57b292, commit 8e260eb83d8947a510c378e2f26b28f2294196b6. Sustituye 30b81b0f-5dde-4784-9543-fe065c9bff38 solo en pruebas. Pendiente nueva ejecución autenticada del diagnóstico Glean con búsqueda pública autorizada y comprobación del informe. Producción intacta.
