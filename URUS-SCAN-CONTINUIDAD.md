@@ -85,3 +85,32 @@ Josuán aprobó inteligencia, diagnóstico y validación local juntos. Una plata
 ## Toro Verde · cierre real en pruebas · 22 diciembre 2026
 
 Railway studio-pruebas SUCCESS c29346f9cfa8bd136c1a83a9cf7d17d89558d969. Se verificó la corrección previa 1f66aa83b. Fallos de esquema en LYRA y AURION, finalización incompleta y respaldo HTTP 429. Ajustes db69104 y c29346f en scan-orion.js y regresión. Mismos proveedores y credenciales, recuperación acotada de formato en pruebas. 13 pruebas locales de Orión. Un cierre integral real exitoso tras los ajustes en Brain con cuatro fuentes seleccionadas y petición neutral, sin datos internos. Se visualizaron las 12 secciones. Hipótesis obtenidas sin sugerirlas al modelo: lista por tour, recordatorios condicionados y promoción aventura con restaurante. LYRA advirtió mezcla de reseñas en la tercera fuente. Falta separar esa atribución, comprobar PDF real y repetibilidad antes de publicar. Sin despliegue en producción ni alta de clientes. No confundir un cierre exitoso con aislamiento multiempresa validado.
+
+## 23 de diciembre de 2026 · Retomar aquí · Enterprise y prueba de viabilidad
+
+Leer primero URUS-MASTER-DIRECTION.md en docs/direccion-urus. Mantener la definición consolidada 1.2. El cliente solicita, delega, autoriza y comprueba. URUS recomienda, construye, opera y propone mejoras. No pasar la construcción al cliente. La meta inmediata es entregar un trabajo recurrente verificable por empresa.
+
+### Evidencia y límites
+
+- Brain completó un diagnóstico real de Toro Verde en pruebas según el registro anterior. No demuestra operación Enterprise.
+- studio/enterprise-alta-privada, revisión 185a4596c361918bed2daae9655dc10bd08f0b16. Alta, sesiones, invitaciones, tareas, solicitudes, panel del fundador y coordinación de Orión con tareas, solicitudes y objetivos recientes. Pruebas locales con dos empresas y proveedor simulado. La aprobación crea una tarea. Falta ejecutar el trabajo. No se demostró transferencia integral del Scan, memoria documental con permisos, conectores por empresa, operación recurrente, cobro o aislamiento integral. Verificar el despliegue vigente antes de afirmar disponibilidad.
+- studio/hunter-scout-mercado añade análisis temático de fuentes públicas. Una señal de mercado no equivale a un comprador. La venta directa puede comenzar con una demostración asistida. No esperar a la prospección automática.
+
+### Prueba propuesta, pendiente de realizar
+
+**Miro.** Mapear quién compra, quién usa, qué trabajo delega, qué documentos y reglas requiere, quién autoriza, qué ocurre si falla, qué resultado recibe y qué se mide. Completar los nueve bloques del Canvas y marcar confirmado, supuesto o pendiente. Contrastar con el último caso real del empresario, frecuencia, tiempo, errores y coste. Admitir también capacidades nuevas sin proceso previo.
+
+**Figma.** Prototipo con datos ficticios. Pantallas y acciones para probar sin ayuda del moderador.
+
+1. Aceptar invitación y confirmar empresa, rol y objetivo.
+2. Contar libremente cómo trabaja. Corregir lo que URUS entendió y autorizar catálogo y política comercial.
+3. Pedir en el chat privado una cotización con 15 % de descuento. Mostrar cálculo, fuente y versión de la política.
+4. Bloquear el envío por superar el límite ficticio del 10 %. Permitir ajustar al 10 % o remitir a un aprobador autorizado. Probar también rechazo, dato faltante y usuario sin permiso.
+5. Mostrar resultado, responsable, historial y comprobante simulado. Repetir sin duplicar. Cuando haya excepciones repetidas, proponer una mejora con evidencia y pedir aprobación.
+6. Alternativa para Santiago si valida esa prioridad. Buscar un protocolo vigente, citar la versión, preparar un cambio y solicitar revisión antes de sustituirlo. Sin datos de residentes.
+
+**Evaluación propuesta.** Probar con cinco dueños. Registrar por persona la tarea, si la completó sin ayuda, dónde dudó, qué cree que se ejecutó, qué pagaría y qué compromiso acepta. Meta exploratoria de cuatro de cinco que entiendan el control y completen el recorrido, y un comprador dispuesto a acordar un piloto pagado con alcance y fecha. Si nadie se compromete, revisar trabajo y oferta. Un prototipo comprueba comprensión. Solo el piloto real comprueba ejecución y valor recurrente.
+
+**Cierre técnico posterior.** Verificar fuentes y permisos entre dos organizaciones, proveedor real, operación normal y excepción, aprobación, rechazo, revocación, registro y reintento sin duplicar efectos. Comparar con la situación inicial y verificar uso en un segundo ciclo. Mantener los criterios previos. No usar información sensible ni activar envíos en la demostración.
+
+**Siguiente paso para otro chat.** Usar este guion para validar el recorrido con un comprador. Registrar evidencia y decidir qué trabajo terminar. No abrir más módulos por defecto. No se han creado tableros ni prototipos en las herramientas externas. El fundador indicó no tocar código.
