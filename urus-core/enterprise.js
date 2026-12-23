@@ -105,8 +105,16 @@ module.exports=(pool,model)=>{
  r.post('/task',wrap(async(req,res)=>{
    const description=clean(req.body?.description,2000);
    if(!description)return fail(res,400,'Describe la tarea.');
-   await pool.query('INSERT INTO ent_task(id,org,description) VALUES($1,$2,$3)',[id(),req.identity.tenantId,description]);
-   res.json({ok:true});
+   const {tenantId:org,userId}=req.identity;
+   const result=await require('./enterprise-governance').transaction(pool,async db=>{
+     await db.query('SELECT id FROM ent_org WHERE id=$1 FOR UPDATE',[org]);
+     const existing=(await db.query("SELECT id FROM ent_task WHERE org=$1 AND NOT done AND lower(trim(description))=lower($2) LIMIT 1",[org,description])).rows[0];
+     const task=existing?.id||id();
+     if(!existing)await db.query('INSERT INTO ent_task(id,org,description) VALUES($1,$2,$3)',[task,org,description]);
+     await db.query("INSERT INTO ent_event(org,actor,run,kind,policy,detail) VALUES($1,$2,$3,$4,'enterprise.manual.v1',$5)",[org,userId,task,existing?'duplicate_blocked':'manual_task',JSON.stringify({task})]);
+     return {task,duplicate:!!existing};
+   });
+   res.json(result);
  }));
  r.post('/status',wrap(async(req,res)=>{
    const {task,done}=req.body||{};

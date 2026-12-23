@@ -9,6 +9,7 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  const model=async({messages})=>{
    const data=JSON.parse(messages[1].content);
    calls.push(data);
+   if(data.briefing)return {choices:[{finish_reason:'stop',message:{content:JSON.stringify({responses:[{objective:'Objetivo',answer:'Respuesta'}]})}}]};
    if(data.question)return {choices:[{message:{content:"Propuesta de prueba"}}]};
    const fields=keys=>Object.fromEntries(keys.split(' ').map(k=>[k,'Texto de prueba']));
    const opt=fields('title basis action benefit test stop');
@@ -35,6 +36,7 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await call('home',undefined,a,403,{origin:'https://example.org'});
  await call('task',{description:'Privado A'},a);
  await call('request',{description:'Nueva capacidad'},a);
+ assert.equal((await call('task',{description:'Privado A'},a)).duplicate,true);
  const task=(await call('home',undefined,a)).tasks[0].id;
  const other=await call('home',undefined,b);
  assert.deepEqual(other.tasks,[]);assert.deepEqual(other.requests,[]);
@@ -65,9 +67,12 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
    }
    assert.fail('missing report');
  }
+ await call('audit',undefined,c,403);
+ assert.ok((await call('audit',undefined,again)).rows.some(x=>x.kind==='duplicate_blocked'));
+ await call('orion',{goal,publicQuery:'Glean'},again,400);
  const run=await analyze(again,goal);
  assert.match(JSON.stringify(calls),/Privado A/);
- assert.equal(calls.length,5);calls.length=0;
+ assert.equal(calls.length,6);assert.ok(calls[0].goal);assert.ok(!calls[0].conversation.includes(goal));calls.length=0;
  assert.deepEqual((await call('runs',undefined,b)).runs,[]);
  await call('approve',{run,index:0},b,409);
  await call('approve',{run,index:0},c,403);
@@ -165,4 +170,16 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await call('decision',{...decline,accept:true},again,409);
  await call('archive/'+decline.run,undefined,again,404);
  if(process.env.UI_TEST)await require(process.env.UI_TEST)(url,creds);
+});
+test('Investigación pública · solo se envía la consulta autorizada y se filtran enlaces',async()=>{
+ const {research}=require('../urus-core/enterprise-evidence');
+ let count=0;
+ const query='site:glean.com agent governance';
+ const result=await research(query,async(url,opts)=>{
+  count++;
+  assert.deepEqual(JSON.parse(opts.body),{query,max_results:5,search_depth:'basic'});
+  return {ok:true,json:async()=>({results:['https://www.glean.com/ai-agents/agent-governance','javascript:void(0)','https://www.glean.com/'].map(url=>({url,content:'Texto simulado para validar referencias'}))})};
+ },'fixture');
+ assert.equal(count,1);assert.equal(result.length,1);
+ assert.deepEqual(await research('',()=>{count++}),[]);assert.equal(count,1);
 });

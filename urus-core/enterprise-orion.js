@@ -11,6 +11,11 @@ CREATE INDEX IF NOT EXISTS ent_run_org ON ent_run(org,created);
 ${gov.schema}`;
 exports.mount=(r,pool,wrap,model)=>{
  const founder=require('./studio-auth');
+ r.get('/access-log',founder,wrap(async(req,res)=>{
+   const result=await pool.query(`SELECT o.name,e.at,CASE WHEN e.detail->>'enabled'='true' THEN 'Activado' ELSE 'Pausado' END AS kind
+     FROM ent_event e JOIN ent_org o ON o.id=e.org WHERE e.kind='access' ORDER BY e.seq DESC LIMIT 40`);
+   res.json(result.rows);
+ }));
  r.get('/portfolio',founder,wrap(async(req,res)=>{
    const result=await pool.query(`SELECT o.id,o.name,m.login,coalesce(a.enabled,false) enabled,
     (SELECT count(*) FROM ent_task WHERE org=o.id AND NOT done) pending,
@@ -41,6 +46,8 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
    if(role!=='admin')return res.sendStatus(403);
    const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
    if(goal.length<8||goal.length>4000)return res.status(400).json({error:'Describe tu objetivo en 8 a 4000 caracteres.'});
+   const query=req.body?.publicQuery??'';
+   if(typeof query!=='string'||query.length>240||query&&req.body?.allowSearch!==true)return res.sendStatus(400);
    const key=randomUUID();
    let epoch;
    const db=await pool.connect();
@@ -52,7 +59,7 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
       HAVING count(*)>=10 OR bool_or(state='pending' AND created>now()-interval '15 minutes')`,[org]);
      if(recent.rows.length){await db.query('ROLLBACK');return res.status(429).json({error:'Hay un análisis activo o alcanzaste el límite de 10 intentos en 24 horas.'})}
      await db.query('INSERT INTO ent_run(id,org,author,goal,epoch) VALUES($1,$2,$3,$4,$5)',[key,org,userId,goal,epoch]);
-     await gov.event(db,org,key,userId,'started',{goal,epoch,limit:10,role});
+     await gov.event(db,org,key,userId,'started',{goal,epoch,limit:10,role,query});
      await db.query('COMMIT');
    }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
    const finish=async()=>{
@@ -63,8 +70,12 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
        solicitudes:await read('SELECT left(description,300) solicitud FROM ent_request WHERE org=$1 ORDER BY created DESC LIMIT 4'),
        objetivosPrevios:await read("SELECT left(goal,300) objetivo FROM ent_run WHERE org=$1 AND state='ready' ORDER BY created DESC LIMIT 3")
      };
-     const input={name,location:'Por confirmar',asked:[],evidence:'Sin fuentes públicas. Registros internos, sin verificación externa: '+JSON.stringify(context),
-       conversation:'Empresa · '+goal.replace(/\s+/g,' ')};
+     const sources=await require('./enterprise-evidence').research(query);
+     const profile=context.perfil[0]?.body?.text||'';
+     delete context.perfil;
+     const input={name,location:'Por confirmar',asked:[],goal,context,enterprise:true,
+       evidence:sources.map((s,i)=>'['+(i+1)+'] '+s.excerpt).join('\n'),
+       conversation:'Empresa · '+(profile||'Perfil aún sin confirmar').replace(/\s+/g,' ')};
      const guarded=async opts=>{
        const active=await pool.query(`SELECT 1 FROM ent_orion_access a JOIN ent_member m ON a.org=m.org
          WHERE a.org=$1 AND a.enabled AND a.epoch=$2 AND m.id=$3 AND m.role='admin'`,[org,epoch,userId]);
@@ -72,7 +83,7 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
        return (model||require('../urus-gateway').callModel)(opts);
      };
      const {participants,advice,blueprint,trace}=await coordinate(input,guarded,true);
-     await gov.finish(pool,req.identity,key,epoch,{participants,advice,blueprint},trace);
+     await gov.finish(pool,req.identity,key,epoch,{participants,advice,blueprint,sources,query},trace);
    };
    res.status(202).json({id:key});
    finish().catch(async err=>{
