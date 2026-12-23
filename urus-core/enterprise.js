@@ -12,9 +12,10 @@ CREATE TABLE IF NOT EXISTS ent_invite(key text PRIMARY KEY,org uuid REFERENCES e
 CREATE TABLE IF NOT EXISTS ent_task(id uuid PRIMARY KEY,org uuid NOT NULL REFERENCES ent_org,description text NOT NULL,
  done boolean NOT NULL DEFAULT false,created timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS ent_request(id uuid PRIMARY KEY,org uuid NOT NULL REFERENCES ent_org,description text NOT NULL,created timestamptz DEFAULT now());
+${require("./enterprise-orion").schema}
 CREATE INDEX IF NOT EXISTS ent_tasks_org ON ent_task(org,created);
 `;
-module.exports=pool=>{
+module.exports=(pool,model)=>{
  const r=require('express').Router();
  const store=require('./scan-tenants')(pool,req=>req.identity);
  let ready;
@@ -62,6 +63,7 @@ module.exports=pool=>{
    finally{db.release()}
    res.cookie('urus_ent',key,{path,secure:true,httpOnly:true,sameSite:'strict',maxAge:28800000}).json({ok:true});
  }));
+ require('./enterprise-orion').mount(r,pool,wrap);
  r.get('/requests',require('./studio-auth'),wrap(async(req,res)=>{
    res.json((await pool.query('SELECT o.name,r.* FROM ent_request r JOIN ent_org o ON o.id=r.org ORDER BY created DESC')).rows);
  }));
@@ -75,6 +77,7 @@ module.exports=pool=>{
    if(!m)return fail(res,401,'Inicia sesión.');
    req.identity=m;next();
  }));
+ require('./enterprise-orion').privateRoutes(r,pool,wrap,model);
  r.get('/home',wrap(async(req,res)=>{
    const {name,login,role,tenantId}=req.identity;
    await store.init();
