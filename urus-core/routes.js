@@ -74,6 +74,7 @@ module.exports = function osRouter({ pool, openai }) {
   router.use('/reveal', require('./reveal.routes')({ pool }));
   router.use('/enterprise', require('./enterprise')(pool));
   router.use(require('./studio-auth'));
+  router.get('/market/report',require('../services/hunter/report').handler);
   // Los encargos de ingeniería tienen su propio ciclo de vida, independiente de os_runs.
   require('../services/studio-live').install(router);
 
