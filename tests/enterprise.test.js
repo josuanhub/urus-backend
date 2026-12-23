@@ -5,8 +5,21 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  process.env.STUDIO_PASSWORD="local-test-only";
  const db=new PGlite();
  const pool={query:(s,args)=>s.includes("CREATE TABLE")?db.exec(s):db.query(s,args),connect:async()=>({...pool,release(){}})};
+ const calls=[];
+ const model=async({messages})=>{
+   const data=JSON.parse(messages[1].content);
+   calls.push(data);
+   const fields=keys=>Object.fromEntries(keys.split(' ').map(k=>[k,'Texto de prueba']));
+   const opt=fields('title basis action benefit test stop');
+   const value=data.roles?{ids:['DEX']}:data.blueprint?{ok:true,reason:'Revisado'}:data.areas?{
+     map:Object.fromEntries(Object.keys(data.areas).map(k=>[k,{status:'unknown',insight:'Datos pendientes',verify:'Comprobar'}])),
+     options:[opt,{...opt,title:'Otra opción'}],economics:fields('baseline formula conservative favorable breakEven'),
+     privateSpace:fields('use sources permissions integration alternative'),plan:fields('day30 day60 day90')
+   }:data.findings?{accepted:['DEX'],caution:'Validar primero'}:{quote:'A0_0',proposal:'Revisar el proceso'};
+   return {choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}]};
+ };
  const app=express();app.use(express.json());app.use(express.static('public'));
- app.use('/v1/os-brain/enterprise',require('../urus-core/enterprise')(pool));
+ app.use('/v1/os-brain/enterprise',require('../urus-core/enterprise')(pool,model));
  const server=app.listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));
  t.after(async()=>{server.close();await db.close()});
  const url='http://127.0.0.1:'+server.address().port;
@@ -34,5 +47,34 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await call('logout',{},a);await call('home',undefined,a,401);
  const again=(await call('login',creds)).cookie;
  assert.equal((await call('home',undefined,again)).tasks[0].done,true);
+ const headers={'x-studio-password':'local-test-only'};
+ const goal='Crear un control de compras';
+ await call('orion',{goal},again,403);
+ await call('portfolio',undefined,again,401);
+ const firms=await (await fetch(url+'/v1/os-brain/enterprise/portfolio',{headers:{...headers,'X-URUS-Enterprise':'1'}})).json();
+ assert.equal(firms.length,2);
+ for(const firm of firms)await call('access',{org:firm.id,enabled:true},'',200,headers);
+ await call('orion',{goal},c,403);
+ async function analyze(cookie,goal){
+   const {id}=await call('orion',{goal,tenantId:firms[0].id},cookie,202);
+   for(let i=0;i<50;i++){
+     const run=(await call('runs',undefined,cookie)).runs.find(x=>x.id===id);
+     if(run.state==='ready'){assert.equal(run.report.blueprint.options.length,2);return id}
+     assert.equal(run.state,'pending');await new Promise(ok=>setTimeout(ok,20));
+   }
+   assert.fail('missing report');
+ }
+ const run=await analyze(again,goal);
+ assert.match(JSON.stringify(calls),/Privado A/);
+ assert.equal(calls.length,5);calls.length=0;
+ assert.deepEqual((await call('runs',undefined,b)).runs,[]);
+ await call('approve',{run,index:0},b,409);
+ await call('approve',{run,index:0},c,403);
+ await call('approve',{run,index:0},again);
+ await call('approve',{run,index:1},again,409);
+ assert.equal((await call('home',undefined,c)).tasks.length,2);
+ await analyze(b,'Organizar las reservas');
+ assert.doesNotMatch(JSON.stringify(calls),/Privado A|Nueva capacidad|control de compras/);
+ assert.equal((await call('home',undefined,b)).tasks.length,0);
  if(process.env.UI_TEST)await require(process.env.UI_TEST)(url);
 });
