@@ -134,6 +134,7 @@ async function reports(admin){
  for(const [n,run] of runs.entries()){
    const panel=add($('reports'),'details','');panel.open=n===0;panel.id='run-'+run.id;
    add(panel,'summary',run.goal);
+   add(panel,'small',new Date(run.created).toLocaleString()+' · '+({failed:'Fallido',ready:'Informe validado',pending:'En curso',rejected:'Rechazado'}[run.state]||run.state));
    const canDecide=admin&&enabled&&run.current_access&&run.receipt&&run.state==='ready'&&run.chosen===null;
    if(run.state==='rejected')add(panel,'strong','Rechazada · Sin tarea');
    if(admin&&run.state==='ready'&&run.chosen===null&&!canDecide)add(panel,'p','Sin autorización vigente. Solicita un nuevo análisis cuando esté habilitado.');
@@ -150,7 +151,14 @@ async function reports(admin){
        }catch{$('error').textContent='Historial no disponible para este informe.'}
      };
    }
-   if(!run.report){add(panel,'p',run.state==='pending'?'En curso':'Sin informe validado. Puedes volver a intentarlo.');continue}
+   if(!run.report){
+    add(panel,'p',run.state==='pending'?'En curso':'El análisis no produjo un informe validado. Los informes anteriores se conservan por separado.');
+    if(admin&&enabled&&!pending&&run.state==='failed')action(panel,'Revisar antes de reintentar',()=>{
+     $('consult').reset();$('consult').elements.goal.value=run.goal;$('consult').elements.goal.focus();
+     $('error').textContent='Revisa el objetivo y vuelve a autorizar la búsqueda si corresponde.';
+    });
+    continue;
+   }
    const {blueprint:b,participants,advice}=run.report;
    add(panel,'small',participants.map(x=>x.id).join(' · ')+' · LYRA');
    if(advice.responses){
@@ -246,7 +254,7 @@ async function workspace(scans){
  node(panel,'h2','Orión');
  const tasks=Array.from($('tasks').children).filter(x=>!x.querySelector('input').checked).map(x=>x.textContent.trim());
  const duplicates=tasks.length-new Set(tasks).size;
- node(panel,'p',duplicates?'Detecté '+duplicates+' coincidencias entre las tareas pendientes. Revisa el equipo antes de delegar.':tasks.length?'Tienes '+tasks.length+' tareas abiertas. Pídeme priorizarlas según tu objetivo.':'¿Qué decisión quieres tomar hoy?').id='insight';
+ node(panel,'p',duplicates?'Detecté '+duplicates+(duplicates===1?' coincidencia':' coincidencias')+' entre las tareas pendientes. Revisa el equipo antes de delegar.':tasks.length?'Tienes '+tasks.length+' tareas abiertas. Pídeme priorizarlas según tu objetivo.':'¿Qué decisión quieres tomar hoy?').id='insight';
  const profile=node(panel,'details');profile.id='memory';
  node(profile,'summary','Memoria privada · '+(state.profile?'Editar perfil':'Confirmar perfil'));
  let source={};
@@ -260,7 +268,13 @@ async function workspace(scans){
    await api('profile',{text:text.value,confirm:true,...source});await refresh();
  });
  for(const row of state.rows.filter(x=>x.kind==='answer').slice(0,4).reverse()){
-  node(panel,'strong',row.body.question);node(panel,'p',row.body.answer);
+  node(panel,'strong',row.body.question);for(const line of row.body.answer.split('\n')){
+   if(!line.trim())continue;
+   const out=node(panel,/^#{1,6} /.test(line)?'h3':'p');
+   line.replace(/^#{1,6} /,'').replace(/^- /,'• ').split('**').forEach((piece,i)=>{
+    if(i%2)node(out,'b',piece);else out.append(document.createTextNode(piece));
+   });
+  }
  }
  const question=field(panel,'Conversación privada','textarea');
  question.placeholder='¿Qué quieres delegar hoy?';question.maxLength=1800;

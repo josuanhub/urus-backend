@@ -14,7 +14,10 @@ function field(s,max=340){
   return s.trim();
 }
 function fields(obj,keys,max){
-  return Object.fromEntries(keys.split(' ').map(k=>[k,field(obj[k],max)]));
+  return Object.fromEntries(keys.split(' ').map(k=>{
+    try{return [k,field(obj?.[k],max)]}
+    catch{throw Object.assign(Error(),{scanCheck:'Se requiere '+k+' como texto de 1 a '+max+' caracteres.'})}
+  }));
 }
 // Map identifiers to verbatim spans on the server. The model cannot supply the quoted text.
 function excerpts(input){
@@ -34,18 +37,21 @@ function validate(raw,input){
   const spans=excerpts(input);
   const map={};
   for(const key of Object.keys(areas)){
-    const row=raw.map[key];
+    const row=raw?.map?.[key];
     const {status,insight,verify}=fields(row,'status insight verify',270);
-    if(!['public','declared','hypothesis','unknown'].includes(status))throw Error();
-    const quote=['public','declared'].includes(status)?field(Object.hasOwn(spans,row.quote)?spans[row.quote]:row.quote,150):'';
+    if(!['public','declared','hypothesis','unknown'].includes(status))throw Object.assign(Error(),{scanCheck:'map.'+key+'.status debe ser public, declared, hypothesis o unknown.'});
+    const cited=['public','declared'].includes(status);
+    if(cited&&typeof row.quote!=='string')throw Object.assign(Error(),{scanCheck:'Falta quote en map.'+key});
+    const ref=cited?row.quote.trim():'';
+    const quote=cited?field(Object.hasOwn(spans,ref)?spans[ref]:ref,150):'';
     let source='';
     if(status==='public'){
       const parts=input.evidence.split(/\n(?=\[\d+\])/);
       const part=parts.find(p=>/^\[\d+\]/.test(p)&&p.includes(quote));
-      if(!part||quote.length<8)throw Error();
+      if(!part||quote.length<8)throw Object.assign(Error(),{scanCheck:'map.'+key+' requiere cita pública S válida o estado unknown.'});
       source=part.match(/^\[\d+\]/)[0];
     }
-    if(status==='declared'&&(quote.length<8||!input.conversation.split(/\nURUS · /).some(t=>t.split('Empresa · ').slice(1).join(' ').includes(quote))))throw Error();
+    if(status==='declared'&&(quote.length<8||!input.conversation.split(/\nURUS · /).some(t=>t.split('Empresa · ').slice(1).join(' ').includes(quote))))throw Object.assign(Error(),{scanCheck:'map.'+key+' requiere cita declarada A válida o estado unknown.'});
     map[key]={status,insight,verify,quote,source};
   }
   if(!Array.isArray(raw.options)||raw.options.length<2||raw.options.length>3)throw Error();
@@ -59,6 +65,7 @@ function validate(raw,input){
 }
 async function assess(stage,input,advice){
   const task=[
+    ...(input.enterprise?['Usa textos breves. Cada campo es una cadena, nunca una lista. En esta etapa entrega solo el esquema del diagnóstico. La respuesta detallada a los objetivos se genera después. '+(input.evidence?'':'No hay fuentes públicas. Nunca uses public.')]:[]),
     'Genera un diagnóstico transversal y específico a partir de la evidencia, la entrevista y advice. Respeta el objetivo, incluso si se crea un servicio nuevo. No atribuyas procesos internos al negocio por lo que ves en la web.',
     'Devuelve JSON con map, options, economics, privateSpace, plan. map contiene las ocho claves de areas. Cada una lleva status, insight (hallazgo y relevancia), verify (dato o prueba que podría refutarlo), quote. Máximo 200 caracteres por texto.',
     'status public exige quote igual a una clave S de spans, por ejemplo S1_0, que respalde el hallazgo. declared exige quote igual a una clave A de spans y solo para declaraciones directas. Para hipótesis usa hypothesis y para vacíos unknown, ambos con quote vacío. No atribuyas una simulación al empresario.',

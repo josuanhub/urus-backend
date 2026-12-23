@@ -132,3 +132,18 @@ test('LYRA corrige una forma inválida sin aceptar IDs ajenos ni repetir investi
  assert.match(r.calls[3].messages[0].content,/Reconstruye/);
  assert.equal(r.code,200);
 });
+
+test('Enterprise · dos rechazos de esquema permiten respaldo validado y revisión LYRA',async t=>{
+ const env={...process.env};t.after(()=>{process.env=env});
+ process.env.RAILWAY_ENVIRONMENT_ID='3c5a4d63-d7b5-4850-af38-62cb4db2dd66';
+ process.env.RAILWAY_SERVICE_ID='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
+ const responses=[{ids:['DEX']},{quote:'S1_0',proposal:'Validar'},{accepted:['DEX'],caution:'Revisar'},{},{},make(),ok,{responses:[{objective:'Glean',answer:'Verificar'}]}];
+ const calls=[];
+ const result=await require('../urus-core/scan-orion')({...input,goal:'Comparar Glean',enterprise:true},async opts=>{
+  calls.push(opts);
+  return {choices:[{finish_reason:'stop',message:{content:JSON.stringify(responses.shift())}}]};
+ },true);
+ assert.deepEqual(calls.slice(3,6).map(c=>c.provider),['deepseek','deepseek','openai']);
+ assert.match(calls[5].messages[0].content,/Se requiere status/);
+ assert.equal(result.blueprint.review,ok.reason);
+});
