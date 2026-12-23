@@ -50,6 +50,7 @@ async function home(){
  list('requests',m.requests,t=>'Recibida · '+t.description);
  $('files').hidden=!m.scans.length;list('scans',m.scans,t=>t.name);
  await reports(m.role==='admin');
+ if(m.role==='admin')await workspace(m.scans);
 }
 if($('founder')){
  bind('founder',async()=>{
@@ -58,7 +59,17 @@ if($('founder')){
    const firms=await api('portfolio',undefined,data.key);
    list('portfolio',firms,f=>f.name+' · '+f.login+' · '+f.pending+' pendientes · '+({ready:'Informe listo',failed:'Revisar',pending:'En análisis'}[f.state]||'Sin análisis'));
    firms.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.enabled?'Pausar Orión':'Activar Orión';b.onclick=async()=>{b.disabled=true;try{await api('access',{org:f.id,enabled:!f.enabled},data.key);f.enabled=!f.enabled;b.textContent=f.enabled?'Pausar Orión':'Activar Orión'}catch(e){document.getElementById('error').textContent=e.message}finally{b.disabled=false}};document.getElementById('portfolio').children[i].append(b)});
-   list('queue',await api('requests',undefined,data.key),t=>t.name+' · '+t.org+' · '+t.description);
+   const requests=await api('requests',undefined,data.key);
+   list('queue',requests,t=>t.name+' · '+t.description+(t.state?' · '+t.state:''));
+   requests.forEach((t,i)=>{
+    if(t.state)return;
+    action($('queue').children[i],'Cotizar ampliación',async button=>{
+     const amount=prompt('Precio total de esta ampliación en USD');
+     if(!amount)return;
+     await api('offer',{request:t.id,cents:usd(amount)},data.key);
+     button.replaceWith(' · Cotización enviada');
+    });
+   });
  },'submit');
 }else{
 bind('switcher',()=>gate(mode==='login'?'register':'login'));
@@ -146,4 +157,90 @@ async function reports(admin){
    }
  }
  if(pending)timer=setTimeout(()=>reports(admin).catch(e=>$('error').textContent=e.message),3500);
+}
+
+function node(parent,tag,text){
+ const el=document.createElement(tag);
+ el.textContent=text||'';parent.append(el);return el;
+}
+function action(parent,title,fn){
+ const b=node(parent,'button',title);b.type='button';
+ b.onclick=async()=>{
+  b.disabled=true;$('error').textContent='';
+  try{await fn(b)}catch(e){$('error').textContent=e.message}finally{b.disabled=false}
+ };
+}
+function usd(value){
+ if(!/^\d{1,7}(\.\d{1,2})?$/.test(value))throw Error('Revisa el importe en USD.');
+ return Math.round(Number(value)*100);
+}
+async function workspace(scans){
+ const state=await api('work');
+ const panel=$('workspace')||document.createElement('section');
+ panel.id='workspace';panel.replaceChildren();
+ $('consult').closest('section').before(panel);
+ const refresh=()=>workspace(scans);
+ const field=(p,label,tag='input',value='')=>{
+  const el=node(node(p,'label',label),tag);el.value=value;return el;
+ };
+ const money=n=>'$'+(n/100).toFixed(2);
+ node(panel,'h2','Conversar con Orión');
+ const profile=node(panel,'details');
+ node(profile,'summary','Memoria privada · '+(state.profile?'Editar perfil':'Confirmar perfil'));
+ let source={};
+ const excerpt=node(profile,'pre');excerpt.style.whiteSpace='pre-wrap';excerpt.style.overflowWrap='anywhere';
+ for(const scan of scans)action(profile,'Revisar '+scan.name,async()=>{
+   const result=await api('source/'+scan.id);
+   excerpt.textContent=result.text;source={scan:scan.id,rev:result.rev};
+ });
+ const text=field(profile,'Resume los hechos que autorizas para el chat y el análisis. Al confirmar se sustituirá el perfil activo.','textarea',state.profile?.text);
+ action(profile,'Confirmar perfil',async()=>{
+   await api('profile',{text:text.value,confirm:true,...source});await refresh();
+ });
+ for(const row of state.rows.filter(x=>x.kind==='answer').slice(0,4).reverse()){
+  node(panel,'strong',row.body.question);node(panel,'p',row.body.answer);
+ }
+ const question=field(panel,'Consulta privada · solo análisis','textarea');
+ action(panel,'Preguntar',async()=>{
+  await api('chat',{question:question.value});await refresh();
+ });
+ action(panel,'Preparar análisis con especialistas',()=>{
+  $('consult').elements.goal.value=question.value;$('consult').elements.goal.focus();
+ });
+ node(panel,'h2','Cotizaciones');
+ node(panel,'p','Archivo privado · '+(state.connected?'Conectado':'Desconectado')+' · Límite de descuento 10 %. Desconectar invalida los borradores.');
+ action(panel,state.connected?'Desconectar archivo':'Conectar archivo',async()=>{
+  await api('connector',{enabled:!state.connected});await refresh();
+ });
+ if(state.connected){
+  const item=field(panel,'Concepto'),amount=field(panel,'Base en USD'),percent=field(panel,'Descuento en %','input','0');
+  action(panel,'Preparar cotización',async()=>{
+   if(!/^\d{1,3}$/.test(percent.value))throw Error('Revisa el descuento.');
+   await api('quote',{item:item.value,cents:usd(amount.value),percent:Number(percent.value)});await refresh();
+  });
+ }
+ for(const row of state.rows.filter(x=>['quote','offer'].includes(x.kind))){
+  const {body:q,run}=row,quote=row.kind==='quote';
+  const group=node(panel,'article');
+  node(group,'h3',quote?q.item:'Ampliación de URUS · '+q.description);
+  node(group,'p',quote?money(q.cents)+' − '+q.percent+' % · Total '+money(q.total):'Precio adicional '+money(q.cents));
+  const decision=state.rows.find(x=>x.run===run&&['accepted','declined'].includes(x.kind));
+  if(!decision){
+   for(const accept of [true,false])action(group,accept?(quote?(q.exception?'Autorizar excepción y archivar':'Aprobar y archivar'):'Aceptar precio adicional'):'Rechazar',async()=>{
+    await api('decision',{run,receipt:q.receipt,accept,exception:q.exception});await refresh();
+   });
+  }else if(decision.kind==='declined')node(group,'p','Rechazada');
+  else if(!quote)node(group,'p','Aceptada · pendiente de implementación por URUS');
+  else action(group,'Descargar PDF',async()=>{
+   const response=await fetch('/v1/os-brain/enterprise/archive/'+run,{headers:{'X-URUS-Enterprise':'1'}});
+   if(!response.ok)throw Error('Archivo no disponible.');
+   const a=document.createElement('a');a.href=URL.createObjectURL(await response.blob());
+   a.download='URUS-'+run+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  });
+  const log=node(group,'div');
+  action(group,'Ver auditoría',async()=>{
+   const {rows}=await api('history/'+run);log.replaceChildren();
+   for(const event of rows)node(log,'p',event.at+' · '+event.kind.split('-')[0]+' · '+(event.actor||'URUS'));
+  });
+ }
 }

@@ -58,6 +58,7 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
    const finish=async()=>{
      const read=async sql=>(await pool.query(sql,[org])).rows;
      const context={
+       perfil:await read("SELECT body FROM ent_work WHERE org=$1 AND kind='profile' ORDER BY seq DESC LIMIT 1"),
        tareas:await read('SELECT left(description,300) tarea,done FROM ent_task WHERE org=$1 ORDER BY created DESC LIMIT 8'),
        solicitudes:await read('SELECT left(description,300) solicitud FROM ent_request WHERE org=$1 ORDER BY created DESC LIMIT 4'),
        objetivosPrevios:await read("SELECT left(goal,300) objetivo FROM ent_run WHERE org=$1 AND state='ready' ORDER BY created DESC LIMIT 3")

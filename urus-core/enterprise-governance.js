@@ -89,4 +89,4 @@ async function decide(pool,identity,body,reject){
    await log('task_created',{receipt,index,task,option,epoch});return 200;
  });
 }
-module.exports={schema,event,gate,access,finish,decide};
+module.exports={schema,event,gate,access,finish,decide,transaction};

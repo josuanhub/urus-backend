@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS ent_task(id uuid PRIMARY KEY,org uuid NOT NULL REFERE
  done boolean NOT NULL DEFAULT false,created timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS ent_request(id uuid PRIMARY KEY,org uuid NOT NULL REFERENCES ent_org,description text NOT NULL,created timestamptz DEFAULT now());
 ${require("./enterprise-orion").schema}
+${require("./enterprise-work").schema}
 CREATE INDEX IF NOT EXISTS ent_tasks_org ON ent_task(org,created);
 `;
 module.exports=(pool,model)=>{
@@ -64,8 +65,9 @@ module.exports=(pool,model)=>{
    res.cookie('urus_ent',key,{path,secure:true,httpOnly:true,sameSite:'strict',maxAge:28800000}).json({ok:true});
  }));
  require('./enterprise-orion').mount(r,pool,wrap);
+ require('./enterprise-work').founder(r,pool,wrap);
  r.get('/requests',require('./studio-auth'),wrap(async(req,res)=>{
-   res.json((await pool.query('SELECT o.name,r.* FROM ent_request r JOIN ent_org o ON o.id=r.org ORDER BY created DESC')).rows);
+   res.json((await pool.query("SELECT o.name,r.*,(SELECT CASE kind WHEN 'offer' THEN 'Cotizada' WHEN 'accepted' THEN 'Aceptada' ELSE 'Rechazada' END FROM ent_work WHERE org=r.org AND run=r.id AND kind IN ('offer','accepted','declined') ORDER BY seq DESC LIMIT 1) state FROM ent_request r JOIN ent_org o ON o.id=r.org ORDER BY created DESC")).rows);
  }));
  r.post('/logout',wrap(async(req,res)=>{
    await pool.query('DELETE FROM ent_session WHERE key=$1',[session(req)]);
@@ -78,6 +80,7 @@ module.exports=(pool,model)=>{
    req.identity=m;next();
  }));
  require('./enterprise-orion').privateRoutes(r,pool,wrap,model);
+ require('./enterprise-work').mount(r,pool,wrap,model,store);
  r.get('/home',wrap(async(req,res)=>{
    const {name,login,role,tenantId}=req.identity;
    await store.init();

@@ -9,6 +9,7 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  const model=async({messages})=>{
    const data=JSON.parse(messages[1].content);
    calls.push(data);
+   if(data.question)return {choices:[{message:{content:"Propuesta de prueba"}}]};
    const fields=keys=>Object.fromEntries(keys.split(' ').map(k=>[k,'Texto de prueba']));
    const opt=fields('title basis action benefit test stop');
    const value=data.roles?{ids:['DEX']}:data.blueprint?{ok:true,reason:'Revisado'}:data.areas?{
@@ -101,5 +102,67 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await db.query("UPDATE ent_run SET report=jsonb_set(report,'{blueprint,options,0,action}',to_jsonb('Otra'::text)) WHERE id=$1",[changed.run]);
  await call('approve',changed,again,409);
  assert.equal((await call('home',undefined,again)).tasks.length,2);
- if(process.env.UI_TEST)await require(process.env.UI_TEST)(url);
+ const org=firms.find(x=>x.login==='dueno').id;
+ const scan=require('node:crypto').randomUUID();
+ await db.query("INSERT INTO os_business_scans_tenant(tenant_id,id,rev,doc) VALUES($1,$2,1,$3)",[org,scan,JSON.stringify({name:'Privado A'})]);
+ await call('source/'+scan,undefined,b,404);
+ assert.match((await call('source/'+scan,undefined,again)).text,/Privado A/);
+ const profile={text:'Operación privada Delta',scan,rev:1,confirm:true};
+ await call('profile',profile,b,409);
+ await call('profile',{...profile,confirm:false},again,400);
+ await call('profile',profile,again);
+ await call('chat',{question:'Trabajo'},c,403);
+ await call('chat',{question:'Trabajo'},again);
+ await call('chat',{question:'Seguimiento'},again);
+ assert.equal(calls.at(-1).profile,profile.text);
+ assert.equal(calls.at(-1).history.length,1);
+ await call('chat',{question:'Trabajo'},b);
+ assert.equal(calls.at(-1).profile,undefined);
+ assert.equal(calls.at(-1).history.length,0);
+ const quote={item:'Servicio anual',cents:120000,percent:15};
+ await call('quote',quote,again,409);
+ await call('connector',{enabled:true},again);
+ await call('connector',{enabled:true},b);
+ const old=await call('quote',quote,again);
+ await call('connector',{enabled:false},again);
+ await call('connector',{enabled:true},again);
+ await call('decision',{...old,accept:true,exception:true},again,409);
+ for(const cookie of [again,b]){
+   const other=cookie===b?again:b;
+   for(const percent of [10,15]){
+    const q=await call('quote',{...quote,percent},cookie);
+    assert.equal(q.total,percent===15?102000:108000);
+    const decision={run:q.run,receipt:q.receipt,accept:true};
+    await call('decision',decision,other,409);
+    await call('decision',decision,c,403);
+    if(q.exception)await call('decision',decision,cookie,409);
+    decision.exception=q.exception;
+    await call('decision',{...decision,receipt:'invalid'},cookie,409);
+    await call('decision',decision,cookie);
+    await call('decision',decision,cookie,409);
+    await call('archive/'+q.run,undefined,other,404);
+    await call('history/'+q.run,undefined,other,404);
+    const history=await call('history/'+q.run,undefined,cookie);
+    assert.equal(history.rows.at(-1).kind,'archived');
+    const response=await fetch(url+'/v1/os-brain/enterprise/archive/'+q.run,{headers:{cookie,'X-URUS-Enterprise':'1'}});
+    const file=Buffer.from(await response.arrayBuffer());
+    assert.equal(file.subarray(0,5).toString(),'%PDF-');
+    if(process.env.CHECK_PDF)assert.ok(require('node:child_process').execFileSync('pdftotext',['-','-'],{input:file}).toString().includes((q.total/100).toFixed(2)));
+   }
+ }
+ assert.equal((await db.query('SELECT * FROM ent_archive')).rows.length,4);
+ const request=(await db.query('SELECT id FROM ent_request WHERE org=$1',[org])).rows[0].id;
+ await call('offer',{request,cents:250000},again,401);
+ await call('offer',{request,cents:250000},'',200,headers);
+ const offer=(await call('work',undefined,again)).rows.find(r=>r.kind==='offer');
+ await call('decision',{run:request,receipt:offer.body.receipt,accept:true},again);
+ await call('decision',{run:request,receipt:offer.body.receipt,accept:true},again,409);
+ const tampered=await call('quote',quote,again);
+ await db.query("UPDATE ent_work SET body=body||'{\"total\":1}'::jsonb WHERE run=$1",[tampered.run]);
+ await call('decision',{...tampered,accept:true},again,409);
+ const decline=await call('quote',quote,again);
+ await call('decision',{...decline,accept:false},again);
+ await call('decision',{...decline,accept:true},again,409);
+ await call('archive/'+decline.run,undefined,again,404);
+ if(process.env.UI_TEST)await require(process.env.UI_TEST)(url,creds);
 });
