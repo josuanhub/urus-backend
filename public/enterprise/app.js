@@ -92,6 +92,22 @@ async function reports(admin){
  for(const [n,run] of runs.entries()){
    const panel=add($('reports'),'details','');panel.open=n===0;
    add(panel,'summary',run.goal);
+   const canDecide=admin&&enabled&&run.current_access&&run.receipt&&run.state==='ready'&&run.chosen===null;
+   if(run.state==='rejected')add(panel,'strong','Rechazada · Sin tarea');
+   if(admin&&run.state==='ready'&&run.chosen===null&&!canDecide)add(panel,'p','Sin autorización vigente. Solicita un nuevo análisis cuando esté habilitado.');
+   if(admin){
+     const replay=add(panel,'button','Ver historial de decisiones');
+     replay.onclick=async()=>{
+       try{
+         const {events}=await api('replay/'+run.id);
+         const history=add(panel,'details','');history.open=true;
+         add(history,'summary','Historial · Solo lectura');
+         const labels={started:'Inicio',review:'Informe comprobado',blocked:'Bloqueada',rejected:'Rechazada',task_created:'Tarea creada',failed:'Análisis fallido'};
+         for(const e of events)add(history,'p',[new Date(e.at).toLocaleString(),labels[e.kind],e.actor,e.policy,e.detail.reason,e.detail.task,e.detail.option?.action].filter(Boolean).join(' · '));
+         replay.remove();
+       }catch{$('error').textContent='Historial no disponible para este informe.'}
+     };
+   }
    if(!run.report){add(panel,'p',run.state==='pending'?'En curso':'Sin informe validado. Puedes volver a intentarlo.');continue}
    const {blueprint:b,participants,advice}=run.report;
    add(panel,'small',participants.map(x=>x.id).join(' · ')+' · LYRA');
@@ -102,15 +118,23 @@ async function reports(admin){
      add(panel,'p',o.basis+' '+o.action+' '+o.benefit);
      add(panel,'p','Prueba · '+o.test+' · Cuándo parar · '+o.stop);
      if(run.chosen===index)add(panel,'strong','Aprobada como tarea');
-     if(admin&&run.chosen===null){
+     if(canDecide){
        const button=add(panel,'button','Aprobar y crear tarea');
        button.onclick=async()=>{
          button.disabled=true;
-         try{await api('approve',{run:run.id,index});await home()}
+         try{await api('approve',{run:run.id,index,receipt:run.receipt});await home()}
          catch(e){$('error').textContent=e.message;button.disabled=false}
        };
      }
    });
+   if(canDecide){
+     const reject=add(panel,'button','Rechazar todas las alternativas');
+     reject.onclick=async()=>{
+       if(!confirm('¿Cerrar esta propuesta sin crear una tarea?'))return;
+       try{await api('reject',{run:run.id,receipt:run.receipt});await home()}
+       catch(e){$('error').textContent=e.message}
+     };
+   }
    const areas=add(panel,'details','');add(areas,'summary','Diagnóstico por área');
    for(const [k,v] of Object.entries(b.map)){
      add(areas,'h3',({company:'Empresa',model:'Modelo',operations:'Operaciones',finance:'Finanzas',sales:'Ventas',automation:'Automatización',strategy:'Estrategia',knowledge:'Conocimiento'})[k]);

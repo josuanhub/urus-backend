@@ -1,12 +1,14 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const coordinate=require('./scan-orion');
+const gov=require('./enterprise-governance');
 exports.schema=`
 CREATE TABLE IF NOT EXISTS ent_orion_access(org uuid PRIMARY KEY REFERENCES ent_org,enabled boolean NOT NULL);
 CREATE TABLE IF NOT EXISTS ent_run(id uuid PRIMARY KEY,org uuid NOT NULL REFERENCES ent_org,
  author uuid NOT NULL REFERENCES ent_member,created timestamptz DEFAULT now(),goal text NOT NULL,
  state text NOT NULL DEFAULT 'pending',report jsonb,chosen integer);
-CREATE INDEX IF NOT EXISTS ent_run_org ON ent_run(org,created);`;
+CREATE INDEX IF NOT EXISTS ent_run_org ON ent_run(org,created);
+${gov.schema}`;
 exports.mount=(r,pool,wrap,model)=>{
  const founder=require('./studio-auth');
  r.get('/portfolio',founder,wrap(async(req,res)=>{
@@ -20,9 +22,7 @@ exports.mount=(r,pool,wrap,model)=>{
  r.post('/access',founder,wrap(async(req,res)=>{
    const {org,enabled}=req.body||{};
    if(typeof enabled!=='boolean'||typeof org!=='string')return res.sendStatus(400);
-   const q=await pool.query(`INSERT INTO ent_orion_access SELECT id,$2::boolean FROM ent_org WHERE id::text=$1
-     ON CONFLICT(org) DO UPDATE SET enabled=excluded.enabled RETURNING org`,[org,enabled]);
-   if(!q.rows.length)return res.sendStatus(404);
+   if(!await gov.access(pool,org,enabled))return res.sendStatus(404);
    res.json({ok:true});
  }));
 };
@@ -30,7 +30,8 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
  r.get('/runs',wrap(async(req,res)=>{
    const org=req.identity.tenantId;
    const enabled=(await pool.query('SELECT enabled FROM ent_orion_access WHERE org=$1',[org])).rows[0]?.enabled===true;
-   const runs=(await pool.query(`SELECT id,goal,created,chosen,report,
+   const runs=(await pool.query(`SELECT id,goal,created,chosen,report,receipt,
+     EXISTS(SELECT 1 FROM ent_orion_access a WHERE a.org=ent_run.org AND a.enabled AND a.epoch=ent_run.epoch) AS current_access,
      CASE WHEN state='pending' AND created<now()-interval '15 minutes' THEN 'failed' ELSE state END state
      FROM ent_run WHERE org=$1 ORDER BY created DESC LIMIT 10`,[org])).rows;
    res.json({enabled,runs});
@@ -41,15 +42,17 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
    const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
    if(goal.length<8||goal.length>4000)return res.status(400).json({error:'Describe tu objetivo en 8 a 4000 caracteres.'});
    const key=randomUUID();
+   let epoch;
    const db=await pool.connect();
    try{
      await db.query('BEGIN');
-     const access=await db.query('SELECT enabled FROM ent_orion_access WHERE org=$1 FOR UPDATE',[org]);
-     if(!access.rows[0]?.enabled){await db.query('ROLLBACK');return res.sendStatus(403)}
+     epoch=await gov.gate(db,req.identity);
+     if(!epoch){await db.query('ROLLBACK');return res.sendStatus(403)}
      const recent=await db.query(`SELECT count(*) n FROM ent_run WHERE org=$1 AND created>now()-interval '24 hours'
       HAVING count(*)>=10 OR bool_or(state='pending' AND created>now()-interval '15 minutes')`,[org]);
      if(recent.rows.length){await db.query('ROLLBACK');return res.status(429).json({error:'Hay un análisis activo o alcanzaste el límite de 10 intentos en 24 horas.'})}
-     await db.query('INSERT INTO ent_run(id,org,author,goal) VALUES($1,$2,$3,$4)',[key,org,userId,goal]);
+     await db.query('INSERT INTO ent_run(id,org,author,goal,epoch) VALUES($1,$2,$3,$4,$5)',[key,org,userId,goal,epoch]);
+     await gov.event(db,org,key,userId,'started',{goal,epoch,limit:10,role});
      await db.query('COMMIT');
    }catch(e){await db.query('ROLLBACK');throw e}finally{db.release()}
    const finish=async()=>{
@@ -61,28 +64,31 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
      };
      const input={name,location:'Por confirmar',asked:[],evidence:'Sin fuentes públicas. Registros internos, sin verificación externa: '+JSON.stringify(context),
        conversation:'Empresa · '+goal.replace(/\s+/g,' ')};
-     const {participants,advice,blueprint}=await coordinate(input,model||require('../urus-gateway').callModel,true);
-     await pool.query(`UPDATE ent_run SET state='ready',report=$3::jsonb WHERE org=$1 AND id=$2 AND state='pending'
-       AND created>now()-interval '15 minutes'`,[org,key,JSON.stringify({participants,advice,blueprint})]);
+     const guarded=async opts=>{
+       const active=await pool.query(`SELECT 1 FROM ent_orion_access a JOIN ent_member m ON a.org=m.org
+         WHERE a.org=$1 AND a.enabled AND a.epoch=$2 AND m.id=$3 AND m.role='admin'`,[org,epoch,userId]);
+       if(!active.rows.length)throw Error('revoked');
+       return (model||require('../urus-gateway').callModel)(opts);
+     };
+     const {participants,advice,blueprint,trace}=await coordinate(input,guarded,true);
+     await gov.finish(pool,req.identity,key,epoch,{participants,advice,blueprint},trace);
    };
    res.status(202).json({id:key});
    finish().catch(async err=>{
      console.error('Enterprise Orion',err.code==='unresolved'?'review':'failed');
-     await pool.query("UPDATE ent_run SET state='failed' WHERE org=$1 AND id=$2",[org,key]);
+     await gov.finish(pool,req.identity,key,epoch,null);
    }).catch(()=>console.error('Enterprise Orion persistence failed'));
  }));
- r.post('/approve',wrap(async(req,res)=>{
-   const {tenantId:org,role}=req.identity;
-   if(role!=='admin')return res.sendStatus(403);
-   const {run,index}=req.body||{};
-   if(typeof run!=='string'||![0,1,2].includes(index))return res.sendStatus(400);
-   const result=await pool.query(`WITH approved AS (
-      UPDATE ent_run SET chosen=$3::int WHERE org=$1 AND id::text=$2 AND chosen IS NULL AND state='ready'
-      AND report->'blueprint'->'options'->$3::int IS NOT NULL
-      RETURNING report->'blueprint'->'options'->chosen AS opt)
-      INSERT INTO ent_task(id,org,description) SELECT $4,$1,concat(opt->>'action',' · Medición: ',opt->>'test',' · Detener si: ',opt->>'stop')
-      FROM approved RETURNING id`,[org,run,index,randomUUID()]);
-   if(!result.rows.length)return res.sendStatus(409);
+ for(const path of ['/approve','/reject'])r.post(path,wrap(async(req,res)=>{
+   const status=await gov.decide(pool,req.identity,req.body,path==='/reject');
+   if(status!==200)return res.sendStatus(status);
    res.json({ok:true});
+ }));
+ r.get('/replay/:id',wrap(async(req,res)=>{
+   if(req.identity.role!=='admin')return res.sendStatus(403);
+   const {rows}=await pool.query(`SELECT seq,actor,at,kind,policy,detail FROM ent_event
+     WHERE org=$1 AND run::text=$2 ORDER BY seq`,[req.identity.tenantId,req.params.id]);
+   if(!rows.length)return res.sendStatus(404);
+   res.json({events:rows});
  }));
 };
