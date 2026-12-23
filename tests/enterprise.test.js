@@ -9,6 +9,7 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  const model=async({messages})=>{
    const data=JSON.parse(messages[1].content);
    calls.push(data);
+   if(data.goal==='Revisión especial'&&data.blueprint)return {choices:[{finish_reason:'stop',message:{content:JSON.stringify({ok:false,reason:'Falta corroborar el dato en https://ejemplo.test'})}}]};
    if(data.briefing)return {choices:[{finish_reason:'stop',message:{content:JSON.stringify({responses:[{objective:'Objetivo',answer:'Respuesta'}]})}}]};
    if(data.question)return {choices:[{message:{content:"Propuesta de prueba"}}]};
    const fields=keys=>Object.fromEntries(keys.split(' ').map(k=>[k,'Texto de prueba']));
@@ -124,6 +125,16 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await call('chat',{question:'Trabajo'},b);
  assert.equal(calls.at(-1).profile,undefined);
  assert.equal(calls.at(-1).history.length,0);
+ const thread=require('node:crypto').randomUUID();
+ await call('chat',{thread,question:'Privada Delta'},again);
+ assert.equal(calls.at(-1).history.length,0);
+ await call('chat',{thread,question:'Continuar'},again);
+ assert.equal(calls.at(-1).history.length,1);
+ assert.equal((await call('conversations/'+thread,undefined,again)).rows.length,2);
+ assert.equal((await call('conversations/'+thread,undefined,b)).rows.length,0);
+ await call('conversations',undefined,c,403);
+ await call('chat',{thread,question:'Prueba',publicQuery:'Glean'},again,400);
+ await call('chat',{thread:'otro',question:'Prueba'},again,400);
  const quote={item:'Servicio anual',cents:120000,percent:15};
  await call('quote',quote,again,409);
  await call('connector',{enabled:true},again);
@@ -169,6 +180,18 @@ test('Enterprise: alta, aislamiento, rol, ingreso y cierre',async t=>{
  await call('decision',{...decline,accept:false},again);
  await call('decision',{...decline,accept:true},again,409);
  await call('archive/'+decline.run,undefined,again,404);
+ const failed=(await call('orion',{goal:'Revisión especial'},again,202)).id;
+ let blocked;
+ for(let i=0;i<60;i++){
+   blocked=(await call('runs',undefined,again)).runs.find(x=>x.id===failed);
+   if(blocked?.state==='failed')break;
+   await new Promise(ok=>setTimeout(ok,20));
+ }
+ assert.equal(blocked.state,'failed');
+ assert.equal(blocked.reviewReason,'Falta corroborar el dato en [omitido]');
+ assert.equal(blocked.report,null);assert.equal(blocked.receipt,null);
+ assert.equal((await call('runs',undefined,c)).runs.find(x=>x.id===failed).reviewReason,undefined);
+ await call('approve',{run:failed,index:0,receipt:'invalid'},again,409);
  if(process.env.UI_TEST)await require(process.env.UI_TEST)(url,creds);
 });
 test('Investigación pública · solo se envía la consulta autorizada y se filtran enlaces',async()=>{

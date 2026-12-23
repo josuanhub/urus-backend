@@ -53,8 +53,8 @@ module.exports=async function coordinate(input,call,integral=false){
     return value;
   }
   const findings=[];
-  const ids=await stage('ORION','Elige uno o dos especialistas pertinentes al objetivo declarado. Formato {"ids":["ID"]}.',{roles},({ids})=>{
-    if(!Array.isArray(ids)||!ids.length||ids.length>2||new Set(ids).size!==ids.length||
+  const ids=await stage('ORION',(enterprise?'Selecciona el mínimo conjunto pertinente de uno a cuatro especialistas distintos según la complejidad y los objetivos. Cada uno debe cubrir un riesgo o decisión diferente. ':'Elige uno o dos especialistas pertinentes al objetivo declarado. ')+'Formato {"ids":["ID"]}.',{roles},({ids})=>{
+    if(!Array.isArray(ids)||!ids.length||ids.length>(enterprise?4:2)||new Set(ids).size!==ids.length||
        ids.some(id=>typeof id!=='string'||!Object.hasOwn(roles,id)))throw Error();
     return ids;
   });

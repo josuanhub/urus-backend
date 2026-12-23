@@ -39,6 +39,14 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
      EXISTS(SELECT 1 FROM ent_orion_access a WHERE a.org=ent_run.org AND a.enabled AND a.epoch=ent_run.epoch) AS current_access,
      CASE WHEN state='pending' AND created<now()-interval '15 minutes' THEN 'failed' ELSE state END state
      FROM ent_run WHERE org=$1 ORDER BY created DESC LIMIT 10`,[org])).rows;
+   if(req.identity.role==='admin'){
+    const failures=runs.filter(x=>x.state==='failed').map(x=>x.id);
+    if(failures.length){
+     const events=(await pool.query(`SELECT run,detail->>'reviewReason' AS reason FROM ent_event
+       WHERE org=$1 AND run=ANY($2::uuid[]) AND kind='failed'`,[org,failures])).rows;
+     for(const item of runs)item.reviewReason=events.find(e=>e.run===item.id)?.reason;
+    }
+   }
    res.json({enabled,runs});
  }));
  r.post('/orion',wrap(async(req,res)=>{
@@ -88,7 +96,9 @@ exports.privateRoutes=(r,pool,wrap,model)=>{
    res.status(202).json({id:key});
    finish().catch(async err=>{
      console.error('Enterprise Orion',err.code==='unresolved'?'review':'failed');
-     await gov.finish(pool,req.identity,key,epoch,null);
+     const issue=err.code==='unresolved'&&typeof err.reviewReason==='string'
+       ?err.reviewReason.slice(0,400).replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+|[A-Za-z0-9_=-]{28,}/g,'[omitido]'):undefined;
+     await gov.finish(pool,req.identity,key,epoch,null,[],issue);
    }).catch(()=>console.error('Enterprise Orion persistence failed'));
  }));
  for(const path of ['/approve','/reject'])r.post(path,wrap(async(req,res)=>{

@@ -55,3 +55,22 @@ li,article,#reports>details{border-top:1px solid var(--line);padding:16px 0}
 #sourceText{white-space:pre-wrap}
 @media(max-width:1100px){#home,.columns{display:block}main{padding-left:225px}header{width:204px}}
 @media(max-width:760px){main{padding:0 14px 48px}header{position:static;width:auto;height:auto;padding:14px;margin:0 -14px 22px}nav{display:flex;overflow:auto;margin-top:10px}nav a{white-space:nowrap;padding:8px}#metrics{gap:6px}.metric{padding:10px;font-size:12px}#portfolio li{display:block}#portfolio small{display:block}input,textarea{font-size:16px}}
+.away{display:none!important}
+#home.single,.single .columns{display:block}
+.single #primary,.single #rail,.single .columns{max-width:980px;margin:auto}
+.knowledge{background:white;padding:28px;border:1px solid var(--line);border-radius:18px}
+.knowledge summary{font-size:20px;margin-bottom:20px}
+.threadbar,.audio{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.threadbar select{min-width:0;flex:1;max-width:100%;font:inherit;color:var(--ink);background:white;border:1px solid var(--line);padding:10px;border-radius:10px}
+.transcript{max-height:44vh;overflow:auto;overscroll-behavior:contain;margin:14px 0;padding:0 12px 12px 0;scrollbar-width:thin}
+.transcript:empty{display:none}
+#workspace .transcript strong{max-width:85%;margin-left:auto;width:fit-content;font-weight:550}
+#workspace .transcript p{margin:8px 0;font-size:16px;color:#323743}
+#workspace .transcript button,#workspace .audio button{padding:5px 10px;border-color:transparent;font-size:13px}
+#workspace textarea{min-height:74px}
+#workspace details{margin:12px 0}
+#workspace .send{min-width:120px}
+#workspace #insight{padding:10px 14px;font-size:14px}
+#reports>details>small{display:block;margin:10px 0}
+#dashboard.single #metrics{display:none}
+@media(max-width:760px){.threadbar select{flex-basis:100%}.transcript{max-height:37vh}}

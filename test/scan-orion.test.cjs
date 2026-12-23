@@ -147,3 +147,16 @@ test('Enterprise · dos rechazos de esquema permiten respaldo validado y revisi�
  assert.match(calls[5].messages[0].content,/Se requiere status/);
  assert.equal(result.blueprint.review,ok.reason);
 });
+
+test('Consejo Enterprise · cuatro aportaciones en orden, objeciones y revisión',async()=>{
+ const ids=['DEX','MIRA','AURION','VORLAN'];
+ const replies=[{ids},...ids.map(id=>({quote:'S1_0',proposal:'Validar '+id})),{accepted:['MIRA'],caution:'Revisar'},make(),ok,{responses:[{objective:'Comparación',answer:'Verificar'}]}];
+ const history=[];
+ const report=await require('../urus-core/scan-orion')({...input,goal:'Analiza operaciones, personal, mercado y permisos',enterprise:true},async opts=>{
+  history.push(JSON.parse(opts.messages[1].content));
+  return {choices:[{finish_reason:'stop',message:{content:JSON.stringify(replies.shift())}}]};
+ },true);
+ assert.deepEqual(report.participants.map(x=>x.id),ids);
+ assert.equal(history[4].prior.length,3);
+ assert.deepEqual(report.advice.findings.map(x=>x.id),['MIRA']);
+});

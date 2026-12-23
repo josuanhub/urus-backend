@@ -42,7 +42,7 @@ async function gate(db,identity){
  ON m.org=a.org WHERE a.org=$1 AND m.id=$2 FOR UPDATE`,[tenantId,userId]);
  return rows[0]?.enabled&&rows[0].role==='admin'?rows[0].epoch:null;
 }
-async function finish(pool,identity,key,epoch,report,steps){
+async function finish(pool,identity,key,epoch,report,steps,issue){
  const {tenantId:org,userId}=identity;
  return transaction(pool,async db=>{
    const valid=report&&epoch===await gate(db,identity);
@@ -55,7 +55,8 @@ async function finish(pool,identity,key,epoch,report,steps){
    const ready=rows[0].state==='ready';
    if(!ready)await db.query('UPDATE ent_run SET receipt=NULL,report=NULL WHERE org=$1 AND id=$2',[org,key]);
    await event(db,org,key,userId,ready?'review':'failed',ready?
-     {receipt,report,steps,epoch}:{reason:valid?'expired':report?'revoked':'analysis',epoch});
+     {receipt,report,steps,epoch}:{reason:valid?'expired':report?'revoked':issue?'review':'analysis',epoch,
+       ...(issue?{reviewReason:issue}:{})});
  });
 }
 async function decide(pool,identity,body,reject){

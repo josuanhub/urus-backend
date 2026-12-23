@@ -82,7 +82,7 @@ async function assess(stage,input,advice){
       return {ok:v.ok,reason:field(v.reason,400)};
     });
     if(verdict.ok)return {...result,review:verdict.reason};
-    if(pass===1)throw Object.assign(Error(),{code:'unresolved'});
+    if(pass===1)throw Object.assign(Error(),{code:'unresolved',reviewReason:verdict.reason});
     result=await stage('ORION',task+' Corrige los problemas indicados por LYRA.',{areas,spans,advice,previous:result,correction:verdict.reason},x=>validate(x,input),4600);
   }
 }
