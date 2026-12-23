@@ -49,11 +49,15 @@ async function home(){
  });
  list('requests',m.requests,t=>'Recibida · '+t.description);
  $('files').hidden=!m.scans.length;list('scans',m.scans,t=>t.name);
+ await reports(m.role==='admin');
 }
 if($('founder')){
  bind('founder',async()=>{
    const data=Object.fromEntries(new FormData($('founder')));
    $('queue').replaceChildren();$('founder').reset();
+   const firms=await api('portfolio',undefined,data.key);
+   list('portfolio',firms,f=>f.name+' · '+f.login+' · '+f.pending+' pendientes · '+({ready:'Informe listo',failed:'Revisar',pending:'En análisis'}[f.state]||'Sin análisis'));
+   firms.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.enabled?'Pausar Orión':'Activar Orión';b.onclick=async()=>{b.disabled=true;try{await api('access',{org:f.id,enabled:!f.enabled},data.key);f.enabled=!f.enabled;b.textContent=f.enabled?'Pausar Orión':'Activar Orión'}catch(e){document.getElementById('error').textContent=e.message}finally{b.disabled=false}};document.getElementById('portfolio').children[i].append(b)});
    list('queue',await api('requests',undefined,data.key),t=>t.name+' · '+t.org+' · '+t.description);
  },'submit');
 }else{
@@ -69,4 +73,53 @@ bind('invite',async()=>{
 });
 bind('logout',async()=>{await api('logout',{});location.reload()});
 if(invite)gate('join');else home().catch(e=>$('error').textContent=e.message);
+}
+var timer;
+if($('consult'))bind('consult',async()=>{
+ await api('orion',{goal:$('consult').elements.goal.value});
+ $('consult').reset();await reports(true);
+},'submit');
+async function reports(admin){
+ clearTimeout(timer);
+ const {enabled,runs}=await api('runs');
+ const pending=runs.some(x=>x.state==='pending');
+ $('availability').textContent=pending?'Orión está analizando la operación…':!enabled?'Activación pendiente de URUS.':admin?'Elige una propuesta para convertirla en tarea.':'Informes del equipo';
+ $('consult').hidden=!admin||!enabled||pending;
+ $('reports').replaceChildren();
+ function add(parent,tag,text){
+   const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+ }
+ for(const [n,run] of runs.entries()){
+   const panel=add($('reports'),'details','');panel.open=n===0;
+   add(panel,'summary',run.goal);
+   if(!run.report){add(panel,'p',run.state==='pending'?'En curso':'Sin informe validado. Puedes volver a intentarlo.');continue}
+   const {blueprint:b,participants,advice}=run.report;
+   add(panel,'small',participants.map(x=>x.id).join(' · ')+' · LYRA');
+   for(const f of advice.findings)add(panel,'p',f.id+' · «'+f.quote+'» '+f.proposal);
+   add(panel,'p',advice.caution+' '+b.review);
+   b.options.forEach((o,index)=>{
+     add(panel,'h3',o.title);
+     add(panel,'p',o.basis+' '+o.action+' '+o.benefit);
+     add(panel,'p','Prueba · '+o.test+' · Cuándo parar · '+o.stop);
+     if(run.chosen===index)add(panel,'strong','Aprobada como tarea');
+     if(admin&&run.chosen===null){
+       const button=add(panel,'button','Aprobar y crear tarea');
+       button.onclick=async()=>{
+         button.disabled=true;
+         try{await api('approve',{run:run.id,index});await home()}
+         catch(e){$('error').textContent=e.message;button.disabled=false}
+       };
+     }
+   });
+   const areas=add(panel,'details','');add(areas,'summary','Diagnóstico por área');
+   for(const [k,v] of Object.entries(b.map)){
+     add(areas,'h3',({company:'Empresa',model:'Modelo',operations:'Operaciones',finance:'Finanzas',sales:'Ventas',automation:'Automatización',strategy:'Estrategia',knowledge:'Conocimiento'})[k]);
+     add(areas,'p',({declared:'Declaración',unknown:'Por confirmar',hypothesis:'Hipótesis',public:'Fuente pública'})[v.status]+' · '+v.insight+' '+v.verify+' '+v.quote);
+   }
+   for(const [label,obj] of [['Impacto económico',b.economics],['Espacio privado',b.privateSpace],['Plan a 30, 60 y 90 días',b.plan]]){
+     const section=add(panel,'details','');add(section,'summary',label);
+     for(const [k,v] of Object.entries(obj))add(section,'p',(k.startsWith('day')?'Día '+k.slice(3)+' · ':'')+v);
+   }
+ }
+ if(pending)timer=setTimeout(()=>reports(admin).catch(e=>$('error').textContent=e.message),3500);
 }
