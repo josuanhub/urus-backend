@@ -38,3 +38,12 @@ Dirección del fundador: posicionar URUS como capa transversal de gobernanza par
 ## 23 diciembre 2026 · Despliegue autorizado solo en pruebas
 
 Railway dynamic-spirit / studio-pruebas / lucid-consideration SUCCESS c9b5653d-116d-4002-9a52-e06326eae0cc. Despliegue puntual de f3390a3eefb73fafb3b2906bc79f32ad96c02522 sin mover studio/despliegue-pruebas. Anterior 5fbd32ba-0d0f-4eeb-8009-494996516de6. Verificada pantalla de acceso en https://lucid-consideration-studio-pruebas.up.railway.app/enterprise/ . Pendiente sesión de empresa con Orión activo para validar IA real, selección de especialistas y flujo completo. Producción intacta.
+
+## 23 diciembre 2026 · Enterprise E/F/G en studio-pruebas
+
+Aprobación conjunta. Revisión studio/enterprise-gobernanza-a-20261223, commit 016bd46c549f7936ac3e2380017dfe82e718fb71, once archivos cotejados. Railway dynamic-spirit, lucid-consideration, despliegue puntual 30b81b0f-5dde-4784-9543-fe065c9bff38 SUCCESS. Anterior f3390a3ee. No se cambió rama de despliegue ni producción.
+
+- E. Siete mandatos especializados de Enterprise adaptados a los roles originales. Orión elige uno o dos, el segundo recibe aportes previos, LYRA revisa y Orión intenta una síntesis por objetivo. Perfil declarado separado de la pregunta, consulta externa voluntaria a Tavily solo con texto público explícito. Sin resultados se informa la limitación. No se modificó el consejo de Moltbook. Chat con tareas pendientes, historial acotado y recomendaciones al consultar. No hay vigilancia continua.
+- F. Ambos paneles en blanco, oro y grafito, conversación, perfil, texto TXT/MD breve, dictado según navegador, decisiones, administración, cotización de ampliaciones y auditoría. Conector de archivo interno. Google sigue pendiente. El fundador conserva clave compartida, el acceso por rol individual sigue pendiente.
+- G. Auditoría por empresa y accesos del fundador, prevención de nuevas tareas manuales abiertas idénticas tras recortar extremos y normalizar mayúsculas. No se eliminaron duplicados previos. API pública, verificación de concurrencia real, controles generales de conectores externos y cierre comercial pendientes.
+- 15/15 pruebas locales, PGlite, Chromium, extracción PDF y modelo/búsqueda simulados. Repetición local con objetivo URUS y Glean simulado. Pendiente comprobar paneles remotos autenticados y validar calidad, cobertura y atribución de fuentes con modelo real. Próxima prueba: objetivo anterior con búsqueda autorizada «Glean agent governance site:glean.com». No aprobar producción.
