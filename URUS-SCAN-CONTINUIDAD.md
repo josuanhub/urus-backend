@@ -106,7 +106,7 @@ Leer primero URUS-MASTER-DIRECTION.md en docs/direccion-urus. Mantener la defini
 2. Contar libremente cómo trabaja. Corregir lo que URUS entendió y autorizar catálogo y política comercial.
 3. Pedir en el chat privado una cotización con 15 % de descuento. Mostrar cálculo, fuente y versión de la política.
 4. Bloquear el envío por superar el límite ficticio del 10 %. Permitir ajustar al 10 % o remitir a un aprobador autorizado. Probar también rechazo, dato faltante y usuario sin permiso.
-5. Mostrar resultado, responsable, historial y comprobante simulado. Repetir sin duplicar. Cuando haya excepciones repetidas, proponer una mejora con evidencia y pedir aprobación.
+5. Mostrar resultado, responsable, historial y comprobante simulado. Repetir sin duplicar. Cuando haya excepciones repetidas, mostrar la mejora propuesta, su alcance y precio adicional. Probar aceptar, aplazar y rechazar la cotización. Mantener la operación contratada si se rechaza.
 6. Alternativa para Santiago si valida esa prioridad. Buscar un protocolo vigente, citar la versión, preparar un cambio y solicitar revisión antes de sustituirlo. Sin datos de residentes.
 
 **Evaluación propuesta.** Probar con cinco dueños. Registrar por persona la tarea, si la completó sin ayuda, dónde dudó, qué cree que se ejecutó, qué pagaría y qué compromiso acepta. Meta exploratoria de cuatro de cinco que entiendan el control y completen el recorrido, y un comprador dispuesto a acordar un piloto pagado con alcance y fecha. Si nadie se compromete, revisar trabajo y oferta. Un prototipo comprueba comprensión. Solo el piloto real comprueba ejecución y valor recurrente.
@@ -114,3 +114,7 @@ Leer primero URUS-MASTER-DIRECTION.md en docs/direccion-urus. Mantener la defini
 **Cierre técnico posterior.** Verificar fuentes y permisos entre dos organizaciones, proveedor real, operación normal y excepción, aprobación, rechazo, revocación, registro y reintento sin duplicar efectos. Comparar con la situación inicial y verificar uso en un segundo ciclo. Mantener los criterios previos. No usar información sensible ni activar envíos en la demostración.
 
 **Siguiente paso para otro chat.** Usar este guion para validar el recorrido con un comprador. Registrar evidencia y decidir qué trabajo terminar. No abrir más módulos por defecto. No se han creado tableros ni prototipos en las herramientas externas. El fundador indicó no tocar código.
+
+### 23 de diciembre de 2026 · Aclaración comercial del fundador
+
+El dueño utiliza su IA y las automatizaciones contratadas. Puede solicitar mejoras y decidir sobre propuestas. No edita ni desarrolla el software. Las modificaciones que propone URUS son de pago adicional. URUS presenta alcance y precio antes de construir. La autorización de una tarea cotidiana no equivale a aceptar una cotización. Tras la aceptación comercial, URUS implementa, verifica y activa el cambio con los permisos acordados. El importe mensual y la modalidad de cobro de las ampliaciones siguen por validar. Este flujo comercial es el objetivo, no una capacidad ya verificada.
