@@ -127,4 +127,5 @@ function buildMessage(b, pain, decision) {
 ¿cómo están manejando los mensajes de clientes ahora mismo?`;
 }
 
-module.exports = { runHunterBrain };
+module.exports = { runHunterBrain, runHunterMarket: require('./market').runHunterMarket };
+
