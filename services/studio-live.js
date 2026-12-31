@@ -9,10 +9,10 @@ const {Pool}=require('pg');
 const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.2',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
-async function generate(prompt,max_tokens,ids=[]){
+async function generate(prompt,max_tokens,ids=[],options={}){
  const system=roles.profile(...ids);
  const messages=[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}];
- const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,thinking:{type:'disabled'},raw:true});
+ const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,jsonObject:options.audit===true,thinking:{type:'disabled'},raw:true});
  return require('./studio-response').decode(result);
 }
 async function probeAI(){
@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-01') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-02') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -136,7 +136,11 @@ async function verifyAcceptance(call,status){
   if(base.sha!==env.RAILWAY_GIT_COMMIT_SHA){state.acceptance='version-mismatch';return}
  }
  if(!await claimTest()){state.acceptance='previous-run';return}
- if(state.profiles)roles.audit(generate).then(rows=>{state.verifiedProfiles=rows.filter(r=>r.ok).length}).catch(()=>{state.verifiedProfiles=0});
+ if(state.profiles)roles.audit(generate,{retry:true}).then(rows=>{
+  state.verifiedProfiles=rows.filter(r=>r.ok).length;
+  state.profileRetries=rows.filter(r=>r.retried).length;
+  state.profileErrors=rows.filter(r=>!r.ok).map(r=>[r.id,r.failure]);
+ }).catch(()=>{state.verifiedProfiles=0});
  state.acceptance='running';
  const paths=['public/brain/scan.js','urus-core/scan.js','services/studio-timeline.js'];
  const {id}=await call('/jobs',{goal,mode:'auto',paths,limit:4,confirmed:true});

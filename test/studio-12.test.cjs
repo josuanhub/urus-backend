@@ -59,3 +59,23 @@ test('REPLAY conserva eventos de control sin incluir datos futuros',()=>{
  assert(!('outcome' in frame(job,1)));assert.equal(frame(job,null).state,job.state);
  assert.equal(job.events.length,2);
 });
+test('nueve perfiles con recuperación acotada y sin exponer errores de proveedor',async()=>{
+ const pack={legacy:'ID: URUS-ADAPTER-MOLTBOOK-ORION-LEGACY VERSION: 1.2.0-demo'};
+ for(let i=1;i<=9;i++)pack[i]='ID: URUS-AGENT-0'+i+'-demo VERSION: 1.2.0-demo';
+ const encoded=require('node:zlib').gzipSync(JSON.stringify(pack)).toString('base64');
+ const mod={exports:{}}, calls={};
+ require('node:vm').runInNewContext(read('urus-core/role-pack.js'),{module:mod,require,Buffer,process:{env:{URUS_ROLE_PACK_V1:encoded}}});
+ const rows=await mod.exports.audit(async(task,budget,[id])=>{
+  calls[id]=(calls[id]||0)+1;
+  if(id===2&&calls[id]===1)return '{}';
+  if(id===3)throw Object.assign(Error('private message'),{status:401});
+  if(id===5)throw Error('STUDIO_EMPTY');
+  return JSON.stringify({funcion:'revisar',entrada:'pedidos',salida:'reporte',limite:'manual'});
+ },{retry:true});
+ assert.equal(rows.length,9);
+ assert.equal(rows.filter(r=>r.ok).length,7);
+ assert.equal(rows[1].retried,true);assert.equal(calls[2],2);
+ assert.equal(calls[3],1);assert.equal(calls[5],2);
+ assert.equal(rows[2].failure,'http-401');
+ assert(!JSON.stringify(rows).includes('private message'));
+});
