@@ -6,16 +6,14 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.2',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[]){
  const system=roles.profile(...ids);
  const messages=[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}];
  const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,thinking:{type:'disabled'},raw:true});
- const c=result.choices?.[0];
- if(c?.finish_reason!=='stop'||!c.message?.content?.trim())throw Error('length');
- return c.message.content.trim();
+ return require('./studio-response').decode(result);
 }
 async function probeAI(){
  try{
@@ -39,12 +37,16 @@ async function start(router){
  const pool=new Pool({connectionString:env.DATABASE_URL,max:3,connectionTimeoutMillis:7000,options:'-c search_path=studio_integration'});
  await pool.query('CREATE SCHEMA IF NOT EXISTS studio_integration');
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
+ claimTest=async()=>{
+  await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-01') ON CONFLICT DO NOTHING")).rowCount===1;
+ };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
   db:state.db,ai:state.ai,checks:state.checks,replay:state.replay
  }));
 }
-let deploymentProof;
+let deploymentProof,claimTest;
 function install(router){
  if(!staging)return;
  const sub=require('express').Router();
@@ -93,6 +95,7 @@ module.exports.verify=async function(port){
   const result=await call('/jobs/'+id);
   state.replay=result.state==='diagnosed'&&result.events.length>1?'ok':'failed';
   if(!result.events.length)return;
+  verifyAcceptance(call,status).catch(()=>{state.acceptance='failed'});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
@@ -107,4 +110,53 @@ async function verifyRouting(){
    state[name]=choice.action==='explain'&&choice.scope===name?'ok':'unconfirmed';
   }catch{state[name]='failed'}
  }
+}
+
+// Staging release validation. No public trigger, prompts, credentials or report text.
+async function verifyAcceptance(call,status){
+ if(!staging||env.RAILWAY_GIT_BRANCH!=='studio/despliegue-pruebas'||status.branch!==BASE||
+    !env.RAILWAY_DEPLOYMENT_ID||status.railway.deploy!==env.RAILWAY_DEPLOYMENT_ID||
+    !env.RAILWAY_GIT_COMMIT_SHA||status.railway.commit!==env.RAILWAY_GIT_COMMIT_SHA)return;
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const logs=async()=>{
+  for(let i=0;i<4;i++){
+   const log=await call('/logs');
+   if(log.origin==='Railway · despliegue actual'&&log.deployment===env.RAILWAY_DEPLOYMENT_ID&&log.events.length){
+    state.remoteHistory='ok';return
+   }
+   await delay(5000)
+  }
+  state.remoteHistory='unconfirmed';
+ };
+ logs().catch(()=>{state.remoteHistory='failed'});
+ // Only this release runs paid checks. A unique staging reservation prevents duplicate runs on restarts.
+ const goal='Studio 1.2 · Verifica tus capacidades, permisos, versión y conexiones. Después investiga Business Scan y el módulo de trazabilidad de Studio. Explica ambos con citas de archivo y línea, límites y siguiente paso. No modifiques nada.';
+ if(state.github!=='ok'){
+  const base=await git().head();
+  if(base.sha!==env.RAILWAY_GIT_COMMIT_SHA){state.acceptance='version-mismatch';return}
+ }
+ if(!await claimTest()){state.acceptance='previous-run';return}
+ if(state.profiles)roles.audit(generate).then(rows=>{state.verifiedProfiles=rows.filter(r=>r.ok).length}).catch(()=>{state.verifiedProfiles=0});
+ state.acceptance='running';
+ const paths=['public/brain/scan.js','urus-core/scan.js','services/studio-timeline.js'];
+ const {id}=await call('/jobs',{goal,mode:'auto',paths,limit:4,confirmed:true});
+ for(let i=0;i<75;i++){
+  await delay(2000);
+  const job=await call('/jobs/'+id);
+  if(job.state==='running')continue;
+  if(job.state!=='diagnosed'){state.acceptance='job-failed';return}
+  const result=job.proposal,plan=result.plan||'';
+  const body=plan.split('INVESTIGACIÓN SOLICITADA')[1]||'';
+  const again=await call('/jobs/'+id);
+  state.audit=job.summary.controls>0&&job.events.some(e=>e.action==='GOVERN')&&
+    JSON.stringify(again.events)===JSON.stringify(job.events)&&job.summary.queries<=4?'ok':'unconfirmed';
+  state.research={version:result.base===env.RAILWAY_GIT_COMMIT_SHA,queries:job.summary.queries,
+   capabilities:plan.includes('Leí services/studio-timeline.js'),partial:!!result.localOnly,
+   scan:/scan\.js/i.test(body),timeline:/studio-timeline\.js/i.test(body),
+   sources:paths.every(p=>result.sources?.some(s=>s.startsWith(p+':L')))};
+  const r=state.research;
+  state.acceptance=r.version&&r.capabilities&&!r.partial&&r.scan&&r.timeline&&r.sources&&state.audit==='ok'?'ok':'unconfirmed';
+  return;
+ }
+ state.acceptance='timeout';
 }

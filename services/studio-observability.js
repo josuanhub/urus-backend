@@ -35,7 +35,7 @@ function capture(){
 async function read(env=process.env,request=fetch){
  const deployment=env.RAILWAY_DEPLOYMENT_ID,token=env.STUDIO_RAILWAY_PROJECT_TOKEN;
  const fallback=note=>({origin:'Proceso local · desde el arranque',note,events:local.slice().reverse(),deployment:deployment||null});
- if(!token)return fallback('Historial remoto sin configurar. Falta el token del proyecto de pruebas.');
+ if(!token)return fallback('Historial remoto sin configurar. Falta el token propio de este entorno.');
  if(!deployment)return fallback('No se pudo identificar el despliegue de Railway.');
  try{
   const res=await request('https://backboard.railway.com/graphql/v2',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
