@@ -3,11 +3,17 @@ const fs=require('node:fs/promises'),path=require('node:path'),{createHash}=requ
 const types=/\.(?:[cm]?[jt]sx?|html?|css|sql|json|md|ya?ml|toml|py|sh)$/i;
 const privatePath=/(^|\/)(?:\.env|\.git\/|node_modules\/|private\/|credentials|secrets?|\.npmrc)|\.(pem|key|pfx|sqlite|dump)$/i;
 function indexFile(file,source){
- const routes=[],symbols=[],tables=new Set(),imports=new Set(),calls=new Set();
+ const bindings=[],requests=[],routes=[],symbols=[],tables=new Set(),imports=new Set(),calls=new Set();
  const lines=source.split('\n');
  for(const [i,raw] of lines.entries()){
   const l=raw.slice(0,5000);
   if(/^\s*(\/\/|\*|#)/.test(l))continue;
+  // Collect literal wiring only. Never expose the surrounding server source.
+  const binding=l.match(/\bapp\.use\(\s*['"]([/\w.-]+)['"]\s*,\s*require\(['"](\.[/\w.-]+)['"]\)/);
+  const direct=l.match(/^\s*require\(['"](\.[/\w.-]+)['"]\)\(\s*app\b/);
+  if(binding||direct)bindings.push({prefix:binding?binding[1]:'',module:binding?binding[2]:direct[1],line:i+1});
+  const req=l.match(/\bfetch\(\s*['"](\/[\w./-]+)['"]\s*,\s*\{[^}]*?\bmethod:\s*['"](get|post|put|patch|delete)['"]/i);
+  if(req)requests.push({method:req[2].toUpperCase(),path:req[1],line:i+1});
   const symbol=l.match(/^\s*(?:export\s+)?(?:async\s+)?(?:function|class)\s+([\w$]+)|^\s*(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>/);
   if(symbol)symbols.push({name:symbol[1]||symbol[2],line:i+1});
   for(const m of l.matchAll(/\b(?:app|router|api)\.(get|post|put|patch|delete|use)\(\s*['"`]([/\w.:-]+)['"`]/g))routes.push({name:m[1].toUpperCase()+' '+m[2],line:i+1});
@@ -15,7 +21,7 @@ function indexFile(file,source){
   for(const m of l.matchAll(/\b(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|INSERT\s+INTO|DELETE\s+FROM|UPDATE|JOIN|FROM)\s+([a-zA-Z_][\w.]{1,62})/g))tables.add(m[1]);
   for(const m of l.matchAll(/(?:fetch|request|api)\(\s*["'`]([/\w.:-]+)(?=["'`?])/g))calls.add(m[1]);
  }
- return {file,lines:lines.length,symbols,routes,tables:[...tables],imports:[...imports],calls:[...calls]};
+ return {file,bindings,requests,lines:lines.length,symbols,routes,tables:[...tables],imports:[...imports],calls:[...calls]};
 }
 async function build(repo,root=path.resolve(__dirname,'..'),catalog=null){
  const r=catalog||await repo.catalog(),entries=r.inventory||[];
