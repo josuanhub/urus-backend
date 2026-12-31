@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.4',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.4.1',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -170,6 +170,7 @@ async function verifyStrategy(){
  const guard=async()=>{};
  const result=await orchestrate({repo:git(),generate,guard,event:guard,
   input:{goal:'Estoy pensando en cambiar Business Scan. ¿Qué opinas según la dirección maestra de URUS?',mode:'auto',limit:2}});
+ state.conversation=result.reviewed&&result.plan.length>20&&!/Segunda revisión|Siguiente prueba ·|Por verificar ·|Fuentes leídas|URUS MASTER DIRECTION v1.0 ·/i.test(result.plan)?'ok':'unconfirmed';
  state.strategy=result.reviewed&&result.sources?.some(s=>s.includes('scan'))&&result.base===env.RAILWAY_GIT_COMMIT_SHA?'ok':'unconfirmed';
  state.scanChecks=(await runner.run('business-scan')).length;
 }
