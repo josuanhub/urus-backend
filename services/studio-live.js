@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-10') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-11') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -214,7 +214,7 @@ async function verifyDraft(){
  const adjustment=state.adjustmentCheck={status:'running',queries:0};
  try{
   const previous={id:'local-preview',goal,proposal};
-  const revision=await rehearse({previous,paths:[path],goal:'Ajusta el borrador para que el indicador se integre una sola vez en version-strip del documento principal, también en móvil. Usa la etiqueta exacta «Perfiles IA» y una hora de lectura local. Distingue falta de datos y fallos de false. Evita respuestas obsoletas. Conserva el diseño y respeta el Shadow DOM. Presenta el ajuste sin guardar ni publicar.'},adjustment);
+  const revision=await rehearse({previous,paths:[path],goal:'Ajusta el borrador para que el indicador se integre una sola vez en version-strip del documento principal, también en móvil. Usa la etiqueta exacta «Perfiles IA» y añade el prefijo literal «Lectura local» antes de la hora de lectura local en el indicador. Distingue falta de datos y fallos de false. Evita respuestas obsoletas. Conserva el diseño y respeta el Shadow DOM. Presenta el ajuste sin guardar ni publicar.'},adjustment);
   if(revision.report){adjustment.status='diagnosis';return}
   const original=await repo.read(path,snapshot.sha);
   let cursor=0,rebuilt='';
@@ -228,6 +228,7 @@ async function verifyDraft(){
   })&&rebuilt+original.slice(cursor)===revision.files[path];
   adjustment.reviewed=!!revision.rationale;
   adjustment.checks=revision.checks.length;
+  adjustment.renderChecks=revision.checks.filter(c=>c.startsWith('QuickJS ·')).length;
   adjustment.status=adjustment.reconstructed&&adjustment.checks&&adjustment.reviewed&&revision.files[path].includes('verifiedProfiles')&&revision.files[path].includes('/studio-live-health')?'ok':'unconfirmed';
  }catch(e){adjustment.status='failed';adjustment.reason=draftFailure(e.message)}
 }

@@ -3,19 +3,35 @@ const {Worker}=require('node:worker_threads');
 const {Script}=require('node:vm');
 
 // Only QuickJS evaluates proposed code. No host bindings or module loader.
-function isolated(source,json=false){
+function isolated(source,json=false,asyncView=false){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(`
     const {parentPort,workerData}=require('node:worker_threads');
     const {getQuickJS,shouldInterruptAfterDeadline}=require('quickjs-emscripten');
     getQuickJS().then(vm=>{
       try{
-        const ok=vm.evalCode(workerData,{memoryLimitBytes:8388608,maxStackSizeBytes:262144,
+        if(workerData.asyncView){
+         const rt=vm.newRuntime();
+         rt.setMemoryLimit(8388608);rt.setMaxStackSize(262144);rt.setInterruptHandler(shouldInterruptAfterDeadline(Date.now()+400));
+         const ctx=rt.newContext();
+         try{
+          ctx.unwrapResult(ctx.evalCode(workerData.source)).dispose();
+          for(let i=0;i<40&&rt.hasPendingJob();i++){
+           const jobs=rt.executePendingJobs(100);
+           if(jobs.error){jobs.error.dispose();throw Error()}
+          }
+          const value=ctx.getProp(ctx.global,'__result');
+          const out=ctx.getString(value);value.dispose();
+          parentPort.postMessage(out.length<=16000?out:false);
+         }finally{ctx.dispose();rt.dispose()}
+         return;
+        }
+        const ok=vm.evalCode(workerData.source,{memoryLimitBytes:8388608,maxStackSizeBytes:262144,
           shouldInterrupt:shouldInterruptAfterDeadline(Date.now()+400)});
         parentPort.postMessage(typeof ok==="string"&&ok.length<=65000?ok:ok===true)
       }catch{parentPort.postMessage(false)}
     }).catch(()=>parentPort.postMessage(false))`,
-    {eval:true,workerData:source,env:{},resourceLimits:{maxOldGenerationSizeMb:48}});
+    {eval:true,workerData:{source,asyncView},env:{},resourceLimits:{maxOldGenerationSizeMb:48}});
   const timer=setTimeout(()=>end(false),3000);
   function end(ok){clearTimeout(timer);worker.terminate();(json?typeof ok==="string":ok===true)?resolve(ok):reject(Error('Prueba aislada fallida o tiempo agotado'))}
   worker.once('message',end);worker.once('error',()=>end(false));
@@ -64,4 +80,47 @@ async function check(files,cases=[]){
  if(!checks.length)throw Error('Falta al menos una comprobación.');
  return checks;
 }
-module.exports={check,isolated};
+// Run only inside the same QuickJS worker as other candidate checks.
+// A small document double keeps the light DOM separate from the panel.
+async function checkProfileView(src){
+ const end=src.indexOf('let catalogTicket');
+ if(end<0||!src.startsWith('(()=>{'))throw Error('Prueba de montaje: no se pudo aislar refresh y renderVersion.');
+ const body=`
+ const password='',rootNode=()=>({style:{},dataset:{},kids:[],append(...items){this.kids.push(...items)},prepend(){},replaceChildren(...items){this.kids=items}});
+ const panel={getElementById:id=>panel[id]??=rootNode(),querySelector:rootNode};
+ const stripNode=rootNode(),document={body:rootNode(),createElement:()=>({...rootNode(),attachShadow:()=>panel}),getElementById:id=>id==='version-strip'?stripNode:null};
+ const requests=[];
+ function fetch(path,opts){
+  if(path==='/v1/os-brain/engineering/status')return Promise.resolve({ok:true,json:async()=>({rows:[]})});
+  if(path!=='/studio-live-health'||opts?.cache!=='no-store')throw Error();
+  return new Promise((resolve,reject)=>requests.push(v=>v==='network'?reject(Error()):resolve({ok:v!=='http',json:async()=>v})));
+ }
+ ${src.slice(0,end)}
+ const tick=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
+ const readStrip=()=>stripNode.kids.map(n=>String(n.textContent)).join(' ');
+ (async()=>{
+  const results=[];
+  const start=async()=>{refresh().catch(()=>{});await tick();if(requests.length!==1)throw Error();return requests.shift()};
+  for(const data of [{profiles:true,verifiedProfiles:9,profileErrors:[]},{profiles:false},{},{profiles:true},{profiles:true,verifiedProfiles:-1},{profiles:true,verifiedProfiles:0,profileErrors:[[1,'x'],[2,'x']]},'http','network']){
+   (await start())(data);await tick();renderVersion();results.push(readStrip());
+  }
+  for(const stale of [{profiles:false},'network']){
+   const old=await start(),latest=await start();
+   latest({profiles:true,verifiedProfiles:7});await tick();old(stale);await tick();
+   renderVersion();results.push(readStrip());
+  }
+  globalThis.__result=JSON.stringify(results);
+ })();
+ })();`;
+ let rows;
+ try{rows=JSON.parse(await isolated(body,true,true))}catch{throw Error('Prueba de montaje: conserva refresh, renderVersion y fetch directo /studio-live-health con cache no-store.')}
+ if(!Array.isArray(rows)||rows.length!==10||rows.some(t=>typeof t!=='string'||(t.match(/Perfiles IA/gi)||[]).length!==1))throw Error('Prueba de montaje: inserta Perfiles IA exactamente una vez en parts antes de strip.replaceChildren.');
+ const labels=rows.map(t=>t.slice(t.search(/Perfiles IA/i)).toLowerCase());
+ for(const [i,reason] of [[1,'carga'],[2,'datos'],[3,'ausente'],[4,'inválido'],[6,'http'],[7,'red']]){
+  if(!labels[i].includes('sin verificar')||!labels[i].includes(reason))throw Error('Prueba de estado '+i+': se requiere sin verificar con causa '+reason+'.');
+ }
+ if(!/verificados\D*9\b/.test(labels[0])||!/\d{1,2}:\d{2}/.test(labels[0])||!/verificados\D*0\b/.test(labels[5])||!/errores\D*2\b/.test(labels[5]))throw Error('Prueba de conteos: muestra verificados N (incluido cero), errores N y hora local.');
+ if(!labels.slice(8).every(t=>/verificados\D*7\b/.test(t)))throw Error('Prueba de concurrencia: una respuesta antigua cambió el resultado vigente.');
+ return ['QuickJS · montaje único en version-strip con DOM simulado','QuickJS · false, datos ausentes, conteos válidos e inválidos, HTTP y red','QuickJS · respuesta y error obsoletos ignorados'];
+}
+module.exports={check,isolated,checkProfileView};

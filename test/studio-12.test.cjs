@@ -169,3 +169,24 @@ test('ajustes distantes excluyen el tramo intacto y reconstruyen el archivo en o
  }
  assert.equal(result,final);
 });
+test('perfiles ejecuta render del cliente y rechaza estado falso, duplicados y respuestas anteriores',async()=>{
+ const {checkProfileView}=require('../services/studio-checks');
+ const candidate=read(ui).replace('let statusTicket=0;', "let healthLabel='Perfiles IA · sin verificar',statusTicket=0;")
+ .replace('strip.dataset.prod=', 'parts.push(healthLabel);strip.dataset.prod=')
+ .replace('const ticket=++statusTicket;',`const ticket=++statusTicket;
+ healthLabel='Perfiles IA · sin verificar';renderVersion();
+ function show(reason){if(ticket!==statusTicket)return;healthLabel='Perfiles IA · '+reason;renderVersion()}
+ fetch('/studio-live-health',{cache:'no-store'}).then(async r=>{
+  if(!r.ok)return show('sin verificar HTTP');
+  const h=await r.json(),n=h?.verifiedProfiles;
+  if(h?.profiles===false)return show('sin verificar carga');
+  if(h?.profiles!==true)return show('sin verificar sin datos');
+  if(n===undefined)return show('sin verificar conteo ausente');
+  if(!Number.isInteger(n)||n<0)return show('sin verificar conteo inválido');
+  show('verificados '+n+' · errores '+(h.profileErrors?.length||0)+' · '+new Date().toLocaleTimeString());
+ }).catch(()=>show('sin verificar red'));`);
+ assert.equal((await checkProfileView(candidate)).length,3);
+ await assert.rejects(checkProfileView(candidate.replace('sin verificar carga','no cargados')),/estado 1/);
+ await assert.rejects(checkProfileView(candidate.replace('push(healthLabel)','push(healthLabel,healthLabel)')),/montaje/);
+ await assert.rejects(checkProfileView(candidate.replace('if(ticket!==statusTicket)return;healthLabel','healthLabel')),/concurrencia/);
+});
