@@ -79,3 +79,34 @@ test('nueve perfiles con recuperación acotada y sin exponer errores de proveedo
  assert.equal(rows[2].failure,'http-401');
  assert(!JSON.stringify(rows).includes('private message'));
 });
+const indicatorGoal='Implementa en public/studio/engineering.js un indicador compacto del estado de los perfiles de IA utilizando los datos disponibles en /studio-live-health. Conserva el diseño existente. Genera el código, ejecuta las comprobaciones y presenta el borrador para revisión. No publiques nada.';
+const ui='public/studio/engineering.js',live='services/studio-live.js';
+for(const paths of [[],[ui]])test('estado de perfiles incluye implementación y vista completas, servidor protegido · '+paths.length,async()=>{
+ const seen=[],calls=[];
+ const repo={catalog:async()=>({sha:'a'.repeat(40),readable:[ui,live,'services/studio-engineering.js'],files:[ui]}),read:p=>{seen.push(p);return read(p)},commit:assert.fail,promote:assert.fail};
+ const outcome=await orchestrate({repo,input:{mode:'edit',paths,limit:5,goal:indicatorGoal,verifyGoal:true,atlas:assert.fail},
+  guard:async()=>{},event:async()=>{},generate:async prompt=>{
+   calls.push(prompt);
+   if(prompt.startsWith('REVISIÓN'))return JSON.stringify({ok:true,reason:'Solo ensayo del contrato de edición.'});
+   const data=JSON.parse(prompt.split('\n').at(-1));
+   assert.deepEqual(data.editable,[ui]);assert.deepEqual(data.readOnly,[live]);
+   for(const path of [ui,live])assert.equal(data.context[path].blocks[0].code,read(path));
+   assert(data.dependencies.sources.some(s=>s.code.includes('state.verifiedProfiles')));
+   const point=data.insertionPoints.find(p=>p.path===ui);
+   return JSON.stringify({plan:'Probar el transporte de un borrador',edits:[{path:ui,line:point.line,side:'before',insert:'// prueba local'}],cases:[{path:ui,contains:'// prueba local'}]});
+  }});
+ assert.deepEqual(seen,[ui,live]);assert.equal(calls.length,2);assert.ok(outcome.hash);
+});
+test('una lectura adicional puede completar un archivo omitido en parte',async()=>{
+ const files=['public/brain/app.js','public/brain/scan.js',ui];
+ const repo={catalog:async()=>({sha:'a'.repeat(40),files}),read:p=>'function demo(){}\n'.repeat(2200)};
+ let turns=0;
+ await orchestrate({repo,input:{mode:'edit',paths:files,goal:'Prepara un cambio de prueba',limit:2},
+  guard:async()=>{},event:async()=>{},generate:async prompt=>{
+   const d=JSON.parse(prompt.split('\n').at(-1));
+   if(++turns===1){assert(d.context[ui].partial);return JSON.stringify({diagnosis:'Extractos incompletos de '+ui})}
+   assert.equal(d.context[ui].blocks[0].code,repo.read(ui));
+   return JSON.stringify({diagnosis:'Ensayo terminado'});
+  }});
+ assert.equal(turns,2);
+});

@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-02') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-03') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -160,7 +160,34 @@ async function verifyAcceptance(call,status){
    sources:paths.every(p=>result.sources?.some(s=>s.startsWith(p+':L')))};
   const r=state.research;
   state.acceptance=r.version&&r.capabilities&&!r.partial&&r.scan&&r.timeline&&r.sources&&state.audit==='ok'?'ok':'unconfirmed';
+  if(state.acceptance==='ok')await verifyDraft().catch(()=>{state.draftCheck.status='failed'});
   return;
  }
  state.acceptance='timeout';
+}
+
+// One staging-only edit rehearsal. No persistence, review branch or deployment authority.
+async function verifyDraft(){
+ const result=state.draftCheck={status:'running',queries:0};
+ const repo=git(),snapshot=await repo.catalog();
+ if(snapshot.sha!==env.RAILWAY_GIT_COMMIT_SHA)throw Error('version');
+ const goal='Implementa en public/studio/engineering.js un indicador compacto del estado de los perfiles de IA utilizando los datos disponibles en /studio-live-health. Conserva el diseño existente. Genera el código, ejecuta las comprobaciones y presenta el borrador para revisión. No publiques nada.';
+ const proposal=await orchestrate({repo:{read:repo.read},snapshot,getProof:()=>deploymentProof,
+  input:{mode:'edit',paths:[],limit:5,verifyGoal:true,goal},
+  guard:async()=>{},generate:async(...args)=>{
+   if(result.queries>=5)throw Error('budget');
+   result.queries++;return generate(...args);
+  },
+  event:async(role,action)=>{
+   if(['Generación','Verificación','Coherencia','Relectura','Bloqueo','Coherencia validada'].includes(action))result.step=action;
+  }});
+ if(proposal.report){result.status='diagnosis';return}
+ const path='public/studio/engineering.js',files=proposal.files||{};
+ const added=proposal.diff.map(x=>x.after).join('\n');
+ result.onlyClient=Object.keys(files).length===1&&Boolean(files[path]);
+ result.endpoint=added.includes('/studio-live-health');
+ result.count=added.includes('verifiedProfiles');
+ result.checks=proposal.checks.length;
+ result.reviewed=!!proposal.rationale;
+ result.status=result.onlyClient&&result.endpoint&&result.count&&result.checks>0&&result.reviewed?'ok':'unconfirmed';
 }

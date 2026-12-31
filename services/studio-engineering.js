@@ -324,13 +324,21 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   const priority=trace?[Runner.engine,Governance.strategy,Runner.timeline,'public/studio/engineering.js']:[Runner.engine,Governance.strategy];
   picks=[...new Set([...priority.filter(f=>readableFiles.includes(f)),...picks])].slice(0,6);
  }
- const deploymentUI=self&&!trace&&!create&&!paths.length&&/entorno|despliegue|railway|commit/i.test(goal);
- if(deploymentUI){
+ // A health consumer needs the actual producer, not just its route in the index.
+ const healthUI=input.mode==='edit'&&!create&&!trace&&self&&
+  (/\/studio-live-health\b/i.test(goal)||(/\bperfiles?\b/i.test(goal)&&/indicador|visual|interfaz|pantalla/i.test(goal)))&&
+  (!paths.length||paths.includes('public/studio/engineering.js'));
+ const deploymentUI=healthUI||self&&!trace&&!create&&!paths.length&&/entorno|despliegue|railway|commit/i.test(goal);
+ if(healthUI){
+  const consumers=paths.length?paths:['public/studio/engineering.js'];
+  picks=[...new Set([...consumers,'services/studio-live.js'])].filter(f=>readableFiles.includes(f)&&readable(f));
+  if(!picks.includes('public/studio/engineering.js')||!picks.includes('services/studio-live.js'))throw Error('Falta el cliente o la ruta de estado en esta revisión.');
+ }else if(deploymentUI){
   const focus=['public/studio/engineering.js','public/studio/index.html',Runner.engine,'services/studio-live.js'].filter(f=>readableFiles.includes(f)&&readable(f));
   picks=[...new Set([...focus,...picks])].slice(0,4);
  }
  let architecture=[],related=[],omissions=[],mounts=[];
- if(!paths.length&&!create&&input.atlas){
+ if(!healthUI&&!paths.length&&!create&&input.atlas){
   const index=await input.atlas(false,base);
   if(index.sha!==base.sha)throw Error('La rama cambió. Actualiza el índice.');
   const report=Atlas.facts(index,goal);
@@ -394,13 +402,14 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
    status:"refresh() recibe status.railway.environment y status.railway.commit. status.branch es solo configuración. /studio-live-health informa controles de arranque de pruebas, no conexiones continuas. Manejar ausencia y errores.",
    inspected:versionInfo(base.sha,process.env.RAILWAY_GIT_COMMIT_SHA)
   },
+  healthContract:healthUI?'GET /studio-live-health devuelve JSON directo. Usa únicamente campos presentes en el código de esta revisión. profiles es booleano, verifiedProfiles cuenta respuestas válidas del control de arranque. Ausente significa sin verificar. No inferir identidades ni estados individuales a partir del total.':undefined,
   revision:base.sha,startup:proof?.commit===base.sha?proof:null,
   sources:[]}:undefined;
  if(dependencies){
   for(const file of ['services/studio-live.js',Runner.engine]){
    const lines=source[file]?.split('\n')||[];
    for(const [i,line] of lines.entries()){
-    if(/^(?: route\('get','\/files'| return \{workBranch:BASE| app\.get\('\/studio-live-health'| route\('get','\/status'|  return \{branch:BASE,rows,railway:|const state=\{version:| state\.db=|  state\.github=| state\.ai=| if\(!staging\)return;)/.test(line)&&!sensitive(line))
+    if(((healthUI&&file==='services/studio-live.js'&&/state\.(?:profiles|verifiedProfiles|profileErrors|profileRetries)\b/.test(line))||/^(?: route\('get','\/files'| return \{workBranch:BASE| app\.get\('\/studio-live-health'| route\('get','\/status'|  return \{branch:BASE,rows,railway:|const state=\{version:| state\.db=|  state\.github=| state\.ai=| if\(!staging\)return;)/.test(line))&&!sensitive(line))
      dependencies.sources.push({file,line:i+1,code:line.slice(0,360)});
    }
   }
@@ -471,7 +480,10 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   const strategy=await Governance.decide({goal,trace,design,attempt,failure});
   if(/autonom[ií]a/i.test(input.goal)&&Object.hasOwn(source,Governance.strategy))strategy.focus='Identificar una mejora funcional para la autonomía en planificación, selección de perfiles o corrección dentro del módulo de estrategia.';
   await event('02','Estrategia',strategy.focus+' '+strategy.repair);
-  const context=sections(source,goal,request,strategy.wide||Boolean(request.path));
+  const context=sections(source,goal,request,healthUI||strategy.wide||Boolean(request.path));
+  // Keep a small requested file intact even when unrelated files consume its share.
+  if(request.path&&source[request.path]?.length<=48000&&context[request.path]?.partial)
+   context[request.path]=sections({[request.path]:source[request.path]},goal,request,true)[request.path];
   await event('02','Lectura',Object.entries(context).map(([f,v])=>f+' '+v.blocks.map(b=>'L'+b.first+'–'+b.last).join(', ')).join(' · '));
   const ids=strategy.roles;
   await event('03','Generación','Intento '+attempt+' de '+limit+' · una consulta compartida · perfiles '+ids.join(', '));
@@ -485,9 +497,13 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
    const spec=decode(answer);
    if(spec?.read||(attempt<cap&&typeof spec?.diagnosis==='string'&&/fragment|extract|truncad|contexto|incomplet/i.test(spec.diagnosis))){
     if(attempt===cap)throw Error('Límite de lectura alcanzado. Amplía las consultas en Herramientas.');
-    request=spec.read||{};
+    const diagnosis=spec.diagnosis||'';
+    const mentioned=Object.keys(source).filter(p=>context[p]?.partial&&diagnosis.includes(p));
+    const target=mentioned.find(p=>allowed(p))||mentioned[0];
+    request=spec.read||(target?{path:target}:{});
+    if(!spec.read)failure='La revisión previa no tuvo contexto suficiente. Comprueba los nuevos bloques. Si aún falta una línea, solicita read con ruta y línea exactas.';
     if(spec.read&&!Object.hasOwn(source,request.path)){
-     if(paths.length||!readableFiles.includes(request.path)||!readable(request.path)||Object.keys(source).length>=6)throw Error('Archivo adicional fuera de alcance.');
+     if(healthUI||paths.length||!readableFiles.includes(request.path)||!readable(request.path)||Object.keys(source).length>=6)throw Error('Archivo adicional fuera de alcance.');
      await guard();
      source[request.path]=await repo.read(request.path,base.sha);if(!allowed(request.path))readOnly.push(request.path);
     }
@@ -508,7 +524,7 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
     change.diff=[...previous.proposal.diff,...change.diff];
     if(change.diff.length>24)throw Error('Límite de 24 cambios por borrador. Divide la tarea.');
    }
-   if(!cases&&Array.isArray(spec.cases)&&spec.cases.length)cases=spec.cases;
+   if(Array.isArray(spec.cases)&&spec.cases.length)cases=spec.cases;
    if(!cases||sensitive(JSON.stringify(cases)))throw Error('Faltan pruebas seguras.');
    await event('08','Verificación','Validando '+change.diff.length+' cambios');
    const checks=await check(change.files,cases);
