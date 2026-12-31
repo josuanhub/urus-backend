@@ -453,6 +453,8 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   sources:[]}:undefined;
  if(dependencies){
   if(healthUI){
+   dependencies.profileCases=['/studio-live-health','verifiedProfiles','profileErrors','Perfiles IA'].map(contains=>({path:'public/studio/engineering.js',contains}));
+   dependencies.caseGuidance='Copia profileCases en cases sin concatenar etiquetas dinámicas. Si el ajuste pide un prefijo literal, añade otro caso contains con solo ese prefijo exacto, sin la hora dinámica, sin comillas de código ni puntuación extra. Mantén el montaje y las pruebas funcionales del borrador previo.';
    dependencies.formatExample=`Función pura de referencia del contrato. Puedes reutilizarla dentro del cliente antes de renderVersion. Pasa 'HTTP' en respuesta !ok y 'red' en catch. No uses un valor nulo indistinto para ambos.
 function formatProfileStatus(h,problem){
  const missing=why=>'Perfiles IA · sin verificar ('+why+')';
@@ -637,7 +639,7 @@ function formatProfileStatus(h,problem){
    });
    if(healthUI&&change.files['public/studio/engineering.js']?.includes('/studio-live-health')){
     const client=change.files['public/studio/engineering.js'];
-    try{checks.push(...await require('./studio-checks').checkProfileView(client))}
+    try{checks.push(...await require('./studio-checks').checkProfileView(client,goal))}
     catch(err){
      const lines=client.split('\n').filter(l=>l.trim()&&!source['public/studio/engineering.js'].includes(l)).join('\n').slice(0,3600);
      if(!sensitive(lines))repair={discardedLines:lines,instruction:'Estas líneas pertenecen al intento fallido. Corrige el caso indicado por failure según profileExamples. Reconstruye las ediciones desde context.'};
@@ -659,7 +661,12 @@ function formatProfileStatus(h,problem){
     const endView=finalView?.indexOf('let catalogTicket',startView);
     const finalContext=startView>=0&&endView>startView&&endView-startView<=11000?
       finalView.slice(startView,endView):undefined;
-    const material=JSON.stringify({objective,request:goal,finalContext,viewEvidence,diff:change.diff,base:base.sha,comparison:previous?'base a resultado final':'edición inicial',checks,cases,dependencies,previas:input.preflight,plan:spec.plan.slice(0,1500)});
+    const executedView=checks.some(c=>c.includes('DOM simulado'))?{
+     engine:'QuickJS, cliente generado en documento simulado con panel separado. No es un navegador real.',
+     checksPassed:['Un solo Perfiles IA tras renderVersion en version-strip','false, sin datos, falta de conteo, conteo negativo, cero, nueve, dos errores, HTTP y rechazo de red','hora local visible y éxito o fallo antiguo ignorado tras refresh nuevo'],
+     pending:'Comprobar el diseño en navegador móvil antes de publicar.'
+    }:undefined;
+    const material=JSON.stringify({objective,request:goal,executedView,finalContext,viewEvidence,diff:change.diff,base:base.sha,comparison:previous?'base a resultado final':'edición inicial',checks,cases,dependencies,previas:input.preflight,plan:spec.plan.slice(0,1500)});
     if(material.length>42000)throw Error('Cambio demasiado extenso para verificarlo. Reduce el alcance.');
     attempt++;
     await event('09','Coherencia','Consulta independiente · perfiles 8, 9 · comparar objetivo, cambios y pruebas');

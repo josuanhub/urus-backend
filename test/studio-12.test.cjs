@@ -186,6 +186,8 @@ test('perfiles ejecuta render del cliente y rechaza estado falso, duplicados y r
   show('verificados '+n+' · errores '+(h.profileErrors?.length||0)+' · '+new Date().toLocaleTimeString());
  }).catch(()=>show('sin verificar red'));`);
  assert.equal((await checkProfileView(candidate)).length,3);
+ await assert.rejects(checkProfileView(candidate,'prefijo literal «Lectura local»'),/prefijo/);
+ assert.equal((await checkProfileView(candidate.replace("+' · '+new Date()", "+' · Lectura local '+new Date()"),'prefijo literal «Lectura local»')).length,3);
  await assert.rejects(checkProfileView(candidate.replace('sin verificar carga','no cargados')),/estado 1/);
  await assert.rejects(checkProfileView(candidate.replace('push(healthLabel)','push(healthLabel,healthLabel)')),/montaje/);
  await assert.rejects(checkProfileView(candidate.replace('if(ticket!==statusTicket)return;healthLabel','healthLabel')),/concurrencia/);

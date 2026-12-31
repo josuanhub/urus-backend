@@ -86,7 +86,7 @@ async function check(files,cases=[]){
 }
 // Run only inside the same QuickJS worker as other candidate checks.
 // A small document double keeps the light DOM separate from the panel.
-async function checkProfileView(src){
+async function checkProfileView(src,goal=''){
  const end=src.indexOf('let catalogTicket');
  if(end<0||!src.startsWith('(()=>{'))throw Error('Prueba de montaje: no se pudo aislar refresh y renderVersion.');
  const body=`
@@ -125,6 +125,7 @@ async function checkProfileView(src){
  }
  if(!/verificados\D*9\b/.test(labels[0])||!/\d{1,2}:\d{2}/.test(labels[0])||!/verificados\D*0\b/.test(labels[5])||!/errores\D*2\b/.test(labels[5]))throw Error('Prueba de conteos: muestra verificados N (incluido cero), errores N y hora local.');
  if(!labels.slice(8).every(t=>/verificados\D*7\b/.test(t)))throw Error('Prueba de concurrencia: una respuesta antigua cambió el resultado vigente.');
+ if(/prefijo literal «Lectura local»/.test(goal)&&![0,5,8,9].every(i=>/lectura local[^0-9]*[0-9]{1,2}:[0-9]{2}/.test(labels[i])))throw Error('Prueba de conteos: falta el prefijo Lectura local antes de la hora.');
  return ['QuickJS · montaje único en version-strip con DOM simulado','QuickJS · false, datos ausentes, conteos válidos e inválidos, HTTP y red','QuickJS · respuesta y error obsoletos ignorados'];
 }
 module.exports={check,isolated,checkProfileView};
