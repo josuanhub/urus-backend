@@ -209,7 +209,21 @@ function panel(open){
  panelToggle.setAttribute('aria-expanded',String(open));
  panelToggle.textContent=open?'Ocultar actividad':'Actividad y cambios';
 }
-panelToggle.onclick=()=>panel(!workspace.classList.contains('panel-open'));
+panelToggle.onclick=()=>{
+ panel(!workspace.classList.contains('panel-open'));
+ try{localStorage.setItem('studio-panel',String(workspace.classList.contains('panel-open')))}catch{}
+};
+let preferOpen=innerWidth>850;
+try{const saved=localStorage.getItem('studio-panel');if(saved!==null)preferOpen=saved==='true'}catch{}
+panel(preferOpen);
+for(const btn of document.querySelectorAll('#studio-actions button')){
+ btn.onclick=async()=>{
+  if(working||watch||isRecording)return showNotif('Termina primero la tarea o el dictado.');
+  const prev=input.value,origin=thread;
+  await window.studioRoute(btn.dataset.task,false);
+  if(thread===origin&&prev&&!input.value){input.value=prev;updateCount()}
+ };
+}
 function revealReview(){
  panel(true);
  $('scroll').scrollTop=0;
@@ -280,12 +294,15 @@ function render(){
    el(intro,'button','Preparar una función con pruebas').onclick=()=>$('example').click();
    el(intro,'button','Explorar archivos de Studio').onclick=()=>{$('query').value='studio';files();ui.querySelector('main').classList.add('showTools');$('query').focus()};
   }
- }else if(tab==='Archivo'&&p?.kind!=='strategy')el(o,'pre',reading||'Selecciona el nombre de un archivo.');
+ }else if(tab==='Archivo'&&!['strategy','audit'].includes(p?.kind))el(o,'pre',reading||'Selecciona el nombre de un archivo.');
  else if(p?.report){
-  if(tab==='Pruebas'&&p.kind==='tests'){
+  if(tab==='Pruebas'&&p.testResults?.length){
+   el(o,'h2','Comprobaciones · '+p.testResults.length);
+   for(const line of p.testResults)el(o,'div','✓ '+line,'track');
+  }else if(tab==='Pruebas'&&p.kind==='tests'){
    el(o,'h2','Resultados · Business Scan');
    for(const line of p.evidence)el(o,'div','✓ '+line,'track');
-  }else if(tab==='Archivo'&&p.kind==='strategy'){
+  }else if(tab==='Archivo'&&['strategy','audit'].includes(p.kind)){
    for(const line of p.evidence)el(o,'pre',line);
   }else el(o,'p','Consulta de solo lectura. No hay cambios que guardar.');
  }
@@ -421,8 +438,13 @@ function reportJob(){
  }
  if(job.state==='diagnosed'){
   note(p.kind==='chat'?'Conversación · sin cambios':p.kind==='clarify'?'Esperando aclaración':'Informe de solo lectura');
+  if(t.includes('INVESTIGACIÓN SOLICITADA')&&p.evidence?.some(v=>/^QuickJS · /.test(v))&&/sintaxis/.test(t.split('INVESTIGACIÓN SOLICITADA')[0])&&!t.includes('Soy URUS Studio'))t=t.split('INVESTIGACIÓN SOLICITADA').at(-1).trim();
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
+  if(p.kind==='audit'){
+   if(p.testResults?.length&&!p.reconstructed&&!p.localOnly)t+='\n\nPasaron '+p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.';
+   tab='Archivo';render();revealReview();
+  }
   if(p.kind==='strategy'){note(p.reviewed?'Criterio revisado · consulta las fuentes':'Revisión pendiente · comprueba las fuentes')}
   if(p.kind==='tests'){tab='Pruebas';render();revealReview();note('Pruebas aisladas · servicios simulados')}
   if(p.sources?.length)parts.push('Fuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · '));
@@ -436,6 +458,7 @@ function display(lines){
  for(const line of lines)el($('out'),'pre',line);
 }
 function showAtlas(a){
+ revealReview();
  display([a.plan,...a.evidence]);
  const field=el($('out'),'input','');field.placeholder='Buscar archivo, función, tabla o ruta';
  const area=el($('out'),'div','');
@@ -525,9 +548,17 @@ window.restoreProject=async()=>{
   if(!ready())return;
   if(!ctx.id){window.restoreStudioDialog();return}
   lastContext=ctx.objective||'';
-  for(const m of ctx.messages||ctx.turns){history.push(m);addMessage(m.role,m.content,true,'',true)}
+  for(const m of ctx.messages||ctx.turns){
+   let detail='';
+   if(m.role==='assistant'&&m.content.includes('INVESTIGACIÓN SOLICITADA')&&m.content.includes('QuickJS · ')&&!m.content.includes('Soy URUS Studio')){
+    const parts=m.content.split('INVESTIGACIÓN SOLICITADA');
+    detail=parts.shift().trim();m.content=parts.join('\n').trim();
+   }
+   history.push(m);addMessage(m.role,m.content,true,detail,true);
+  }
   remember();
   const msgs=document.getElementById('messages');msgs.scrollTop=msgs.scrollHeight;
+  if(ctx.kind==='audit'&&ctx.state==='diagnosed'&&!job&&!working){await follow(ctx.id)}
   if(ctx.state==='running'){watch=ctx.id;busy.textContent='Studio está trabajando…';await follow(ctx.id)}
  }catch{if(ready()){window.restoreStudioDialog();showNotif('No pude recuperar el historial del servidor.')}}
 };
@@ -557,6 +588,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
  resetStudioReview();attach();note('Revisando…');
  try{
+  if(['tests','logs','atlas','edit','review'].includes(action)||/^(audita|profundiza|investiga|ejecuta las pruebas)/.test(message))panel(true);
   if(action==='resume'||action==='preview'){
    await recall(turn,action==='preview');
   }else if(action==='tests'){
@@ -592,6 +624,7 @@ window.studioRoute=async function(t,explicit,visible=t){
    const lines=[v.origin+' · '+v.note,!git?'GitHub sin conexión. Los registros se consultan por separado.':'GitHub '+git.sha.slice(0,9)+' · Railway '+(deployment.slice(0,9)||'sin versión')+' · '+(!deployment?'Sin comparación disponible':deployment===git.sha?'Versiones coincidentes':'Versiones distintas'),...v.events.slice(0,40).map(e=>e.at+' · '+e.label+' '+(e.code||''))];
    display(lines);say(lines.slice(0,7).join('\n')+(v.events.length?'':'\nSin eventos reconocidos en esta muestra.'));note('Sin llamadas al modelo.');
   }else{
+   if(message.startsWith('audita todo el repositorio. investiga la arquitectura')){lastAudit=null;selected.clear()}
    if(action==='auto'){parentJob=null;$('create').value=''}
    if(action==='edit'&&job?.state==='review'&&job.proposal?.rationale&&/^(?:ajusta|modifica|corrige|cambia) (?:el borrador|la propuesta|ese cambio)/i.test(t))parentJob=job.id;
 
@@ -607,7 +640,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  finally{working=false;button.disabled=false;if(turn!==thread)return true;if(!watch)busy.textContent='';if(savedDraft&&!input.value)input.value=savedDraft;input.focus()}
  return true;
 };
-window.clearEngineering=(forget=false)=>{if(forget)try{sessionStorage.removeItem('studio-dialog:'+currentProject)}catch{}thread++;statusTicket++;busy.textContent='';panel(false);
+window.clearEngineering=(forget=false)=>{if(forget)try{sessionStorage.removeItem('studio-dialog:'+currentProject)}catch{}thread++;statusTicket++;busy.textContent='';
  $('latest').hidden=true;$('latest').onclick=null;$('history').replaceChildren();$('recent').replaceChildren();
  queueMicrotask(safe(refresh));watch=null;lastContext='';lastAudit=null;reset()};
 window.studioReady=()=>{attach();window.restoreProject();safe(init)()};
