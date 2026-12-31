@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-15') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-16') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -174,6 +174,7 @@ function draftFailure(reason){
  for(const [re,category] of [
   [/^Prueba de montaje: conserva/,'view-runtime'],[/^Prueba de montaje/,'mount'],
   [/^Prueba de estado/,'profile-state'],[/^Prueba de conteos/,'counts'],[/^Prueba de concurrencia/,'race'],
+  [/^Máximo ocho/,'case-limit'],[/^Creación/,'creation'],[/^Cannot read|^Cannot access|is not defined|is not a function/,'engine'],[/^Unexpected|^JSON/,'decode'],
   [/^Ancla/,'anchor'],[/^Cambio demasiado extenso/,'size'],[/^Cambio rechazado por alcance/,'review'],
   [/^No se pudo verificar|^No se obtuvo una revisión/,'verifier'],
   [/^No hay cambios/,'empty'],[/^El cambio final/,'reconstruction'],[/^Sintaxis/,'syntax'],
