@@ -764,6 +764,17 @@
  #toolbar-right #prepare-edit-btn,#toolbar-right #send-btn{font-size:11px;letter-spacing:0;padding:6px;margin:0}
  #char-count{margin-right:auto}
 }
+</style><style>
+#studio-workspace:not(.panel-open){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#studio-workspace:not(.panel-open) #studio-review{display:none}
+#messages .msg-row,#input-area{width:100%;max-width:860px;margin-inline:auto;box-sizing:border-box}
+#messages .msg-content{font-size:16px;line-height:1.65;overflow-wrap:anywhere}
+#welcome p{color:#ccc8bf;line-height:1.5;max-width:460px}
+#panel-toggle[aria-expanded=true]{color:var(--gold)}
+#studio-busy{font-size:13px;color:#e8ca86;padding:4px 12px;text-align:center}
+#studio-busy:empty{display:none}
+#topbar-right{flex-wrap:wrap}
+@media(max-width:700px){#topbar-right{gap:4px}#topbar-right .top-btn{padding:5px;font-size:11px}#version-strip{max-height:42px;overflow:auto}}
 </style></head>
 <body>
 
@@ -828,11 +839,10 @@
         <span id="project-badge">ACTIVO</span>
       </div>
       <div id="topbar-right">
-        <select id="text-provider" class="top-btn" aria-label="Proveedor del chat de texto" title="Automático usa DeepSeek para texto e ingeniería y Claude para adjuntos.">
-          <option value="auto">Automático</option><option value="original">Anthropic · Claude</option><option value="deepseek">DeepSeek</option>
-        </select>
-        <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas de ingeniería</button>
-        <button class="top-btn" onclick="clearChat()">Limpiar conversación</button>
+        <input type="hidden" id="text-provider" value="auto">
+        <button class="top-btn" id="panel-toggle" aria-expanded="false" aria-controls="studio-review" type="button">Actividad y cambios</button>
+        <button class="top-btn" style="color:#e8ca86" type="button" id="engineeringOpen">◎ Herramientas</button>
+        <button class="top-btn" onclick="clearChat()">Limpiar pantalla</button>
       </div>
       <div id="version-strip" role="status" aria-live="polite">Entorno y versión sin verificar</div>
     </div>
@@ -845,16 +855,13 @@
           <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
         </svg>
         <h2>URUS STUDIO</h2>
-        <p>Dirección maestra v1.0 · MS-Ω / A33</p>
-        <p>Cuéntame tu idea, pide una investigación o prepara un borrador. Guardar cambios requiere tu aprobación.</p>
+        <p>¿Qué tienes en mente?</p>
+        <p>Podemos conversar, investigar o preparar un cambio. Tú decides qué se guarda en el código.</p>
         <div id="studio-quick">
           <button onclick="quickSend('¿Dónde nos quedamos?')">Retomar proyecto</button>
           <button onclick="quickSend('Enséñame cómo quedó')">Ver último borrador</button>
           <button onclick="quickSend('Estoy pensando en cambiar Business Scan. ¿Qué opinas según la dirección maestra?')">Pedir criterio</button>
-          <button onclick="quickSend('Ejecuta las pruebas de Business Scan')">Probar Business Scan</button>
-          <button onclick="quickSend('Audita todo el repositorio')">Auditar repositorio</button>
-          <button onclick="quickSend('Explícame la arquitectura de Factory')">Entender Factory</button>
-          <button onclick="quickSend('Consulta los logs de Railway')">Consultar Railway</button>
+          <button onclick="quickSend('¿Qué recuerdas de este proyecto?')">Memoria</button>
         </div>
       </div>
     </div>
@@ -874,22 +881,22 @@
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
       <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
-      <button id="stop-tts-btn" onclick="stopConversation();stopTTS()">DETENER</button>
+      <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
     </div>
 
+    <div id="studio-busy" role="status"></div>
     <!-- INPUT -->
     <div id="input-area">
       <div id="file-drop-zone" style="padding: 0 20px; margin-bottom: 8px;" ondragover="event.preventDefault(); this.style.borderColor='var(--gold)';" ondragleave="this.style.borderColor='var(--border2)';" ondrop="handleFileDrop(event)">
   <div style="border: 1px dashed var(--border2); border-radius: 8px; padding: 10px; text-align: center; font-size: 0.7rem; color: var(--text3); cursor: pointer;" onclick="document.getElementById('hidden-file-input').click()">
-    📎 Arrastra una imagen o PDF aquí, o haz clic para seleccionar
+    📎 Adjuntar imagen o PDF · Claude procesa los adjuntos
   </div>
 <input type="file" multiple id="hidden-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(event)">
       </div>
       <div id="input-wrapper">
         <textarea id="input" placeholder="Cuéntame qué estás pensando…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
         <div id="input-toolbar">
-          <button type="button" class="tool-btn" id="talk-btn" aria-pressed="false" onclick="toggleConversation()" title="Conversación por voz. Envía cada frase al terminar de hablar.">Conversar por voz</button>
-          <button class="tool-btn" id="mic-btn" onclick="toggleMic()" title="Hablar">
+          <button class="tool-btn" id="mic-btn" onclick="toggleMic()" title="Dicta y revisa antes de enviar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -936,7 +943,7 @@
 <script>
 // ── STATE ──
   let password = '';
-  let studioMemory = { edits: [], conversations: [], errors: [] };
+
   let currentProject = 'GENERAL';
   let history = [];
   let deepHistory=[];
@@ -955,51 +962,6 @@ const STUDIO_CONTEXT = 'Studio propone cambios en Ingeniería. Requiere verifica
     'URUS_CORE': 'Proyecto URUS Core / Console. Factoría de software autónoma multitenant. Generación dinámica de estructuras de base de datos y endpoints universales en Node.js/Express/PostgreSQL.'
   };
   // ── LOGIN ──
-async function loadStudioMemory() {
-    const projectAtStart=currentProject,threadAtStart=history;
-    const active=()=>projectAtStart===currentProject&&threadAtStart===history;
-    const restored=history.length>0||window.restoreStudioDialog?.();
-    try {
-      const res = await fetch('/v1/studio/memory/load', {
-        headers: { 'x-studio-password': password }
-      });
-      const data = await res.json();
-      if (!active() || !data.ok) return;
-      studioMemory.edits = data.recent_edits || [];
-      studioMemory.conversations = data.recent_conversations || [];
-      studioMemory.errors = data.recent_errors || [];
-      if (data.recent_edits?.length || data.recent_errors?.length) {
-        const welcome = document.getElementById('welcome');
-        if (welcome) {
-          const div = document.createElement('div');
-          div.style.cssText = 'background:rgba(201,168,76,0.06);border:1px solid rgba(201,168,76,0.2);border-radius:8px;padding:12px 16px;margin-top:16px;max-width:500px;';
-          div.innerHTML = '<div style="font-size:0.6rem;letter-spacing:2px;color:#c9a84c;margin-bottom:6px;">MEMORIA CARGADA</div><div style="font-size:0.78rem;color:#e8e8e8;">' + data.recent_edits.length + ' cambios recientes. ' + data.recent_errors.length + ' errores.</div>';
-          welcome.appendChild(div);
-        }
-      }
-    } catch(e) {
-      console.log('Memory load failed:', e.message);
-    }
-
-    try {
-      if(restored||!active()||history.length)return;
-      const convRes = await fetch('/v1/studio/conversations/last?project=' + encodeURIComponent(currentProject), {
-        headers: { 'x-studio-password': password }
-      });
-      const convData = await convRes.json();
-      if(!active()||history.length)return;
-      if (Array.isArray(convData.messages) && convData.messages.length > 0) {
-        for (const msg of convData.messages) {
-          if (!['user','assistant'].includes(msg.role) || typeof msg.content!=='string') continue;
-          history.push({ role: msg.role, content: msg.content });
-          addMessage(msg.role, msg.content,false,"",true);
-        }
-        showNotif('💬 ' + convData.messages.length + ' mensajes recuperados de ' + projectAtStart);
-      }
-    } catch(e) {
-      console.log('Conversation load failed:', e.message);
-    }
-  }
   async function saveToMemory(type, content, metadata) {
     try {
       await fetch('/v1/studio/memory/save', {
@@ -1031,7 +993,7 @@ async function login() {
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
       document.getElementById('input').focus();
-      loadStudioMemory();
+
       window.studioReady?.();
     } catch {
       const inp = document.getElementById('pwd-input');
@@ -1042,8 +1004,12 @@ async function login() {
   }
   // ── PROJECT ──
   function setProject(id, name) {
-    stopConversation();stopMic();window.clearEngineering?.();
+    stopMic();window.clearEngineering?.();
     resetStudioReview();
+    if(currentProject!==id){
+      byId('input').value='';updateCount();window.pendingFiles=[];renderPendingFiles();
+      window.studioSessionId=crypto.randomUUID();
+    }
     currentProject = id;
     history = [];deepHistory=[];
     document.getElementById('project-name').textContent = name;
@@ -1054,7 +1020,7 @@ async function login() {
       <div id="welcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text3);padding:40px;">
         <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">${name} · Escribe tu pregunta abajo o abre Ingeniería para trabajar con el código.</p>
       </div>`;
-    stopTTS();window.restoreStudioDialog?.();
+    stopTTS();window.restoreProject?.();
   }
 
   function resetStudioReview() {
@@ -1063,16 +1029,16 @@ async function login() {
   }
 
   function clearChat() {
-    stopConversation();stopMic();window.clearEngineering?.(true);
+    stopMic();window.clearEngineering?.(true);
     resetStudioReview();
     history = [];deepHistory=[];
     stopTTS();
     const msgs = document.getElementById('messages');
     msgs.innerHTML = `
       <div id="welcome" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text3);padding:40px;">
-        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">Chat limpiado.</p>
+        <p style="font-size:0.75rem;color:var(--text3);letter-spacing:1px;">Pantalla limpia · El historial se conserva.</p>
       </div>`;
-    showNotif('Chat limpiado');
+    showNotif('Pantalla limpia · El historial se conserva');
   }
 
   // ── MARKDOWN RENDERER ──
@@ -1178,17 +1144,7 @@ async function login() {
       const more=document.createElement('button');more.className='msg-action-btn';more.textContent='Copiar todo';more.onclick=()=>copyText(more,content+'\n\n'+details);actions.append(more);
       const listen=document.createElement('button');listen.className='msg-action-btn';listen.textContent='Escuchar todo';listen.onclick=()=>speakText(content+'\n'+details);actions.append(listen);
     }
-    if(role==='assistant'&&!restoring){
-      if(conversation&&conversation.phase==='waiting'){
-        const session=conversation;
-        voicePhase('speaking','Hablando · terminar');
-        speakText(content,()=>{
-          if(session!==conversation)return;
-          clearTimeout(session.timer);
-          session.timer=setTimeout(()=>listenTurn(session),350);
-        });
-      }else if(autoSpeak)speakText(content);
-    }
+    if(role==='assistant'&&autoSpeak&&!restoring)speakText(content);
     row.appendChild(meta);
     row.appendChild(contentDiv);
     if (role === 'assistant') row.appendChild(actions);
@@ -1208,8 +1164,9 @@ async function login() {
 // Reemplaza TODA esa función por esta:
 // ============================================================
 async function sendMessage(prepareEdit = false) {
-    stopConversation();
-    stopMic();stopTTS();
+    
+    if(recognition){stopMic();byId('input').focus();showNotif('Revisa el texto y pulsa Enviar.');return}
+    stopTTS();
 const input = document.getElementById('input');
     const text  = input.value.trim();
     if (!text) return;
@@ -1894,7 +1851,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    else{speechSynthesis.resume();if(advance){const next=advance;advance=null;next()}}
   }
   function speakText(text,finished){
-   if(!finished)stopConversation();
+
    stopMic();stopTTS();
    const synth=window.speechSynthesis;
    if(!synth||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no tiene lectura de voz. Prueba Chrome o Safari.');
@@ -1914,7 +1871,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
     u.onerror=e=>{
      if(id!==speechId||currentUtterance!==u)return;
      if(!retry&&e.error!=='not-allowed')return next(true);
-     stopConversation();stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
+     stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
     };
     try{synth.resume();synth.speak(u)}catch{u.onerror({})}
    }
@@ -1925,7 +1882,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    try{localStorage.setItem('studio-read',on?'1':'0')}catch{}
   }
   function toggleAutoSpeak(){
-   stopConversation();
+   
    setVoice(!autoSpeak);
    if(!autoSpeak)stopTTS();else speakText('Lectura automática activada.');
    showNotif(autoSpeak?'Leeré cada respuesta nueva.':'Lectura automática desactivada.')
@@ -1936,66 +1893,16 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    if(dictButton){dictButton.classList.remove('recording');dictButton.innerHTML=dictButton.dataset.original;dictButton=null}
    if(r)try{r.stop()}catch{}
   }
-  let conversation=null;
-  function voicePhase(phase,label){
-   if(conversation)conversation.phase=phase;
-   const b=byId('talk-btn');
-   b.textContent=label;b.setAttribute('aria-pressed',String(!!conversation));
-   b.classList.toggle('recording',!!conversation);
-  }
-  function stopConversation(){
-   const old=conversation;if(!old)return;
-   conversation=null;clearTimeout(old.timer);
-   try{old.rec?.abort()}catch{}
-   stopTTS();voicePhase('off','Conversar por voz');
-  }
-  function listenTurn(session){
-   if(conversation!==session)return;
-   if(document.hidden||!window.canTalk?.()){stopConversation();return}
-   const r=session.rec=new session.R();
-   voicePhase('listening','Escuchando · terminar');
-   r.lang='es-PR';r.continuous=false;r.interimResults=false;
-   let text='';
-   r.onresult=e=>{
-    if(conversation!==session||session.rec!==r)return;
-    text=Array.from(e.results).filter(v=>v.isFinal).map(v=>v[0].transcript).join(' ').trim();
-   };
-   r.onerror=()=>{
-    if(conversation!==session||session.rec!==r)return;
-    stopConversation();showNotif('Voz detenida. Comprueba el permiso del micrófono o usa Dictar.');
-   };
-   r.onend=async()=>{
-    if(conversation!==session||session.rec!==r)return;
-    session.rec=null;
-    if(!text||document.hidden||!window.canTalk?.()||/^(?:terminar conversación|detener conversación|para de escuchar)[.!]?$/i.test(text)){
-     stopConversation();return;
-    }
-    voicePhase('waiting','Pensando · terminar');
-    clearTimeout(session.timer);
-    session.timer=setTimeout(()=>{if(conversation===session&&session.phase==='waiting')stopConversation()},120000);
-    try{await window.studioRoute(text,false,text,true)}catch{stopConversation();showNotif('No se pudo enviar el mensaje.')}
-   };
-   try{r.start()}catch{stopConversation();showNotif('No se pudo iniciar el micrófono.')}
-  }
-  function toggleConversation(){
-   if(conversation)return stopConversation();
-   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-   if(!R||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no admite conversación por voz. Usa el dictado del teclado.');
-   if(!window.canTalk?.())return showNotif('Termina el mensaje o la tarea en curso antes de empezar.');
-   if(!confirm('El navegador transcribirá tu voz. Cada intervención se enviará a Studio al hacer una pausa. Al terminar de responder, volverá a escuchar. Pulsa Terminar para parar. En este modo solo conversamos.'))return;
-   stopMic();stopTTS();conversation={R};listenTurn(conversation);
-  }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopConversation()});
-  window.addEventListener('pagehide',stopConversation);
-  byId('input').addEventListener('input',()=>{if(conversation)stopConversation()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMic()});
+  window.addEventListener('pagehide',stopMic);
   function toggleMic(field=byId('input'),button=byId('mic-btn')){
-   stopConversation();
-   if(recognition)return stopMic();
+   
+   if(recognition){stopMic();field.focus();showNotif('Revisa el texto y pulsa Enviar.');return}
    const R=window.SpeechRecognition||window.webkitSpeechRecognition;
    if(!R)return showNotif('Dictado no disponible. Usa el micrófono del teclado.');
    stopTTS();
    const r=recognition=new R(),prefix=field.value.trimEnd();
-   dictButton=button;button.dataset.original=button.innerHTML;button.classList.add('recording');button.textContent='Detener dictado';
+   dictButton=button;button.dataset.original=button.innerHTML;button.classList.add('recording');button.textContent='Terminar dictado';
    isRecording=true;r.lang='es-PR';r.continuous=true;r.interimResults=true;
    r.onresult=e=>{
     if(recognition!==r)return;
@@ -2031,9 +1938,11 @@ function handleFileSelect(event) {
   files.forEach(processFile);
 }
 function processFile(file) {
+  const origin=currentProject;
 const reader = new FileReader();
   reader.onload = function(e) {
     const base64Data = e.target.result.split(',')[1];
+    if(origin!==currentProject)return;
     if (!window.pendingFiles) window.pendingFiles = [];
     window.pendingFiles.push({ name: file.name, mimeType: file.type, base64Data: base64Data });
     renderPendingFiles();
@@ -2074,6 +1983,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=22"></script>
+<script src="engineering.js?v=23"></script>
 </body>
 </html>
