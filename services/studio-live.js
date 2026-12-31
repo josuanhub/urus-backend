@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.6',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.7',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -45,9 +45,16 @@ async function start(router){
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
   db:state.db,ai:state.ai,checks:state.checks,replay:state.replay
- }));
+ }),verifyBrowser);
 }
-let deploymentProof,claimTest,profilePool;
+let deploymentProof,claimTest,profilePool,localPort;
+async function verifyBrowser(options){
+ if(!staging||!localPort)throw Error('Studio sin entorno de pruebas.');
+ const driver=require('./studio-runner-browser');
+ const http=await driver.http(localPort,env.STUDIO_PASSWORD);
+ await options.event?.('08','HTTP',http.join(' · '));
+ return {...await driver.run(options),http};
+}
 // Cache only counts and bounded failure categories. Never persist prompts or model answers.
 async function profileEvidence(pool,key,audit){
  await pool.query(`CREATE TABLE IF NOT EXISTS studio_profile_evidence(
@@ -106,6 +113,7 @@ function probe(app){
 module.exports={install,probe};
 module.exports.verify=async function(port){
  if(!staging)return;
+ localPort=port;
  const call=async(path,data)=>{
   const res=await fetch('http://127.0.0.1:'+port+'/v1/os-brain/engineering'+path,{
    redirect:'error',headers:{'x-studio-password':env.STUDIO_PASSWORD,'content-type':'application/json'},
@@ -135,6 +143,7 @@ module.exports.verify=async function(port){
   verifyStrategy().catch(()=>{state.strategy='failed'});
   verifyEngineering().catch(e=>{state.engineering=draftFailure(e.message)});
   verifyRepositoryAudit().catch(()=>{state.repositoryAudit='failed'});
+  verifyBrowserBoot(call).catch(()=>{state.browser='failed'});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
@@ -330,4 +339,45 @@ async function verifyRepositoryAudit(){
  state.auditSessionTrace=result.targets?.includes('DELETE /api/espejo/session')||false;
  state.auditPrefixTrace=result.targets?.includes('/v1/urus')||false;
  state.repositoryAudit=result.base===env.RAILWAY_GIT_COMMIT_SHA&&result.reconstructed&&result.auditEvidence?.length>0&&result.testResults?.length===33&&result.reviewed&&state.auditAdditionalFiles>0&&queries<=3?'ok':'unconfirmed';
+}
+
+async function verifyBrowserBoot(call){
+ state.browser='running';
+ const {id}=await call('/browser',{project:'STUDIO_QA'});
+ for(let i=0;i<55;i++){
+  await new Promise(r=>setTimeout(r,1500));
+  const job=await call('/jobs/'+id);
+  if(job.state==='running')continue;
+  const p=job.proposal;
+  state.browserHTTP=p?.http?.length||0;
+  state.browserViews=p?.visual?.map(v=>v.width)||[];
+  state.browserRollback=!!p?.rolledBack&&p.visual.every(v=>v.baselineDifference<=1);
+  state.browserDetected=p?.detected?.length||0;
+  state.browser=job.state==='diagnosed'&&state.browserHTTP===4&&state.browserViews.length===2&&state.browserRollback&&state.browserDetected>=2?'ok':'unconfirmed';
+  if(state.browser==='ok')verifyRepair().catch(e=>{state.visualRepair='failed';state.visualRepairStage=draftFailure(e.message)});
+  if(state.browser!=='ok')state.browserStage=job.events.at(-1)?.note?.match(/^(?:Prueba de navegador · [a-z]+|Prueba base|Prueba HTTP fallida|Prueba de restauración visual|Prueba sin detección)/)?.[0]||'other';
+  return;
+ }
+ state.browser='timeout';
+}
+
+// Bounded rehearsal. Seed a rejected HTML candidate and ask the configured
+// generator to repair it. No commit, promotion, or branch writer is provided.
+async function verifyRepair(){
+ const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-17-visual-repair') ON CONFLICT DO NOTHING");
+ if(!ticket.rowCount){state.visualRepair='previous-run';return}
+ state.visualRepair='running';
+ const file='public/studio/index.html',sha=env.RAILWAY_GIT_COMMIT_SHA;
+ const html=await require('node:fs/promises').readFile(require('node:path').resolve(__dirname,'..',file),'utf8');
+ const repo={catalog:async()=>({sha,files:[file]}),read:async p=>{if(p!==file)throw Error('scope');return html}};
+ let seed=true,rolled=false,queries=0;
+ const result=await orchestrate({repo,input:{mode:'edit',goal:'En public/studio/index.html añade únicamente title="Enviar texto" al botón con id="send-btn". Debe quedar visible y conservar su función. Usa antes id="send-btn" y después id="send-btn" title="Enviar texto". No publiques.',paths:[file],create:'',limit:4,verifyGoal:true,verifyBrowser},
+ guard:async()=>{},event:async(role,action)=>{if(action==='Reversión')rolled=true},
+ generate:async(...args)=>{
+  if(!seed){queries++;return generate(...args)}
+  seed=false;
+  return JSON.stringify({plan:'Añadir título a Enviar',edits:[{path:file,before:'id="send-btn"',after:'id="send-btn" title="Enviar texto" style="display:none!important"'}],cases:[{path:file,contains:'title="Enviar texto"'}]});
+ }});
+ state.visualRepairQueries=queries;
+ state.visualRepair=rolled&&result.rationale&&result.visual?.length===2&&result.files?.[file]?.includes('title="Enviar texto"')?'ok':'unconfirmed';
 }
