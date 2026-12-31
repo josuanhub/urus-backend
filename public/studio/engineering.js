@@ -102,7 +102,7 @@ async function refresh(){
  renderVersion();
  void refreshHealth(ticket);
  let status;
- try{status=await api('/status')}
+ try{status=await api(typeof currentProject==='string'?'/status?project='+encodeURIComponent(currentProject):'/status')}
  finally{
   if(ticket===statusTicket){
    lastStatus=status;statusTime=Array.isArray(status?.rows)?'lectura '+new Date().toLocaleTimeString():'';
@@ -147,7 +147,7 @@ async function init(){
 }
 async function follow(id){
  const ticket=++seq;clearTimeout(timer);
- let next;try{next=await api('/jobs/'+id)}catch(e){if(ticket===seq){watch=null;window.stopConversation?.()}throw e}
+ let next;try{next=await api('/jobs/'+id)}catch(e){if(ticket===seq){watch=null;busy.textContent='No se pudo recuperar la respuesta. Prueba «¿Dónde nos quedamos?».'}throw e}
  if(ticket!==seq||box.hidden)return;
  job=next;if(!['running','saving'].includes(job.state)&&!job.goal.startsWith('Pruebas de '))lastContext=job.proposal?.kind==='clarify'?(job.proposal.objective||''):job.proposal?.objective||job.goal;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
@@ -203,7 +203,15 @@ function replayFrame(job,cursor){
  if(cursor===null&&job)Object.assign(log,{state:job.state,summary:job.summary,base:job.proposal?.base,hash:job.proposal?.hash,checks:job.proposal?.checks,outcome:job.outcome});
  return log;
 }
+const workspace=document.getElementById('studio-workspace'),panelToggle=document.getElementById('panel-toggle'),busy=document.getElementById('studio-busy');
+function panel(open){
+ workspace.classList.toggle('panel-open',open);
+ panelToggle.setAttribute('aria-expanded',String(open));
+ panelToggle.textContent=open?'Ocultar actividad':'Actividad y cambios';
+}
+panelToggle.onclick=()=>panel(!workspace.classList.contains('panel-open'));
 function revealReview(){
+ panel(true);
  $('scroll').scrollTop=0;
  const review=document.getElementById('studio-review');
  if(review&&dock.contains(box))review.scrollTop=0;
@@ -370,11 +378,11 @@ $('activity').onclick=()=>{ui.querySelector('main').classList.remove('showTools'
 $('tools').onclick=()=>{ui.querySelector('main').classList.remove('showActivity');ui.querySelector('main').classList.toggle('showTools')};
 $('start').onclick=safe(()=>submit('edit'));
 $('diagnose').onclick=safe(()=>submit('diagnose'));
-async function submit(mode,fromChat=false,voice=false){
+async function submit(mode,fromChat=false){
  if(mode==='edit'&&job?.proposal?.report&&!$('goal').value.trim())$('goal').value=job.goal;
  if(job?.state==='running')return note('Espera el resultado o cancela la tarea actual.');
 
- const originThread=thread;stopMic();const payload={conversationOnly:voice,project:currentProject,prior:mode==='auto'?priorTurns():undefined,provider:document.getElementById("text-provider").value,mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:['auto','edit'].includes(mode)?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
+ const originThread=thread;stopMic();const payload={project:currentProject,prior:mode==='auto'?priorTurns():undefined,provider:document.getElementById("text-provider").value,mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:['auto','edit'].includes(mode)?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
  if(mode==='edit'&&/^puedo inventariar la rama/i.test(payload.goal))return note('Es una respuesta de ayuda. Escribe el objetivo del cambio.');
  if(!payload.goal)return note('Describe el cambio.');
  $('diagnose').disabled=$('start').disabled=true;hideMenus();
@@ -400,7 +408,7 @@ function say(t,details=''){
 function reportJob(){
  if(!watch||job?.id!==watch||['running','saving'].includes(job.state))return;
  watch=null;
- if(job.state==='failed'||job.state==='cancelled')window.stopConversation?.();
+ busy.textContent='';
  let t=job.proposal?.plan||job.events.at(-1)?.note||states[job.state];
  const p=job.proposal;
  let detail='';
@@ -416,7 +424,7 @@ function reportJob(){
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
   if(p.kind==='strategy'){note(p.reviewed?'Criterio revisado · consulta las fuentes':'Revisión pendiente · comprueba las fuentes')}
-  if(p.kind==='tests'){tab='Pruebas';render();note('Pruebas aisladas · servicios simulados')}
+  if(p.kind==='tests'){tab='Pruebas';render();revealReview();note('Pruebas aisladas · servicios simulados')}
   if(p.sources?.length)parts.push('Fuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · '));
   detail=[...parts,...p.evidence].join('\n');
  }
@@ -508,11 +516,25 @@ window.restoreStudioDialog=()=>{
   return true;
  }catch{return false}
 };
-window.canTalk=()=>!working&&!watch&&job?.state!=='running'&&!input.value.trim()&&!window.pendingFiles?.length;
-window.studioRoute=async function(t,explicit,visible=t,voice=false){
+
+window.restoreProject=async()=>{
+ const turn=thread;
+ const ready=()=>thread===turn&&!history.length;
+ try{
+  const ctx=await api('/resume?project='+encodeURIComponent(currentProject));
+  if(!ready())return;
+  if(!ctx.id){window.restoreStudioDialog();return}
+  lastContext=ctx.objective||'';
+  for(const m of ctx.messages||ctx.turns){history.push(m);addMessage(m.role,m.content,true,'',true)}
+  remember();
+  const msgs=document.getElementById('messages');msgs.scrollTop=msgs.scrollHeight;
+  if(ctx.state==='running'){watch=ctx.id;busy.textContent='Studio está trabajando…';await follow(ctx.id)}
+ }catch{if(ready()){window.restoreStudioDialog();showNotif('No pude recuperar el historial del servidor.')}}
+};
+window.studioRoute=async function(t,explicit,visible=t){
  const clean=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
  const message=clean(t).replace(/^(?:urus|studio|por favor)[, ]+/,'');
- if(!voice&&message.startsWith('/'))return false;
+ if(message.startsWith('/'))return false;
  const copied=/^puedo inventariar la rama/.test(message)||history.some(m=>m.role==='assistant'&&typeof m.content==='string'&&clean(m.content)===message);
  const scopeText=message.replace(/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|modificar|implementar|hacer cambios))\s+(?:en\s+)?(?:la\s+)?produccion(?=\s*(?:[.!?]|$|ni\s+publiques\b))/g,'');
  const readOnly=/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|implementar|modificar|hacer cambios)|solo (?:analiza|explica|lectura))\b/.test(scopeText);
@@ -527,9 +549,9 @@ window.studioRoute=async function(t,explicit,visible=t,voice=false){
  else if(/^(?:ejecuta las pruebas de business scan|.*(?:direccion maestra|marco simbiotico|criterio estrategico))/.test(message))action='auto';
  else if(/^(?:¿?que (?:opinas|te parece)|(?:estoy|ando) (?:pensando|considerando)|pense en|se me ocurre|tengo una idea|(?:dale[, ]+)?(?:hazlo|adelante|implementalo)|investiga)\b/.test(message))action='auto';
  else if(!readOnly&&(explicit||parentJob&&job?.state==='review'&&!/[?¿]/.test(t)))action='edit';
- if(voice)action='auto';
- if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
- const turn=thread;working=true;
+
+ if(working||watch){showNotif('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
+ const turn=thread;working=true;busy.textContent='Studio está trabajando…';
  const button=document.getElementById('send-btn');button.disabled=true;
  const savedDraft=message==='ejecuta las pruebas de studio'&&t!==input.value?input.value:null;
  input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
@@ -579,14 +601,16 @@ window.studioRoute=async function(t,explicit,visible=t,voice=false){
    if(action==='edit'&&!parentJob&&/^(hazlo|corr[ií]gelo|arr[eé]glalo)/i.test(t)&&!lastContext)throw Error('Indica el cambio o el archivo para poder preparar una propuesta.');
    $('goal').value=action==='edit'&&lastContext&&/^(hazlo|corr[ií]gelo|arr[eé]glalo)/i.test(t)?lastContext+'\n'+t:t;
    if(action!=='auto')lastContext=$('goal').value;
-   await submit(action,true,voice);
+   await submit(action,true);
   }
- }catch(e){window.stopConversation?.();watch=null;note(e.message);say(e.message)}
- finally{working=false;button.disabled=false;if(savedDraft&&!input.value)input.value=savedDraft;if(!voice)input.focus()}
+ }catch(e){if(turn===thread){busy.textContent='';watch=null;note(e.message);say(e.message)}}
+ finally{working=false;button.disabled=false;if(turn!==thread)return true;if(!watch)busy.textContent='';if(savedDraft&&!input.value)input.value=savedDraft;input.focus()}
  return true;
 };
-window.clearEngineering=(forget=false)=>{if(forget)try{sessionStorage.removeItem('studio-dialog:'+currentProject)}catch{}thread++;watch=null;lastContext='';lastAudit=null;reset()};
-window.studioReady=()=>{attach();safe(init)()};
+window.clearEngineering=(forget=false)=>{if(forget)try{sessionStorage.removeItem('studio-dialog:'+currentProject)}catch{}thread++;statusTicket++;busy.textContent='';panel(false);
+ $('latest').hidden=true;$('latest').onclick=null;$('history').replaceChildren();$('recent').replaceChildren();
+ queueMicrotask(safe(refresh));watch=null;lastContext='';lastAudit=null;reset()};
+window.studioReady=()=>{attach();window.restoreProject();safe(init)()};
 $('close').onclick=()=>{if($('goal').value)input.value=$('goal').value;attach();input.focus()};
 document.getElementById('engineeringOpen').onclick=safe(async()=>{
  if(!ui.querySelector('main').classList.contains('docked'))return $('close').click();
