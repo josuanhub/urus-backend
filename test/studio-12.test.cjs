@@ -125,6 +125,8 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
   guard:async()=>{},event:async()=>{},generate:async prompt=>{
    if(prompt.startsWith('REVISIÓN')){
     const review=JSON.parse(prompt.slice(prompt.indexOf('{"objective"')));
+    assert(review.finalContext.includes('// final'));
+    assert(!review.finalContext.includes('// previo'));
     assert.equal(review.diff.length,1);
     const h=review.diff[0];
     assert(!JSON.stringify(h).includes('Temporal'));

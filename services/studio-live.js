@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-09') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-10') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -192,6 +192,10 @@ async function verifyDraft(){
   },
   event:async(role,action,note)=>{
    if(action==='Bloqueo')(result.blocks??=[]).push(draftFailure(note));
+   if(action==='Bloqueo'&&draftFailure(note)==='review'){
+    const categories=[[/obsolet|ticket|carrera/i,'race'],[/duplic|solap/i,'duplicate'],[/estado|false|ausen/i,'state'],[/móvil|visible|shadow|strip/i,'display'],[/prueba|test|caso/i,'coverage'],[/ruta|endpoint/i,'endpoint']];
+    result.reviewTopics=categories.filter(([re])=>re.test(note)).map(([,name])=>name);
+   }
    if(action==='Coherencia')result.reviews=(result.reviews||0)+1;
    if(action==='Verificación'&&note?.startsWith('Comparación final'))result.rebuilt=true;
    if(['Generación','Verificación','Coherencia','Relectura','Bloqueo','Coherencia validada'].includes(action))result.step=action;
