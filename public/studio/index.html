@@ -845,8 +845,10 @@
           <polygon points="12,2 22,8 22,16 12,22 2,16 2,8"/>
         </svg>
         <h2>URUS STUDIO</h2>
-        <p>Pregúntame por tu código o dime qué quieres cambiar.</p>
+        <p>Cuéntame tu idea, pide una investigación o prepara un borrador. Guardar cambios requiere tu aprobación.</p>
         <div id="studio-quick">
+          <button onclick="quickSend('¿Dónde nos quedamos?')">Retomar proyecto</button>
+          <button onclick="quickSend('Enséñame cómo quedó')">Ver último borrador</button>
           <button onclick="quickSend('Audita todo el repositorio')">Auditar repositorio</button>
           <button onclick="quickSend('Explícame la arquitectura de Factory')">Entender Factory</button>
           <button onclick="quickSend('Consulta los logs de Railway')">Consultar Railway</button>
@@ -918,7 +920,7 @@
     </div>
     <aside id="studio-review" aria-labelledby="studio-review-title">
       <h2 id="studio-review-title">Actividad</h2>
-      <p id="studio-review-empty">Aquí verás la arquitectura, las pruebas y las propuestas de Studio.</p>
+      <p id="studio-review-empty">Puedes pensar en voz alta o pedir una investigación. Escribe «¿Dónde nos quedamos?» para retomar la última tarea o «Enséñame cómo quedó» para verla.</p>
       <div id="studio-review-content"></div><div id="studio-dock"></div>
     </aside>
     </div>
@@ -2002,6 +2004,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=19"></script>
+<script src="engineering.js?v=20"></script>
 </body>
 </html>
