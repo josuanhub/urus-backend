@@ -1,3 +1,17 @@
+# URUS · Continuidad vigente · 30 de diciembre de 2026
+
+**Studio 1.2 reabierto por decisión explícita de Josuan. Candidata en revisión, pendiente de validación en pruebas.** Leer este bloque primero. La rama studio/pruebas es documental. Conservarla separada del código.
+
+- [Candidata de Studio 1.2](https://github.com/josuanhub/urus-backend/commit/b7c12d022a403154dd84037b93c1b8805ee0fabc) en `studio/revision-1-2-20261230`, basada en main `e441aaa863a680a4e7ef30c7d7e05382f86e532d`. Ocho archivos verificados contra GitHub. Base anterior intacta para reversión. [Studio de producción](https://urus-backend-production.up.railway.app/studio/) sigue en 1.1, último despliegue exitoso consultado en Railway 3c2df254-7171-4435-9257-4b863a667752. Sin publicación ni cambios de variables.
+- Diferencia truncamiento, vacío, filtro, contexto y otros finales del proveedor. Acota reintentos y extractos, conserva fuentes e informe parcial. Identifica versión, prueba REPLAY al arrancar y limita el historial al tramo visible.
+- Local en Node 18.20.8 y 24.24.0, 67 de 67 en cada uno entre studio-engineering, studio-coordination y studio-12. Pruebas compuestas con archivos reales y respuestas de modelo simuladas. Inspección de public/brain/scan.js mediante ruta de diagnóstico local con PostgreSQL temporal PGlite, tarea e8ab7962-facc-4b1a-a6c1-456ebd51eee4, 6 eventos, 3 controles y 0 consultas IA. Acceso sin configuración rechazado. Reproducción por evento y registro final comprobados en memoria. Pendiente navegador y proveedor real.
+- Railway de producción no lista URUS_ROLE_PACK_V1 ni STUDIO_RAILWAY_PROJECT_TOKEN. El operador debe configurar el paquete aprobado y una credencial exclusiva de producción al autorizar esa fase. Queda pendiente comprobar uso real de nueve perfiles y eventos del despliegue correcto. Nunca copiar credenciales de pruebas.
+- **Siguiente paso único** validar esta candidata en un entorno de pruebas aislado, con autorización para publicar allí. Ejecutar capacidades + investigación de Business Scan y otro módulo con modelo real, verificar fuentes, permisos, recuperación, RUN, GOVERN, REPLAY y AUDIT. Mantener producción intacta hasta aprobación específica. No cerrar 1.2 prematuramente.
+
+---
+
+## Historial conservado · cierre de 1.1
+
 # URUS · Dirección y estado vigente · 21 de diciembre de 2026
 
 **Leer primero en cualquier chat.** Repositorio josuanhub/urus-backend, rama documental studio/pruebas, archivo URUS-REGISTRO.md. Actualizar este encabezado al cerrar cada sesión. Las entradas inferiores son historia. En caso de discrepancia verificar el código en GitHub, el despliegue activo en Railway y la experiencia real. No usar esta rama documental como base de código ni fusionarla en main.
