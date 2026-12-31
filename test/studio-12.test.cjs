@@ -120,7 +120,8 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
    diff:[{path:ui,line:16,before:anchor,after:transient}]}};
  const repo={catalog:async()=>({sha,files:[ui,html],readable:[ui,html,live]}),read,commit:assert.fail};
  const goal='Revisa el borrador anterior y corrige el montaje en version-strip';
- const result=await orchestrate({repo,input:{mode:'edit',goal,paths:[ui],limit:2,verifyGoal:true,previous},
+ let attempts=0;
+ const result=await orchestrate({repo,input:{mode:'edit',goal,paths:[ui],limit:3,verifyGoal:true,previous},
   guard:async()=>{},event:async()=>{},generate:async prompt=>{
    if(prompt.startsWith('REVISIÓN')){
     const review=JSON.parse(prompt.slice(prompt.indexOf('{"objective"')));
@@ -135,6 +136,8 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
    }
    const data=JSON.parse(prompt.split('\n').at(-1));
    assert(data.context[ui].blocks[0].code.includes('Temporal'));
+   if(++attempts===1)return JSON.stringify({plan:'Ajustar',edits:[{path:ui,before:anchor,after:anchor}]});
+   assert.match(data.failure,/No hay cambios/);
    assert.deepEqual(data.editable,[ui]);
    return JSON.stringify({plan:'Prueba de ajuste',edits:[{path:ui,before:transient,after:anchor},
     {path:ui,before:before+' // previo',after:before+' // final'}],cases:[{path:ui,contains:'// final'}]});
