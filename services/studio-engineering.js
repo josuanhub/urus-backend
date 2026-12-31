@@ -288,7 +288,7 @@ async function orchestrate(opts){
   }
  }
  const evidence=[];
- const report=plan=>({report:true,plan,evidence,objective:d.objective||input.goal});
+ const report=plan=>({report:true,kind:d.action,plan,evidence,objective:d.objective||(d.action==='clarify' ? prior.objective : input.goal)});
  let capabilities='',snapshot,logReport;
  if(d.action==='clarify')return report(d.reply);
  if(d.capabilities){
@@ -703,6 +703,7 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
  const ensure=()=>setup??(setup=pool.query(`CREATE TABLE IF NOT EXISTS studio_engineering_jobs(
   id uuid PRIMARY KEY, goal text NOT NULL, state text NOT NULL, created_at timestamptz DEFAULT now(),
   proposal jsonb, outcome jsonb);
+ ALTER TABLE studio_engineering_jobs ADD COLUMN IF NOT EXISTS dialog_project text;
  CREATE TABLE IF NOT EXISTS studio_engineering_events(
   seq bigserial PRIMARY KEY, job uuid NOT NULL, role text NOT NULL, action text NOT NULL,
   note text NOT NULL, at timestamptz DEFAULT now())`).catch(e=>{setup=null;throw e}));
@@ -732,7 +733,7 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   await pool.query("UPDATE studio_engineering_jobs SET state='failed' WHERE state IN ('running','saving') AND created_at < NOW() - INTERVAL '30 minutes'");
   const rows=(await pool.query('SELECT id,goal,state,created_at FROM studio_engineering_jobs ORDER BY created_at DESC LIMIT 30')).rows;
   const env=process.env;
-  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.2',profiles:require('../urus-core/role-pack').status().loaded};
+  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.3',profiles:require('../urus-core/role-pack').status().loaded};
  });
  route('post','/chat',req=>chatText(generate,req.body?.text,req.body?.prior));
  route('post','/tests',async req=>{
@@ -769,6 +770,24 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   if((await repo.head()).sha!==sha)throw Error('La rama cambió. Actualiza la lista.');
   return {content:await repo.read(path,sha)};
  });
+ const projectOf=p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(p)?p:null;
+ route('get','/resume',async req=>{
+  const project=projectOf(req.query.project);
+  if(!project)throw Error('Solicitud inválida.');
+  // Exclude unscoped legacy jobs. Do not send file bodies, diffs or prompts.
+  const {rows}=await pool.query(`SELECT id,state,left(goal,1400) AS goal,
+    left(proposal->>'objective',1400) AS objective, left(proposal->>'plan',1000) AS answer,
+    proposal->>'kind' AS kind, created_at
+    FROM studio_engineering_jobs WHERE dialog_project=$1 AND ($2::boolean=false OR state IN ('review','saved','saving')) ORDER BY created_at DESC LIMIT 8`,[project,req.query.preview==='1']);
+  const turns=[];
+  for(const r of [...rows].reverse()){
+   turns.push({role:'user',content:r.goal});
+   if(r.answer)turns.push({role:'assistant',content:r.answer});
+  }
+  const latest=rows[0];
+  const objective=latest?.kind==='clarify'?latest.objective:latest?.objective||latest?.goal;
+  return {id:latest?.id||null,...Dialog.context({project,objective,turns})};
+ });
  route('get','/jobs/:id',async req=>{
   const row=await one(req.params.id);
   const events=(await pool.query('SELECT seq,role,action,note,at FROM studio_engineering_events WHERE job=$1 ORDER BY seq',[row.id])).rows;
@@ -792,8 +811,8 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   running=true;
   const id=randomUUID();
   try{
-   await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state) VALUES($1,$2,'running')",[id,goal]);
-   await event(id,'09','GOVERN','Operador Studio 1.2 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
+   await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state,dialog_project) VALUES($1,$2,'running',$3)",[id,goal,projectOf(req.body.project||req.body.prior?.project)]);
+   await event(id,'09','GOVERN','Operador Studio 1.3 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
