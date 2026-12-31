@@ -149,9 +149,9 @@ async function follow(id){
  const ticket=++seq;clearTimeout(timer);
  let next;try{next=await api('/jobs/'+id)}catch(e){if(ticket===seq)watch=null;throw e}
  if(ticket!==seq||box.hidden)return;
- job=next;if(!['running','saving'].includes(job.state)&&!job.goal.startsWith('Pruebas de '))lastContext=job.proposal?.objective||job.goal;render();reportJob();
+ job=next;if(!['running','saving'].includes(job.state)&&!job.goal.startsWith('Pruebas de '))lastContext=job.proposal?.kind==='clarify'?(job.proposal.objective||''):job.proposal?.objective||job.goal;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
- if(job.proposal?.localOnly)note('Solo evidencia local · El modelo no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
+ if(job.proposal?.kind==='chat')note('Conversación · sin cambios');else if(job.proposal?.kind==='clarify')note('Esperando aclaración');else if(job.proposal?.localOnly)note('Solo evidencia local · El modelo no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
  if(job.state==='review')note(job.proposal?.rationale?'Revisa Antes y Después en Cambios.':'Descarta el borrador anterior y envía tu objetivo original.');
  if(['running','saving'].includes(job.state))timer=setTimeout(safe(()=>follow(id)),2500);
  else await refresh();
@@ -367,7 +367,7 @@ async function submit(mode,fromChat=false){
  if(mode==='edit'&&job?.proposal?.report&&!$('goal').value.trim())$('goal').value=job.goal;
  if(job?.state==='running')return note('Espera el resultado o cancela la tarea actual.');
 
- const originThread=thread;stopMic();const payload={prior:mode==='auto'?priorTurns():undefined,provider:document.getElementById("text-provider").value,mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:['auto','edit'].includes(mode)?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
+ const originThread=thread;stopMic();const payload={project:currentProject,prior:mode==='auto'?priorTurns():undefined,provider:document.getElementById("text-provider").value,mode,parent:mode==='edit'?parentJob:null,goal:$('goal').value.trim(),paths:[...selected],create:['auto','edit'].includes(mode)?$('create').value.trim():'',limit:Number($('limit').value),confirmed:true};
  if(mode==='edit'&&/^puedo inventariar la rama/i.test(payload.goal))return note('Es una respuesta de ayuda. Escribe el objetivo del cambio.');
  if(!payload.goal)return note('Describe el cambio.');
  $('diagnose').disabled=$('start').disabled=true;hideMenus();
@@ -404,6 +404,7 @@ function reportJob(){
   t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.profilePreview?.length?'Se probó el indicador con datos simulados.':p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
  }
  if(job.state==='diagnosed'){
+  note(p.kind==='chat'?'Conversación · sin cambios':p.kind==='clarify'?'Esperando aclaración':'Informe de solo lectura');
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
   if(p.sources?.length)t+='\n\nFuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · ');
@@ -438,6 +439,48 @@ function showAtlas(a){
   const link=document.createElement('a');link.href=url;link.download='studio-'+a.sha.slice(0,9)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
  };
 }
+function summarizeTask(task){
+ const p=task.proposal;
+ const version=deployment?'Versión en pruebas · '+deployment.slice(0,9):'Versión en pruebas sin confirmar';
+ const head='Tarea '+task.id.slice(0,8)+' · '+task.goal.slice(0,220);
+ const lines=[head];
+ if(p?.report){
+  lines.push(p.kind==='chat'?'Conversación · sin edición':p.kind==='clarify'?'Falta precisar el objetivo':p.localOnly?'Inspección local · análisis incompleto':'Informe de solo lectura');
+  lines.push((p.plan||'').slice(0,550));
+  if(p.sources?.length)lines.push('Fuentes · '+p.sources.slice(0,3).join(', '));
+ }else if(p?.diff?.length){
+  lines.push(task.state==='review'?'Borrador pendiente de aprobación. Sin guardar.':releaseLabels[task.release]||states[task.state]);
+  lines.push('Cambios · '+[...new Set(p.diff.map(d=>d.path))].join(', '));
+  lines.push('Comprobaciones registradas · '+(p.checks?.length||0));
+  lines.push(p.profilePreview?.length?'Vista previa simulada':Object.keys(p.files||{}).some(f=>f.endsWith('.html'))?'Vista previa HTML':'Vista del código · sin muestra visual');
+  if(task.outcome?.sha)lines.push('Rama · '+task.outcome.sha.slice(0,9));
+ }else{
+  lines.push(states[task.state]||'Estado desconocido');
+  if(task.state==='failed')lines.push(task.events.at(-1)?.note||'Revisa la actividad.');
+ }
+ lines.push(version);
+ return lines.filter(Boolean).join('\n');
+}
+async function recall(turn,preview){
+ const endpoint='/resume?project='+encodeURIComponent(currentProject);
+ let ctx=await api(endpoint+(preview?'&preview=1':''));
+ if(preview&&!ctx.id&&turn===thread)ctx=await api(endpoint);
+ if(turn!==thread)return;
+ if(!ctx.id){
+  say('No encontré tareas de Studio 1.3 guardadas para este proyecto. Las tareas anteriores sin proyecto siguen en Actividad. ¿Qué objetivo retomamos?');
+  note('Sin tarea recuperada');return;
+ }
+ const question=history.at(-1);
+ const empty=history.length===1;
+ parentJob=null;cursor=null;tab='Actividad';
+ await follow(ctx.id);
+ if(turn!==thread||job?.id!==ctx.id)return;
+ lastContext=ctx.objective||'';
+ if(empty){history.splice(0,1,...ctx.turns,question)}
+ if(preview&&job.proposal?.diff?.length){tab='Vista previa';render();revealReview()}
+ say(summarizeTask(job));
+ note('Estado recuperado · '+currentProject+' · sin ejecutar de nuevo');
+}
 function priorTurns(){
  return {project:currentProject,objective:lastContext,turns:history.slice(0,-1).filter(m=>typeof m.content==='string').slice(-8).map(m=>({role:m.role,content:m.content.slice(0,1000)}))};
 }
@@ -463,12 +506,15 @@ window.studioRoute=async function(t,explicit,visible=t){
  const scopeText=message.replace(/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|modificar|implementar|hacer cambios))\s+(?:en\s+)?(?:la\s+)?produccion(?=\s*(?:[.!?]|$|ni\s+publiques\b))/g,'');
  const readOnly=/\b(?:no (?:modifiques|cambies|edites|toques|implementes|hagas cambios)|sin (?:editar|implementar|modificar|hacer cambios)|solo (?:analiza|explica|lectura))\b/.test(scopeText);
  let action='auto';
- if(copied)action='clarify';
+ if(/^[¿]?(?:en que|donde) (?:nos )?quedamos[?!. ]*$|^retoma (?:la )?ultima tarea[.! ]*$/.test(message))action='resume';
+ else if(/^(?:ensename|muestrame|dejame ver) (?:como quedo|la vista previa|los cambios|el resultado)[?!. ]*$/.test(message))action='preview';
+ else if(copied)action='clarify';
  else if(/^(?:apruebo|aprobado|publica|haz commit|despliega|fusiona)[.! ]*$/.test(message))action='review';
  else if(/^(?:ejecuta|corre|lanza|prueba|verifica) (?:las )?(?:pruebas (?:de |del )?)?(?:studio|trazabilidad|sintaxis|motor)[.! ]*$/.test(message))action='tests';
  else if(/^(?:audita|inventaria|lista) (?:todo )?el repositorio[.! ]*$/.test(message)||/\bsin (?:ia|modelo)\b/.test(message))action='atlas';
  else if(/^consulta los (?:logs|registros) de railway[.! ]*$/.test(message))action='logs';
- else if(!readOnly&&(explicit||parentJob&&job?.state==='review'))action='edit';
+ else if(/^(?:¿?que (?:opinas|te parece)|(?:estoy|ando) (?:pensando|considerando)|pense en|se me ocurre|tengo una idea|(?:dale[, ]+)?(?:hazlo|adelante|implementalo)|investiga)\b/.test(message))action='auto';
+ else if(!readOnly&&(explicit||parentJob&&job?.state==='review'&&!/[?¿]/.test(t)))action='edit';
  if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
  const turn=thread;working=true;
  const button=document.getElementById('send-btn');button.disabled=true;
@@ -476,7 +522,9 @@ window.studioRoute=async function(t,explicit,visible=t){
  input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
  resetStudioReview();attach();note('Revisando…');
  try{
-  if(action==='tests'){
+  if(action==='resume'||action==='preview'){
+   await recall(turn,action==='preview');
+  }else if(action==='tests'){
    const tasks=message.includes('sintaxis')?['sintaxis']:message.includes('trazabilidad')?['trazabilidad']:['sintaxis','trazabilidad'];
    const lines=[];
    for(const task of tasks){
