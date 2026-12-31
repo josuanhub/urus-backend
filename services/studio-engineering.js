@@ -831,11 +831,11 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth,verifyBrowser)
    await event(id,'09','GOVERN','Ensayo aislado · HTTP local autenticado · sin escritura en GitHub');
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
-  verifyBrowser({drill:true,event:(...a)=>event(id,...a),guard}).then(async r=>{
+  verifyBrowser({drill:true,repair:req.body?.repair===true,event:(...a)=>event(id,...a),guard}).then(async r=>{
    await guard();
    const evidence=[...r.http,...r.detected.map(x=>'Fallo inducido · '+x),...r.visual.map(v=>v.width+' px · diferencia tras restaurar frente a la base '+v.baselineDifference+' %')];
    const proposal={kind:'browser',report:true,visual:r.visual,rolledBack:r.rolledBack,http:r.http,detected:r.detected,evidence,
-    plan:'Pasaron '+r.http.length+' controles HTTP en pruebas. En Chromium oculté Enviar en una copia, detecté el fallo, revertí la regla y comprobé el resultado a 390 y 1366 px. El navegador usa datos simulados y las rutas HTTP se prueban por separado. Abre Vista previa para comparar.'};
+    plan:'Pasaron '+r.http.length+' controles HTTP en pruebas. En Chromium oculté Enviar en una copia, detecté el fallo, revertí la regla y comprobé el resultado a 390 y 1366 px. El navegador usa datos simulados y las rutas HTTP se prueban por separado. Abre Vista previa para comparar.'+(r.aiNote?'\n\n'+r.aiNote:'')};
    await event(id,'08','Resultado','Ensayo completado · restauración verificada');
    await pool.query("UPDATE studio_engineering_jobs SET state='diagnosed',proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal)]);
   }).catch(async e=>{
