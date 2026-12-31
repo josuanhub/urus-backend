@@ -1,3 +1,16 @@
+# URUS · Continuidad vigente · 30 de diciembre de 2026 · Puerto Rico
+
+**Studio 1.2 validado en pruebas por autorización de Josuan. Producción permanece en 1.1.** Leer este bloque primero. La rama studio/pruebas es solo documental.
+
+- [Abrir Studio en pruebas](https://lucid-consideration-studio-pruebas.up.railway.app/studio/) · [Estado](https://lucid-consideration-studio-pruebas.up.railway.app/studio-live-health) · [Código](https://github.com/josuanhub/urus-backend/commit/90d16663ec9bf2b627984243da71bc78eb9fa7e9). studio/integracion-04 y studio/despliegue-pruebas en 90d16663ec9bf2b627984243da71bc78eb9fa7e9. Railway lucid-consideration / studio-pruebas, despliegue eb4b2eca-729d-42bc-97ed-abd81e0bf089 SUCCESS. Partimos del código realmente activo 010efb90b9d085de2648ab694a6d5cff98263944 con los cambios de Enterprise preservados, 17 commits por delante de la antigua referencia de despliegue. Recuperación posible desde ese SHA. La primera integración a4ba59bb7b6699ab97481d60c5438a0e570927bb verificó 6 de 9 perfiles. La segunda exige JSON estructurado en la prueba de perfil y acota reintentos.
+- Comprobación real en Railway de la segunda integración. Nueve perfiles con respuesta válida, cero reintentos, 12 controles de arranque. Historial remoto con eventos reconocidos del despliegue actual. RUN de solo lectura de capacidades + Business Scan + trazabilidad con selección explícita de archivos, dos consultas, informe sin recuperación parcial, referencias a ambos módulos y fuentes comprobadas por patrón. GOVERN presente, REPLAY y AUDIT coherentes al releer. El contenido técnico del informe no fue revisado manualmente. La prueba de pago del modelo se reserva una sola vez en la base de pruebas para evitar repetirla en reinicios. HTML y JS verificados por SHA-256. Estado y registros sin autenticar devuelven 401.
+- Local. 67/67 en Node 18 y 24. Navegador con PostgreSQL temporal y servicios simulados en seis anchos, recuperación, revisión, aprobación simulada e idempotencia. REPLAY sin peticiones ni acciones de escritura y AUDIT sin adelantar el resultado. No se probó un cambio autónomo de código en vivo.
+- **Próximo paso** solicitar autorización explícita para producción antes de publicar. Integrar selectivamente en main preservando el acceso de operador y el aislamiento propios de producción. No fusionar la rama de pruebas completa ni su prueba de arranque. Verificar paquete aprobado de perfiles y acceso propio a registros de producción, sin copiar credenciales de pruebas. Mantener 1.1 hasta entonces. Referencia de producción e441aaa863a680a4e7ef30c7d7e05382f86e532d, despliegue 3c2df254-7171-4435-9257-4b863a667752.
+
+---
+
+## Historial conservado · candidata previa
+
 # URUS · Continuidad vigente · 30 de diciembre de 2026
 
 **Studio 1.2 reabierto por decisión explícita de Josuan. Candidata en revisión, pendiente de validación en pruebas.** Leer este bloque primero. La rama studio/pruebas es documental. Conservarla separada del código.
