@@ -9,10 +9,15 @@ const {Pool}=require('pg');
 const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.7',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
+let balanceBlocked=false;
 async function generate(prompt,max_tokens,ids=[],options={}){
  const system=roles.profile(...ids);
  const messages=[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}];
- const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,jsonObject:options.audit===true,thinking:{type:'disabled'},raw:true});
+ const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,jsonObject:options.audit===true,thinking:{type:'disabled'},raw:true}).catch(e=>{
+  if(e.status===402||/insufficient[_ ](?:balance|quota)/i.test(e.message))balanceBlocked=true;
+  throw e;
+ });
+ balanceBlocked=false;
  return require('./studio-response').decode(result);
 }
 async function probeAI(){
@@ -53,7 +58,20 @@ async function verifyBrowser(options){
  const driver=require('./studio-runner-browser');
  const http=await driver.http(localPort,env.STUDIO_PASSWORD);
  await options.event?.('08','HTTP',http.join(' · '));
- return {...await driver.run(options),http};
+ const report=await driver.run(options);
+ let aiNote='';
+ if(options.repair){
+  try{
+   await verifyRepair(options);
+   aiNote=state.visualRepair==='ok'?'DeepSeek corrigió la copia y superó la revisión. No se guardó el cambio.':'No pude verificar la corrección generada.';
+  }catch(e){
+   state.visualRepair='failed';state.visualRepairStage=draftFailure(e.message);
+   aiNote='No se completó la reparación con IA.';
+  }
+  await options.guard();
+ }else if(options.drill&&state.visualRepair==='failed')aiNote='La última corrección con IA quedó pendiente.';
+ if(balanceBlocked)aiNote='DeepSeek indicó saldo insuficiente en la última consulta. La verificación local funciona sin IA. Reintenta la corrección cuando haya saldo.';
+ return {...report,http,aiNote};
 }
 // Cache only counts and bounded failure categories. Never persist prompts or model answers.
 async function profileEvidence(pool,key,audit){
@@ -363,16 +381,18 @@ async function verifyBrowserBoot(call){
 
 // Bounded rehearsal. Seed a rejected HTML candidate and ask the configured
 // generator to repair it. No commit, promotion, or branch writer is provided.
-async function verifyRepair(){
+async function verifyRepair(options={}){
+ if(!options.repair){
  const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-17-visual-repair') ON CONFLICT DO NOTHING");
  if(!ticket.rowCount){state.visualRepair='previous-run';return}
+ }
  state.visualRepair='running';
  const file='public/studio/index.html',sha=env.RAILWAY_GIT_COMMIT_SHA;
  const html=await require('node:fs/promises').readFile(require('node:path').resolve(__dirname,'..',file),'utf8');
  const repo={catalog:async()=>({sha,files:[file]}),read:async p=>{if(p!==file)throw Error('scope');return html}};
  let seed=true,rolled=false,queries=0;
  const result=await orchestrate({repo,input:{mode:'edit',goal:'En public/studio/index.html añade únicamente title="Enviar texto" al botón con id="send-btn". Debe quedar visible y conservar su función. Usa antes id="send-btn" y después id="send-btn" title="Enviar texto". No publiques.',paths:[file],create:'',limit:4,verifyGoal:true,verifyBrowser},
- guard:async()=>{},event:async(role,action)=>{if(action==='Reversión')rolled=true},
+ guard:options.guard||(async()=>{}),event:async(role,action,note)=>{if(action==='Reversión')rolled=true;await options.event?.(role,action,note)},
  generate:async(...args)=>{
   if(!seed){queries++;return generate(...args)}
   seed=false;
