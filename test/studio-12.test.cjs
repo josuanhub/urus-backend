@@ -110,3 +110,35 @@ test('una lectura adicional puede completar un archivo omitido en parte',async()
   }});
  assert.equal(turns,2);
 });
+test('ajuste de interfaz conserva la fuente de salud y excluye inserciones revertidas',async()=>{
+ const html='public/studio/index.html',sha='a'.repeat(40);
+ const original=read(ui),anchor='<small id=env>Sin verificar</small>';
+ const transient=anchor+'\n<small id=unused>Temporal</small>';
+ const before="let statusTicket=0;";
+ const draft=original.replace(anchor,transient).replace(before,'let statusTicket=0; // previo');
+ const previous={id:'prev',goal:indicatorGoal,proposal:{base:sha,objective:indicatorGoal,files:{[ui]:draft},
+   diff:[{path:ui,line:16,before:anchor,after:transient}]}};
+ const repo={catalog:async()=>({sha,files:[ui,html],readable:[ui,html,live]}),read,commit:assert.fail};
+ const goal='Revisa el borrador anterior y corrige el montaje en version-strip';
+ const result=await orchestrate({repo,input:{mode:'edit',goal,paths:[ui],limit:2,verifyGoal:true,previous},
+  guard:async()=>{},event:async()=>{},generate:async prompt=>{
+   if(prompt.startsWith('REVISIÓN')){
+    const review=JSON.parse(prompt.slice(prompt.indexOf('{"objective"')));
+    assert.equal(review.diff.length,1);
+    const h=review.diff[0];
+    assert(!JSON.stringify(h).includes('Temporal'));
+    assert(!JSON.stringify(h).includes('// previo'));
+    assert.equal(original.replace(h.before,h.after),original.replace(before,before+' // final'));
+    assert(review.dependencies.sources.some(x=>x.file===live&&x.code.includes('verifiedProfiles')));
+    assert(review.dependencies.sources.some(x=>x.file===html&&x.code.includes('version-strip')));
+    return '{"ok":true,"reason":"Comprobación del diff"}';
+   }
+   const data=JSON.parse(prompt.split('\n').at(-1));
+   assert(data.context[ui].blocks[0].code.includes('Temporal'));
+   assert.deepEqual(data.editable,[ui]);
+   return JSON.stringify({plan:'Prueba de ajuste',edits:[{path:ui,before:transient,after:anchor},
+    {path:ui,before:before+' // previo',after:before+' // final'}],cases:[{path:ui,contains:'// final'}]});
+  }});
+ assert.equal(result.previous,'prev');assert.equal(result.diff.length,1);
+ assert.equal(previous.proposal.files[ui],draft);
+});

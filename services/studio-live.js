@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-03') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-04') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -172,8 +172,8 @@ async function verifyDraft(){
  const repo=git(),snapshot=await repo.catalog();
  if(snapshot.sha!==env.RAILWAY_GIT_COMMIT_SHA)throw Error('version');
  const goal='Implementa en public/studio/engineering.js un indicador compacto del estado de los perfiles de IA utilizando los datos disponibles en /studio-live-health. Conserva el diseño existente. Genera el código, ejecuta las comprobaciones y presenta el borrador para revisión. No publiques nada.';
- const proposal=await orchestrate({repo:{read:repo.read},snapshot,getProof:()=>deploymentProof,
-  input:{mode:'edit',paths:[],limit:5,verifyGoal:true,goal},
+ const rehearse=(input,result)=>orchestrate({repo:{read:repo.read},snapshot,getProof:()=>deploymentProof,
+  input:{mode:'edit',paths:[],limit:5,verifyGoal:true,...input},
   guard:async()=>{},generate:async(...args)=>{
    if(result.queries>=5)throw Error('budget');
    result.queries++;return generate(...args);
@@ -181,6 +181,7 @@ async function verifyDraft(){
   event:async(role,action)=>{
    if(['Generación','Verificación','Coherencia','Relectura','Bloqueo','Coherencia validada'].includes(action))result.step=action;
   }});
+ const proposal=await rehearse({goal},result);
  if(proposal.report){result.status='diagnosis';return}
  const path='public/studio/engineering.js',files=proposal.files||{};
  const added=proposal.diff.map(x=>x.after).join('\n');
@@ -190,4 +191,19 @@ async function verifyDraft(){
  result.checks=proposal.checks.length;
  result.reviewed=!!proposal.rationale;
  result.status=result.onlyClient&&result.endpoint&&result.count&&result.checks>0&&result.reviewed?'ok':'unconfirmed';
+ if(result.status!=='ok')return;
+ const adjustment=state.adjustmentCheck={status:'running',queries:0};
+ try{
+  const previous={id:'local-preview',goal,proposal};
+  const revision=await rehearse({previous,paths:[path],goal:'Ajusta el borrador para que el indicador se integre una sola vez en version-strip del documento principal, también en móvil. Usa la etiqueta exacta «Perfiles IA» y una hora de lectura local. Distingue falta de datos y fallos de false. Evita respuestas obsoletas. Conserva el diseño y respeta el Shadow DOM. Presenta el ajuste sin guardar ni publicar.'},adjustment);
+  if(revision.report){adjustment.status='diagnosis';return}
+  const original=await repo.read(path,snapshot.sha);
+  const h=revision.diff[0];
+  const start=original.split('\n').slice(0,h.line-1).join('\n').length+(h.line>1?1:0);
+  adjustment.reconstructed=revision.diff.length===1&&h.path===path&&original.slice(start,start+h.before.length)===h.before&&
+   original.slice(0,start)+h.after+original.slice(start+h.before.length)===revision.files[path];
+  adjustment.reviewed=!!revision.rationale;
+  adjustment.checks=revision.checks.length;
+  adjustment.status=adjustment.reconstructed&&adjustment.checks&&adjustment.reviewed&&revision.files[path].includes('verifiedProfiles')&&revision.files[path].includes('/studio-live-health')?'ok':'unconfirmed';
+ }catch{adjustment.status='failed'}
 }

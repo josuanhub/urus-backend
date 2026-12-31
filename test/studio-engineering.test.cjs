@@ -59,7 +59,7 @@ test('los ajustes conservan el cambio original y verifican la nueva versión',as
  const opts={repo,input:{goal:'suma',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:async()=>answer('a+b')};
  const proposal=await runJob(opts);
  const result=await runJob({...opts,input:{...opts.input,previous:{id:'prev',goal:'suma',proposal}},generate:async()=>JSON.stringify({plan:'ajuste',edits:[{path,before:'a+b',after:'(a+b)'}],cases})});
- assert.equal(result.diff.length,2);assert.equal(result.previous,'prev');assert.match(result.files[path],/return \(a\+b\)/)
+ assert.deepEqual(result.diff,[{path,line:1,before:source[path],after:result.files[path]}]);assert.equal(result.previous,'prev');assert.match(result.files[path],/return \(a\+b\)/)
 });
 test('el fallo del proveedor no filtra la instrucción o la clave',async()=>{
  await assert.rejects(runJob({repo,input:{goal:'suma',paths:[path],limit:1},event:async()=>{},guard:async()=>{},generate:async()=>{throw Error('429 DATO_PRIVADO')}}),e=>e.message.includes('Límite')&&!e.message.includes('DATO_PRIVADO'))
