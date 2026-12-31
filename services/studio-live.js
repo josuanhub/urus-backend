@@ -41,12 +41,47 @@ async function start(router){
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
   return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-16') ON CONFLICT DO NOTHING")).rowCount===1;
  };
+ profilePool=pool;
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
   db:state.db,ai:state.ai,checks:state.checks,replay:state.replay
  }));
 }
-let deploymentProof,claimTest;
+let deploymentProof,claimTest,profilePool;
+// Cache only counts and bounded failure categories. Never persist prompts or model answers.
+async function profileEvidence(pool,key,audit){
+ await pool.query(`CREATE TABLE IF NOT EXISTS studio_profile_evidence(
+  config text PRIMARY KEY, claimed_at timestamptz NOT NULL DEFAULT now(), result jsonb)`);
+ const ticket=await pool.query(`INSERT INTO studio_profile_evidence(config) VALUES ($1)
+  ON CONFLICT(config) DO UPDATE SET claimed_at=now()
+  WHERE studio_profile_evidence.result IS NULL AND studio_profile_evidence.claimed_at<now()-interval '10 minutes'
+  RETURNING claimed_at`,[key]);
+ if(ticket.rows.length){
+  const rows=await audit();
+  if(rows.length!==9||rows.some((r,i)=>r.id!==i+1||typeof r.ok!=='boolean'))throw Error('profile-count');
+  const data={count:rows.filter(r=>r.ok).length,retries:rows.filter(r=>r.retried).length,
+   errors:rows.filter(r=>!r.ok).map(r=>[r.id,/^(schema|provider|http-[0-9]{3}|STUDIO_[A-Z_]+)$/.test(r.failure)?r.failure:'provider']),
+   at:new Date().toISOString()};
+  await pool.query('UPDATE studio_profile_evidence SET result=$2::jsonb WHERE config=$1',[key,JSON.stringify(data)]);
+  return {...data,cached:false};
+ }
+ for(let n=0;n<30;n++){
+  const data=(await pool.query('SELECT result FROM studio_profile_evidence WHERE config=$1',[key])).rows[0]?.result;
+  if(data&&Number.isInteger(data.count)&&data.count>=0&&data.count<=9&&Array.isArray(data.errors)&&data.count+data.errors.length===9)return {...data,cached:true};
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ throw Error('profile-pending');
+}
+async function verifyProfiles(){
+ const key=require('node:crypto').createHash('sha256').update(JSON.stringify(['profile-audit-v1',model,roles.profile(1,2,3,4,5,6,7,8,9)])).digest('hex');
+ const data=await profileEvidence(profilePool,key,()=>roles.audit(generate,{retry:true}));
+ state.verifiedProfiles=data.count;
+ state.profileRetries=data.retries;
+ state.profileErrors=data.errors;
+ state.profileCheckedAt=data.at;
+ state.profileAudit=data.cached?'cached':'ok';
+}
+
 function install(router){
  if(!staging)return;
  const sub=require('express').Router();
@@ -135,12 +170,8 @@ async function verifyAcceptance(call,status){
   const base=await git().head();
   if(base.sha!==env.RAILWAY_GIT_COMMIT_SHA){state.acceptance='version-mismatch';return}
  }
+ if(state.profiles)verifyProfiles().catch(()=>{state.profileAudit='unconfirmed'});
  if(!await claimTest()){state.acceptance='previous-run';return}
- if(state.profiles)roles.audit(generate,{retry:true}).then(rows=>{
-  state.verifiedProfiles=rows.filter(r=>r.ok).length;
-  state.profileRetries=rows.filter(r=>r.retried).length;
-  state.profileErrors=rows.filter(r=>!r.ok).map(r=>[r.id,r.failure]);
- }).catch(()=>{state.verifiedProfiles=0});
  state.acceptance='running';
  const paths=['public/brain/scan.js','urus-core/scan.js','services/studio-timeline.js'];
  const {id}=await call('/jobs',{goal,mode:'auto',paths,limit:4,confirmed:true});
