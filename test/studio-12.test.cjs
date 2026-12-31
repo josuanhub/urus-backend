@@ -121,7 +121,7 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
  const repo={catalog:async()=>({sha,files:[ui,html],readable:[ui,html,live]}),read,commit:assert.fail};
  const goal='Revisa el borrador anterior y corrige el montaje en version-strip';
  let attempts=0;
- const result=await orchestrate({repo,input:{mode:'edit',goal,paths:[ui],limit:3,verifyGoal:true,previous},
+ const result=await orchestrate({repo,input:{mode:'edit',goal,paths:[ui],limit:4,verifyGoal:true,previous},
   guard:async()=>{},event:async()=>{},generate:async prompt=>{
    if(prompt.startsWith('REVISIÓN')){
     const review=JSON.parse(prompt.slice(prompt.indexOf('{"objective"')));
@@ -137,7 +137,14 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
    const data=JSON.parse(prompt.split('\n').at(-1));
    assert(data.context[ui].blocks[0].code.includes('Temporal'));
    if(++attempts===1)return JSON.stringify({plan:'Ajustar',edits:[{path:ui,before:anchor,after:anchor}]});
-   assert.match(data.failure,/No hay cambios/);
+   if(attempts===2){
+    assert.match(data.failure,/No hay cambios/);
+    return JSON.stringify({plan:'Ajustar',edits:[{path:ui,before:transient,after:anchor},{path:ui,before:before+' // previo',after:'const invalid = ;'}],cases:[{path:ui,contains:'invalid'}]});
+   }
+   assert.match(data.failure,/Sintaxis JS inválida/);
+   assert.equal(data.repair.path,ui);
+   assert(data.repair.snippet.includes('const invalid = ;'));
+   assert(!data.failure.includes('const invalid'));
    assert.deepEqual(data.editable,[ui]);
    return JSON.stringify({plan:'Prueba de ajuste',edits:[{path:ui,before:transient,after:anchor},
     {path:ui,before:before+' // previo',after:before+' // final'}],cases:[{path:ui,contains:'// final'}]});

@@ -26,7 +26,13 @@ async function check(files,cases=[]){
  const checks=[];
  for(const [path,src] of Object.entries(files)){
   if(path.endsWith('.js')||path.endsWith('.cjs')){
-   try{new Script(src,{filename:path})}catch{throw Error('Sintaxis JS inválida en '+path)}
+   try{new Script(src,{filename:path})}catch(err){
+    const line=Number(String(err.stack).split('\n')[0].match(/:(\d+)$/)?.[1]);
+    const kind=String(err.message).match(/^(?:Unexpected (?:token|identifier|end of input|string|number)|Invalid or unexpected token|Missing initializer|missing \) after argument list|Illegal return statement|Identifier .* has already been declared)/i)?.[0];
+    const fault=Error('Sintaxis JS inválida en '+path+(line?' · línea '+line:'')+(kind?' · '+(kind.startsWith('Identifier')?'declaración duplicada':kind):''));
+    if(line)fault.location={path,line};
+    throw fault;
+   }
    checks.push(path+' · sintaxis');
   }else if(path.endsWith('.json')){
    try{JSON.parse(src)}catch{throw Error('JSON inválido en '+path)}
