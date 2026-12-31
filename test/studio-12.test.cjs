@@ -146,7 +146,7 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
    assert(data.repair.snippet.includes('const invalid = ;'));
    assert(!data.failure.includes('const invalid'));
    assert.deepEqual(data.editable,[ui]);
-   return JSON.stringify({plan:'Prueba de ajuste',edits:[{path:ui,before:transient,after:anchor},
+   return JSON.stringify({plan:'Prueba de ajuste',edits:[{path:ui,before:anchor,after:anchor},{path:ui,before:transient,after:anchor},
     {path:ui,before:before+' // previo',after:before+' // final'}],cases:[{path:ui,contains:'// final'}]});
   }});
  assert.equal(result.previous,'prev');assert.equal(result.diff.length,1);
