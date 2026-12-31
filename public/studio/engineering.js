@@ -269,7 +269,19 @@ function render(){
    };
   }
  }
- if(tab==='Actividad'){
+ if(tab==='Vista previa'&&p?.visual?.length&&cursor===null){
+  el(o,'h2',p.rolledBack?'Ensayo de reversión':'Comparación visual');
+  el(o,'p','Chromium con datos de prueba y JavaScript de la versión desplegada. Los scripts del borrador no se ejecutan.');
+  for(const item of p.visual){
+   el(o,'h3',item.width+' px · '+item.difference+' % de píxeles cambiados');
+   for(const [key,label] of [['before',p.rolledBack?'Fallo inducido':'Base'],['after',p.rolledBack?'Restaurado':'Propuesta']]){
+    el(o,'small',label);
+    const img=el(o,'img','');img.alt=label+' · '+item.width+' px';
+    img.style.cssText='display:block;max-width:100%;height:auto;margin:6px auto 16px';
+    if(item[key]?.startsWith('data:image/png;base64,'))img.src=item[key];
+   }
+  }
+ }else if(tab==='Actividad'){
   if(job){
    const calls=events.filter(e=>['Coordinación','Generación','Interpretación','Coherencia'].includes(e.action)).length;
    el(o,'small','RUN · '+job.id.slice(0,8)+'   /   '+calls+' consultas iniciadas');
@@ -317,7 +329,8 @@ function render(){
   }
  }else if(tab==='Archivo'&&!['strategy','audit'].includes(p?.kind))el(o,'pre',reading||'Selecciona el nombre de un archivo.');
  else if(p?.report){
-  if(tab==='Pruebas'&&p.testResults?.length){
+  if(tab==='Pruebas'&&p.kind==='browser'){for(const line of p.evidence)el(o,'div',line,'track')}
+  else if(tab==='Pruebas'&&p.testResults?.length){
    el(o,'h2','Comprobaciones · '+p.testResults.length);
    for(const line of p.testResults)el(o,'div','✓ '+line,'track');
    for(const line of p.failed||[])el(o,'div','Pendiente · '+line,'track');
@@ -454,15 +467,17 @@ function reportJob(){
  if(job.state==='review'){
   resetStudioReview();cursor=null;tab='Cambios';render();revealReview();
   t+='\n\nAbre Cambios para comparar Antes y Después. En Vista previa puedes revisar la muestra disponible.';
+  if(p.visual?.length)t+='\n\nChromium verificó el HTML con el JavaScript desplegado. Compara las capturas en Vista previa.';
   if(p.rationale)t+='\n\nPor qué encaja · '+p.rationale;
   detail=p.checks.join('\n');
-  t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.profilePreview?.length?'Se probó el indicador con datos simulados.':p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
+  t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.visual?.length?'Se comprobó la presentación móvil y de escritorio.':p.profilePreview?.length?'Se probó el indicador con datos simulados.':p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
  }
  if(job.state==='diagnosed'){
   note(p.kind==='chat'?'Conversación · sin cambios':p.kind==='clarify'?'Esperando aclaración':'Informe de solo lectura');
   if(t.includes('INVESTIGACIÓN SOLICITADA')&&p.evidence?.some(v=>/^QuickJS · /.test(v))&&/sintaxis/.test(t.split('INVESTIGACIÓN SOLICITADA')[0])&&!t.includes('Soy URUS Studio'))t=t.split('INVESTIGACIÓN SOLICITADA').at(-1).trim();
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
+  if(p.kind==='browser'){tab='Vista previa';render();revealReview()}
   if(p.kind==='audit'){
    if(p.testResults?.length&&!p.reconstructed&&!p.localOnly&&!p.contrasts)t+='\n\nPasaron '+p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.';
    tab='Archivo';render();revealReview();
@@ -594,6 +609,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  let action='auto';
  if(/^[¿]?(?:en que|donde) (?:nos )?quedamos[?!. ]*$|^retoma (?:la )?ultima tarea[.! ]*$/.test(message))action='resume';
  else if(/^(?:ensename|muestrame|dejame ver) (?:como quedo|la vista previa|los cambios|el resultado)[?!. ]*$/.test(message))action='preview';
+ else if(/^(?:verificar?|prueba|comprueba|verifica) studio en (?:el )?navegador[.! ]*$/.test(message))action='browser';
  else if(copied)action='clarify';
  else if(/^(?:apruebo|aprobado|publica|haz commit|despliega|fusiona)[.! ]*$/.test(message))action='review';
  else if(/^(?:ejecuta|corre|lanza|prueba|verifica) (?:las )?(?:pruebas (?:de |del )?)?(?:studio|trazabilidad|sintaxis|motor)[.! ]*$/.test(message))action='tests';
@@ -606,13 +622,18 @@ window.studioRoute=async function(t,explicit,visible=t){
  if(working||watch){showNotif('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
  const turn=thread;working=true;busy.textContent='Studio está trabajando…';
  const button=document.getElementById('send-btn');button.disabled=true;
- const savedDraft=message==='ejecuta las pruebas de studio'&&t!==input.value?input.value:null;
+ const savedDraft=(action==='browser'||message==='ejecuta las pruebas de studio')&&t!==input.value?input.value:null;
  input.value='';updateCount();addMessage('user',visible);history.push({role:'user',content:visible});
  resetStudioReview();attach();note('Revisando…');
  try{
   if(['tests','logs','atlas','edit','review'].includes(action)||/^(audita|profundiza|investiga|ejecuta las pruebas)/.test(message))panel(true);
   if(action==='resume'||action==='preview'){
    await recall(turn,action==='preview');
+  }else if(action==='browser'){
+   panel(true);note('Verificando HTTP, escritorio, móvil y reversión…');
+   const r=await api('/browser',{project:currentProject});
+   if(turn!==thread)return true;
+   cursor=null;tab='Actividad';watch=r.id;await follow(r.id);
   }else if(action==='tests'){
    const tasks=message.includes('sintaxis')?['sintaxis']:message.includes('trazabilidad')?['trazabilidad']:['sintaxis','trazabilidad'];
    const lines=[];
