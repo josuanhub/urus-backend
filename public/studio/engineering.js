@@ -272,8 +272,15 @@ function render(){
    el(intro,'button','Preparar una función con pruebas').onclick=()=>$('example').click();
    el(intro,'button','Explorar archivos de Studio').onclick=()=>{$('query').value='studio';files();ui.querySelector('main').classList.add('showTools');$('query').focus()};
   }
- }else if(tab==='Archivo')el(o,'pre',reading||'Selecciona el nombre de un archivo.');
- else if(p?.report)el(o,'p','Este diagnóstico es de solo lectura. Puedes preparar un cambio desde la barra inferior.');
+ }else if(tab==='Archivo'&&p?.kind!=='strategy')el(o,'pre',reading||'Selecciona el nombre de un archivo.');
+ else if(p?.report){
+  if(tab==='Pruebas'&&p.kind==='tests'){
+   el(o,'h2','Resultados · Business Scan');
+   for(const line of p.evidence)el(o,'div','✓ '+line,'track');
+  }else if(tab==='Archivo'&&p.kind==='strategy'){
+   for(const line of p.evidence)el(o,'pre',line);
+  }else el(o,'p','Consulta de solo lectura. No hay cambios que guardar.');
+ }
  else if(!p)el(o,'p','Todavía no hay propuesta que haya superado los controles.');
  else if(tab==='Cambios'){
   el(o,'h2',p.plan);el(o,'p',p.rationale||'Propuesta anterior sin revisión de alcance. Vuelve a prepararla.');el(o,'small','Base '+p.base.slice(0,9));
@@ -407,6 +414,8 @@ function reportJob(){
   note(p.kind==='chat'?'Conversación · sin cambios':p.kind==='clarify'?'Esperando aclaración':'Informe de solo lectura');
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
+  if(p.kind==='strategy'){t+='\n\nAbre Archivo para consultar la evidencia.';note(p.reviewed?'Criterio revisado · consulta las fuentes':'Revisión pendiente · comprueba las fuentes')}
+  if(p.kind==='tests'){tab='Pruebas';render();note('Pruebas aisladas · servicios simulados')}
   if(p.sources?.length)t+='\n\nFuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · ');
   detail=[...parts,...p.evidence].join('\n');
  }
@@ -513,6 +522,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  else if(/^(?:ejecuta|corre|lanza|prueba|verifica) (?:las )?(?:pruebas (?:de |del )?)?(?:studio|trazabilidad|sintaxis|motor)[.! ]*$/.test(message))action='tests';
  else if(/^(?:audita|inventaria|lista) (?:todo )?el repositorio[.! ]*$/.test(message)||/\bsin (?:ia|modelo)\b/.test(message))action='atlas';
  else if(/^consulta los (?:logs|registros) de railway[.! ]*$/.test(message))action='logs';
+ else if(/^(?:ejecuta las pruebas de business scan|.*(?:direccion maestra|marco simbiotico|criterio estrategico))/.test(message))action='auto';
  else if(/^(?:¿?que (?:opinas|te parece)|(?:estoy|ando) (?:pensando|considerando)|pense en|se me ocurre|tengo una idea|(?:dale[, ]+)?(?:hazlo|adelante|implementalo)|investiga)\b/.test(message))action='auto';
  else if(!readOnly&&(explicit||parentJob&&job?.state==='review'&&!/[?¿]/.test(t)))action='edit';
  if(working||watch){note('Ya hay una tarea en curso. Se conserva tu instrucción.');return true}
