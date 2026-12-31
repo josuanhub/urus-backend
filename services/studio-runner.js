@@ -36,6 +36,7 @@ async function verify(files={}){
  return ['QuickJS · clasificación de eventos y recuperación','QuickJS · selección del módulo correcto','QuickJS · REPLAY y AUDIT sin eventos futuros','QuickJS · consultas, controles y bloqueos sin alterar eventos'];
 }
 async function run(task){
+ if(task==='business-scan')return require('./studio-runner-scan').verify();
  if(task==='trazabilidad')return verify();
  if(task==='sintaxis'){
   const entries=await Promise.all([engine,timeline,'services/studio-response.js',governance.strategy,'services/studio-governance.js','public/studio/index.html','public/studio/engineering.js'].map(async p=>[p,await snapshot(p)]));
