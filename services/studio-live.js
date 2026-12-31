@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.5.1',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.5.2',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -134,6 +134,7 @@ module.exports.verify=async function(port){
   verifyDialog(call).catch(()=>{state.dialog='failed';console.info('Studio 1.3 dialog failed')});
   verifyStrategy().catch(()=>{state.strategy='failed'});
   verifyEngineering().catch(e=>{state.engineering=draftFailure(e.message)});
+  verifyRepositoryAudit().catch(()=>{state.repositoryAudit='failed'});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
@@ -306,4 +307,22 @@ async function verifyDraft(){
   adjustment.renderChecks=revision.checks.filter(c=>c.startsWith('QuickJS ·')).length;
   adjustment.status=adjustment.reconstructed&&adjustment.checks&&adjustment.reviewed&&revision.files[path].includes('verifiedProfiles')&&revision.files[path].includes('/studio-live-health')?'ok':'unconfirmed';
  }catch(e){adjustment.status='failed';adjustment.reason=draftFailure(e.message)}
+}
+
+// Staging only. Run the exact button request once per release, without write tools.
+async function verifyRepositoryAudit(){
+ await profilePool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
+ const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-152-repository') ON CONFLICT DO NOTHING");
+ if(!ticket.rowCount){state.repositoryAudit='previous-run';return}
+ state.repositoryAudit='running';
+ const {catalog,read}=git();
+ const repo={catalog,read,inventorySupported:true};
+ const atlas=require('./studio-atlas').cache(repo);
+ let queries=0;
+ const result=await orchestrate({repo,input:{mode:'auto',goal:require('./studio-dialog-audit').goal,paths:[],create:'',limit:4,verifyGoal:true,atlas},
+  guard:async()=>{},event:async()=>{},generate:(...args)=>{queries++;return generate(...args)}});
+ state.repositoryAuditChecks=result.testResults?.length||0;
+ state.repositoryAuditSources=result.auditEvidence?.length||0;
+ state.repositoryAuditQueries=queries;
+ state.repositoryAudit=result.base===env.RAILWAY_GIT_COMMIT_SHA&&result.reconstructed&&result.auditEvidence?.length>0&&result.testResults?.length===12&&queries<=2?'ok':'unconfirmed';
 }
