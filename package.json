@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "quickjs-emscripten": "0.32.0",
+    "@sparticuz/chromium": "133.0.0",
+    "puppeteer-core": "24.9.0",
+    "pngjs": "7.0.0",
     "@anthropic-ai/sdk": "^0.36.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
