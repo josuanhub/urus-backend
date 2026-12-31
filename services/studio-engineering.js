@@ -295,7 +295,7 @@ async function orchestrate(opts){
   await guard();
   return {report:true,kind:'tests',objective:input.goal,plan:evidence.length+' casos de Business Scan superados en QuickJS · '+(process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9)||'local')+'. Se probaron revisiones, asistencia y Orión con datos y proveedores simulados. Sin escritura ni llamadas externas.',evidence};
  }
- const fullAudit=input.goal.trim()===require('./studio-dialog-audit').goal;
+ const fullAudit=input.goal.trim()===require('./studio-dialog-audit').goal||/^(?:por favor,? )?audita (?:todo )?el repositorio[.! ]*$/i.test(input.goal.trim());
  let spent=fullAudit?0:1;
  let d;
  try{d=fullAudit?{action:'explain',scope:'repository',terms:[],goal:input.goal,objective:input.goal,tests:true}:await Dialog.coordinate({goal:input.goal,prior,guard,event,generate})}
@@ -376,7 +376,7 @@ async function orchestrate(opts){
  }
  await guard();
  const result=await runJob({...opts,snapshot:editing?undefined:snapshot,input:{...input,fullAudit,goal:d.goal,scope:d.scope,terms:d.terms,mode:d.action,limit:input.limit-spent,preflight:evidence,create:editing?input.create:''}});
- if(result.report&&testResults.length&&!d.capabilities&&!d.logs)return {...result,kind:'audit',objective:d.objective,testResults};
+ if(result.report&&testResults.length&&!d.capabilities&&!d.logs)return {...result,kind:'audit',objective:d.objective,testResults:result.testResults||testResults};
  if(evidence.length&&result.report)return {...result,objective:d.objective,plan:evidence.join('\n\n')+'\n\nINVESTIGACIÓN SOLICITADA\n\n'+result.plan};
  return result.report?{...result,objective:d.objective}:result;
 }
@@ -412,9 +412,10 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   const focus=['public/studio/engineering.js','public/studio/index.html',Runner.engine,'services/studio-live.js'].filter(f=>readableFiles.includes(f)&&readable(f));
   picks=[...new Set([...focus,...picks])].slice(0,4);
  }
+ let inspectedIndex;
  let architecture=[],related=[],omissions=[],mounts=[];
  if(!healthUI&&!paths.length&&!create&&input.atlas){
-  const index=await input.atlas(false,base);
+  const index=inspectedIndex=await input.atlas(false,base);
   if(index.sha!==base.sha)throw Error('La rama cambió. Actualiza el índice.');
   const report=Atlas.facts(index,goal);
   architecture=report.evidence.slice(0,6);
@@ -555,7 +556,7 @@ function formatProfileStatus(h,problem){
   const local={base:base.sha,evidence:[...evidence,...calls,...omissions,...sources],report:true,sources};
   if(input.fullAudit){
    const facts={goal,verifiedTools:input.preflight||[],calls,mounts,context:sections(source,goal,{},true,true),inventory:architecture[0]||''};
-   const summary=await require('./studio-dialog-audit').summarize({facts,generate,event,guard,limit});
+   const summary=inspectedIndex?await require('./studio-dialog-investigate').investigate({index:inspectedIndex,base,repo,facts,generate,event,guard,limit,runner:Runner}):await require('./studio-dialog-audit').summarize({facts,generate,event,guard,limit});
    await guard();
    return {...local,...summary,kind:'audit',evidence:[...summary.auditEvidence,...local.evidence]};
   }
@@ -804,7 +805,7 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   if(req.query?.project&&!project)throw Error('Solicitud inválida.');
   const rows=(await pool.query('SELECT id,goal,state,created_at FROM studio_engineering_jobs WHERE ($1::text IS NULL OR dialog_project=$1) ORDER BY created_at DESC LIMIT 30',[project])).rows;
   const env=process.env;
-  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.5.2',profiles:require('../urus-core/role-pack').status().loaded};
+  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.6',profiles:require('../urus-core/role-pack').status().loaded};
  });
  route('post','/chat',req=>chatText(generate,req.body?.text,req.body?.prior));
  route('post','/tests',async req=>{
@@ -898,7 +899,7 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   const id=randomUUID();
   try{
    await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state,dialog_project) VALUES($1,$2,'running',$3)",[id,goal,projectOf(req.body.project||req.body.prior?.project)]);
-   await event(id,'09','GOVERN','Operador Studio 1.5.2 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
+   await event(id,'09','GOVERN','Operador Studio 1.6 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
