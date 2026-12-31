@@ -453,6 +453,18 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   sources:[]}:undefined;
  if(dependencies){
   if(healthUI){
+   dependencies.formatExample=`Función pura de referencia del contrato. Puedes reutilizarla dentro del cliente antes de renderVersion. Pasa 'HTTP' en respuesta !ok y 'red' en catch. No uses un valor nulo indistinto para ambos.
+function formatProfileStatus(h,problem){
+ const missing=why=>'Perfiles IA · sin verificar ('+why+')';
+ if(problem)return missing(problem);
+ if(h?.profiles===false)return missing('carga');
+ if(h?.profiles!==true)return missing('sin datos');
+ const n=h.verifiedProfiles;
+ if(n===undefined)return missing('conteo ausente');
+ if(!Number.isInteger(n)||n<0)return missing('conteo inválido');
+ const errors=Array.isArray(h.profileErrors)?' · errores '+h.profileErrors.length:'';
+ return 'Perfiles IA · verificados '+n+errors+' · '+new Date().toLocaleTimeString();
+}`;
    dependencies.profileExamples=[
     ['profiles false','Perfiles IA · sin verificar (carga)'],
     ['{}','Perfiles IA · sin verificar (sin datos)'],

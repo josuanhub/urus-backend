@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-13') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-14') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -169,6 +169,8 @@ async function verifyAcceptance(call,status){
 // Only bounded diagnostic categories can reach the unauthenticated health response.
 function draftFailure(reason){
  const s=String(reason||'');
+ const stateCase=/^Prueba de estado ([1-4]|6|7):/.exec(s);
+ if(stateCase)return 'profile-state-'+stateCase[1];
  for(const [re,category] of [
   [/^Prueba de montaje: conserva/,'view-runtime'],[/^Prueba de montaje/,'mount'],
   [/^Prueba de estado/,'profile-state'],[/^Prueba de conteos/,'counts'],[/^Prueba de concurrencia/,'race'],
