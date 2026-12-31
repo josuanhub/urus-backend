@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-04') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-05') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -166,6 +166,18 @@ async function verifyAcceptance(call,status){
  state.acceptance='timeout';
 }
 
+// Only bounded diagnostic categories can reach the unauthenticated health response.
+function draftFailure(reason){
+ const s=String(reason||'');
+ for(const [re,category] of [
+  [/^Ancla/,'anchor'],[/^Cambio demasiado extenso/,'size'],[/^Cambio rechazado por alcance/,'review'],
+  [/^No se pudo verificar|^No se obtuvo una revisión/,'verifier'],
+  [/^No hay cambios/,'empty'],[/^El cambio final/,'reconstruction'],[/^Sintaxis/,'syntax'],
+  [/^Archivo|^Cambio fuera|^Contenido/,'scope'],[/^Falta|^Prueba|^Texto/,'test'],
+  [/^Respuesta sin JSON|^Plan ausente|^Se esperan/,'format'],[/^Generación detenida/,'provider']
+ ])if(re.test(s))return category;
+ return 'other';
+}
 // One staging-only edit rehearsal. No persistence, review branch or deployment authority.
 async function verifyDraft(){
  const result=state.draftCheck={status:'running',queries:0};
@@ -178,7 +190,10 @@ async function verifyDraft(){
    if(result.queries>=5)throw Error('budget');
    result.queries++;return generate(...args);
   },
-  event:async(role,action)=>{
+  event:async(role,action,note)=>{
+   if(action==='Bloqueo')(result.blocks??=[]).push(draftFailure(note));
+   if(action==='Coherencia')result.reviews=(result.reviews||0)+1;
+   if(action==='Verificación'&&note?.startsWith('Comparación final'))result.rebuilt=true;
    if(['Generación','Verificación','Coherencia','Relectura','Bloqueo','Coherencia validada'].includes(action))result.step=action;
   }});
  const proposal=await rehearse({goal},result);
@@ -205,5 +220,5 @@ async function verifyDraft(){
   adjustment.reviewed=!!revision.rationale;
   adjustment.checks=revision.checks.length;
   adjustment.status=adjustment.reconstructed&&adjustment.checks&&adjustment.reviewed&&revision.files[path].includes('verifiedProfiles')&&revision.files[path].includes('/studio-live-health')?'ok':'unconfirmed';
- }catch{adjustment.status='failed'}
+ }catch(e){adjustment.status='failed';adjustment.reason=draftFailure(e.message)}
 }
