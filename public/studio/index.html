@@ -754,6 +754,16 @@
 #toolbar-right{flex-wrap:wrap}#toolbar-right #factory-preview-btn{display:none}
 #messages .msg-content{overflow-wrap:anywhere}
 @media(max-width:850px){#studio-workspace{grid-template-rows:minmax(0,1fr) minmax(0,38%)}#studio-review{padding:7px}}
+@media(max-width:680px){
+ #input-area{padding:6px;max-height:70%;overflow:auto}
+ #file-drop-zone{padding:0!important;margin-bottom:4px!important}
+ #file-drop-zone>div{padding:4px!important;font-size:10px!important}
+ #input{padding:7px;min-height:44px}
+ #input-toolbar{padding:4px;gap:3px;flex-wrap:wrap}
+ #toolbar-right{width:100%;gap:4px;justify-content:flex-end}
+ #toolbar-right #prepare-edit-btn,#toolbar-right #send-btn{font-size:11px;letter-spacing:0;padding:6px;margin:0}
+ #char-count{margin-right:auto}
+}
 </style></head>
 <body>
 
@@ -1992,6 +2002,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=18"></script>
+<script src="engineering.js?v=19"></script>
 </body>
 </html>

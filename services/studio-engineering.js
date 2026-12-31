@@ -637,9 +637,10 @@ function formatProfileStatus(h,problem){
     }
     throw err;
    });
+   const profilePreview=[];
    if(healthUI&&change.files['public/studio/engineering.js']?.includes('/studio-live-health')){
     const client=change.files['public/studio/engineering.js'];
-    try{checks.push(...await require('./studio-checks').checkProfileView(client,goal))}
+    try{checks.push(...await require('./studio-checks').checkProfileView(client,goal,profilePreview))}
     catch(err){
      const lines=client.split('\n').filter(l=>l.trim()&&!source['public/studio/engineering.js'].includes(l)).join('\n').slice(0,3600);
      if(!sensitive(lines))repair={discardedLines:lines,instruction:'Estas líneas pertenecen al intento fallido. Corrige el caso indicado por failure según profileExamples. Reconstruye las ediciones desde context.'};
@@ -681,7 +682,7 @@ function formatProfileStatus(h,problem){
     if(verdict.ok!==true){reviewFeedback=rationale;cases=undefined;throw Error('Cambio rechazado por alcance. '+rationale)}
     await event('09','Coherencia validada',rationale);
    }
-   const proposed={objective,rationale:rationale||null,base:base.sha,create,previous:previous?.id||null,plan:spec.plan.slice(0,1500),...change,checks,cases};
+   const proposed={...(profilePreview.length?{profilePreview}:{}),objective,rationale:rationale||null,base:base.sha,create,previous:previous?.id||null,plan:spec.plan.slice(0,1500),...change,checks,cases};
    return {...proposed,hash:digest(canonical(proposed))};
   }catch(e){
    failure=e.message;

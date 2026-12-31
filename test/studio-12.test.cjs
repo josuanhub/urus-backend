@@ -171,24 +171,15 @@ test('ajustes distantes excluyen el tramo intacto y reconstruyen el archivo en o
 });
 test('perfiles ejecuta render del cliente y rechaza estado falso, duplicados y respuestas anteriores',async()=>{
  const {checkProfileView}=require('../services/studio-checks');
- const candidate=read(ui).replace('let statusTicket=0;', "let healthLabel='Perfiles IA · sin verificar',statusTicket=0;")
- .replace('strip.dataset.prod=', 'parts.push(healthLabel);strip.dataset.prod=')
- .replace('const ticket=++statusTicket;',`const ticket=++statusTicket;
- healthLabel='Perfiles IA · sin verificar';renderVersion();
- function show(reason){if(ticket!==statusTicket)return;healthLabel='Perfiles IA · '+reason;renderVersion()}
- fetch('/studio-live-health',{cache:'no-store'}).then(async r=>{
-  if(!r.ok)return show('sin verificar HTTP');
-  const h=await r.json(),n=h?.verifiedProfiles;
-  if(h?.profiles===false)return show('sin verificar carga');
-  if(h?.profiles!==true)return show('sin verificar sin datos');
-  if(n===undefined)return show('sin verificar conteo ausente');
-  if(!Number.isInteger(n)||n<0)return show('sin verificar conteo inválido');
-  show('verificados '+n+' · errores '+(h.profileErrors?.length||0)+' · '+new Date().toLocaleTimeString());
- }).catch(()=>show('sin verificar red'));`);
- assert.equal((await checkProfileView(candidate)).length,3);
- await assert.rejects(checkProfileView(candidate,'prefijo literal «Lectura local»'),/prefijo/);
- assert.equal((await checkProfileView(candidate.replace("+' · '+new Date()", "+' · Lectura local '+new Date()"),'prefijo literal «Lectura local»')).length,3);
- await assert.rejects(checkProfileView(candidate.replace('sin verificar carga','no cargados')),/estado 1/);
+ const candidate=read(ui);
+ const goal='prefijo literal «Lectura local»';
+ const samples=[];
+ assert.equal((await checkProfileView(candidate,goal,samples)).length,3);
+ assert.equal(samples.length,8);
+ assert.match(samples[0].text,/Perfiles IA · verificados 9 · errores 0 · Lectura local/);
+ assert.match(samples[7].text,/sin verificar .*red/);
+ await assert.rejects(checkProfileView(candidate.replace('Lectura local ','Hora '),goal),/prefijo/);
+ await assert.rejects(checkProfileView(candidate.replace('sin verificar (carga)','no cargados')),/estado 1/);
  await assert.rejects(checkProfileView(candidate.replace('push(healthLabel)','push(healthLabel,healthLabel)')),/montaje/);
- await assert.rejects(checkProfileView(candidate.replace('if(ticket!==statusTicket)return;healthLabel','healthLabel')),/concurrencia/);
+ await assert.rejects(checkProfileView(candidate.replace('if(ticket!==statusTicket)return;','')),/concurrencia/);
 });

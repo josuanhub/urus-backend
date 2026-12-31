@@ -10,13 +10,14 @@ section{display:flex;flex-direction:column}header,.bar,nav{display:flex;align-it
 @media(max-width:1100px){main{grid-template-columns:225px minmax(0,1fr)}article{display:none}#activity{display:inline}main.showActivity article{display:block;position:fixed;right:0;width:min(95vw,330px);top:65px;bottom:0;z-index:3;box-shadow:0 0 20px black}}
 @media(max-width:760px){main{display:block}section{height:100dvh}aside{display:none}#tools{display:inline}main.showTools aside{display:flex;position:fixed;top:66px;bottom:0;width:260px;z-index:4;box-shadow:0 0 25px black}header{padding:10px}header strong{display:none}nav{padding:5px}nav button{font-size:12px;padding:4px}.intro{margin-top:12px}.intro p{font-size:14px}.composer{padding:7px}.composer button{font-size:12px;padding:7px}footer{padding-bottom:8px}#info{font-size:11px}}
 main.docked{display:flex;flex-direction:column;background:transparent;height:auto}main.docked article{display:block;position:static;background:transparent;order:-1;padding:0;border:none;width:auto}main.docked #map{height:156px}main.docked #detail{min-height:0;font-size:12px;margin-bottom:6px}main.docked article h2,main.docked article small,main.docked aside,main.docked footer,main.docked #example,main.docked article details,main.docked header strong,main.docked #activity,main.docked #tools,main.docked .intro{display:none}main.docked header{padding:5px}main.docked nav{padding:5px}main.docked nav button{padding:6px;font-size:12px}main.docked #scroll{overflow:visible}main.docked #out{padding:8px 0}main.docked #out,main.docked #actions{width:100%}main.docked #info{padding:6px 0}main.docked .bar{justify-content:space-between}main.docked #actions button{font-size:12px}main.docked pre{max-height:300px;overflow:auto}main.docked .node{font-size:10px}main.docked #refresh{padding:5px 10px}main.docked #out details{margin:6px 0}
+#latest[hidden]{display:none}#latest{color:var(--gold)}#out summary{cursor:pointer;color:var(--gold);overflow-wrap:anywhere}#out details small{display:block;margin-top:8px}#tabs{flex-wrap:wrap}#out pre{white-space:pre-wrap;overflow-wrap:anywhere}main.docked #tabs{position:sticky;top:0;background:#141414;z-index:1}@media(max-width:680px){main.docked header{gap:4px}main.docked header button{padding:5px;font-size:11px}main.docked #tabs{gap:2px;padding:2px}main.docked #tabs button{padding:4px;font-size:11px}}
 </style>
 <main>
 <aside><h1>⬡ URUS Studio</h1><button id=new>＋ Nueva tarea</button><button id=close>↩ Chat de proyectos</button>
 <small id=env>Sin verificar</small>
 <b>Archivos</b><input id=query placeholder="Buscar en el repositorio"><div id=files></div><small id=chosen></small>
 <b>Tareas recientes</b><div id=recent></div><select aria-label="Historial técnico" id=history></select></aside>
-<section><header><button id=tools>Archivos</button><strong>urus-backend　/　Ingeniería</strong><span id=state>En espera</span><button id=activity>Agentes</button><button id=refresh>Actualizar</button></header>
+<section><header><button id=tools>Archivos</button><strong>urus-backend　/　Ingeniería</strong><span id=state>En espera</span><button id=activity>Agentes</button><button id=latest hidden>Último borrador</button><button id=refresh>Actualizar</button></header>
 <nav id=tabs></nav><div id=scroll><div id=out></div><div id=actions></div></div>
 <footer><div id=info role=status></div>
 <div class=composer><textarea id=goal rows=3 maxlength=2200 aria-label="Instrucción" placeholder="Describe el problema o el cambio que necesitas…"></textarea>
@@ -52,6 +53,32 @@ function files(){
  $('chosen').textContent=selected.size?[...selected].join(' · '):'Sin selección · Studio buscará por nombre o puedes marcar archivos.';
 }
 let lastVersion=null, lastStatus=null, catalogTime='', statusTime='';
+const pendingHealth='Perfiles IA · sin verificar';
+let healthLabel=pendingHealth;
+function formatProfileStatus(data){
+ const count=data?.verifiedProfiles;
+ if(data?.profiles===false)return 'sin verificar (carga)';
+ if(data?.profiles!==true)return 'sin verificar (sin datos)';
+ if(count===undefined)return 'sin verificar (conteo ausente)';
+ if(!Number.isSafeInteger(count)||count<0)return 'sin verificar (conteo inválido)';
+ const errors=Array.isArray(data.profileErrors)?data.profileErrors.length:'sin verificar';
+ const time=new Date().toLocaleTimeString('es-PR',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ return 'verificados '+count+' · errores '+errors+' · Lectura local '+time;
+}
+async function refreshHealth(ticket){
+ let status;
+ try{
+  const response=await fetch('/studio-live-health',{cache:'no-store'});
+  if(!response.ok)status='sin verificar (HTTP)';
+  else{
+   try{status=formatProfileStatus(await response.json())}
+   catch{status='sin verificar (sin datos)'}
+  }
+ }catch{status='sin verificar (red)'}
+ if(ticket!==statusTicket)return;
+ healthLabel='Perfiles IA · '+status;
+ renderVersion();
+}
 function renderVersion(){
  const strip=document.getElementById('version-strip');
  const unknown='sin verificar', env=lastStatus?.railway?.environment;
@@ -64,12 +91,16 @@ function renderVersion(){
   'GitHub · '+(catalogTime||unknown),'BD · '+(statusTime||unknown)];
  $('env').textContent=parts.slice(0,3).join(' · ');
  if(!strip)return;
+ parts.push(healthLabel);
  strip.dataset.prod=String(env==='production');
  strip.replaceChildren(...parts.map((t,i)=>{const n=document.createElement(i?'span':'strong');n.textContent=t;return n}));
 }
 let statusTicket=0;
 async function refresh(){
  const ticket=++statusTicket;
+ healthLabel=pendingHealth;
+ renderVersion();
+ void refreshHealth(ticket);
  let status;
  try{status=await api('/status')}
  finally{
@@ -80,6 +111,14 @@ async function refresh(){
   }
  }
  if(ticket!==statusTicket)return;
+ const latest=status.rows.find(row=>row.state==='review');
+ $('latest').hidden=!latest;
+ $('latest').onclick=latest?safe(async()=>{
+  if(watch||working)return note('Espera a que termine el encargo actual.');
+  resetStudioReview();parentJob=null;cursor=null;tab='Cambios';
+  await follow(latest.id);
+  revealReview();
+ }):null;
  const h=$('history');h.replaceChildren();el(h,'option','Seleccionar encargo').value='';
  for(const r of status.rows)el(h,'option',states[r.state]+' · '+r.goal.slice(0,55)).value=r.id;
  if(job)h.value=job.id;
@@ -113,7 +152,7 @@ async function follow(id){
  job=next;if(!['running','saving'].includes(job.state)&&!job.goal.startsWith('Pruebas de '))lastContext=job.proposal?.objective||job.goal;render();reportJob();
  if(job.state==='failed')note(job.events.at(-1)?.note||'Revisa la actividad.');
  if(job.proposal?.localOnly)note('Solo evidencia local · El modelo no completó el análisis');else if(job.state==='diagnosed')note('Análisis disponible · sin escritura en GitHub');
- if(job.state==='review')note(job.proposal?.rationale?'Abre Cambios para revisar el parche.':'Descarta el borrador anterior y envía tu objetivo original.');
+ if(job.state==='review')note(job.proposal?.rationale?'Revisa Antes y Después en Cambios.':'Descarta el borrador anterior y envía tu objetivo original.');
  if(['running','saving'].includes(job.state))timer=setTimeout(safe(()=>follow(id)),2500);
  else await refresh();
 }
@@ -164,12 +203,28 @@ function replayFrame(job,cursor){
  if(cursor===null&&job)Object.assign(log,{state:job.state,summary:job.summary,base:job.proposal?.base,hash:job.proposal?.hash,checks:job.proposal?.checks,outcome:job.outcome});
  return log;
 }
+function revealReview(){
+ $('scroll').scrollTop=0;
+ const review=document.getElementById('studio-review');
+ if(review&&dock.contains(box))review.scrollTop=0;
+ if(review&&dock.contains(box)&&innerWidth<=850)review.scrollTop=$('tabs').getBoundingClientRect().top-review.getBoundingClientRect().top-6;
+ else $('tabs').scrollIntoView({block:'nearest'});
+}
+function showDiff(o,p){
+ for(const d of p.diff||[]){
+  const item=el(o,'details','');
+  item.open=true;
+  el(item,'summary',d.path+' · línea '+d.line);
+  el(item,'small','Antes');el(item,'pre',d.before||'Archivo nuevo','del');
+  el(item,'small','Después');el(item,'pre',d.after||'Texto eliminado','add');
+ }
+}
 function render(){
  const frame=replayFrame(job,cursor),events=frame.events;map(events);
  $('state').textContent=cursor!==null?'REPLAY · solo lectura':job?.release&&cursor===null?releaseLabels[job.release]:job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
  $('detail').textContent=events.at(-1)?.note||'Los nodos representan roles del flujo. Una consulta puede compartir perfiles.';
  $('tabs').replaceChildren();const o=$('out'),a=$('actions');o.replaceChildren();a.replaceChildren();
- for(const name of (cursor===null?['Actividad','Archivo','Cambios','Pruebas','Vista previa']:['Actividad']))el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render()};
+ for(const name of (cursor===null?['Actividad','Archivo','Cambios','Pruebas','Vista previa']:['Actividad']))el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render();revealReview()};
  const p=job?.proposal;
  if(tab==='Actividad'){
   if(job){
@@ -222,13 +277,23 @@ function render(){
  else if(!p)el(o,'p','Todavía no hay propuesta que haya superado los controles.');
  else if(tab==='Cambios'){
   el(o,'h2',p.plan);el(o,'p',p.rationale||'Propuesta anterior sin revisión de alcance. Vuelve a prepararla.');el(o,'small','Base '+p.base.slice(0,9));
-  for(const d of p.diff){el(o,'p',d.path+' · línea '+d.line);el(o,'pre',d.before||'Archivo nuevo','del');el(o,'pre',d.after,'add')}
+  if(job.state==='review'&&lastVersion?.head&&lastVersion.head!==p.base)el(o,'p','Borrador de una versión anterior. Revisa el código actual antes de crear otra propuesta.');
+  showDiff(o,p);
  }else if(tab==='Pruebas'){
   for(const t of p.checks)el(o,'div','✓ '+t,'track');
   el(o,'pre',JSON.stringify(p.cases,null,2));el(o,'small','Las pruebas de texto y sintaxis no comprueban la aplicación completa.');
  }else{
   const pages=Object.entries(p.files).filter(([path])=>path.endsWith('.html'));
-  if(!pages.length)el(o,'p','Este cambio no incluye una página HTML. Revisa el código en Cambios.');
+  if(p.profilePreview?.length){
+   el(o,'h2','Perfiles IA · vista simulada');
+   el(o,'p','Resultados del borrador en QuickJS con datos de prueba.');
+   for(const sample of p.profilePreview){el(o,'small',sample.name);el(o,'div',sample.text,'track')}
+  }
+  if(!pages.length&&!p.profilePreview?.length){
+   el(o,'h2','Vista del código');
+   el(o,'p','El código del borrador se muestra sin ejecutarlo en tu sesión.');
+   showDiff(o,p);
+  }
   for(const [path,src] of pages){
    el(o,'p',path+' · Render estático sin scripts ni red');
    visualCheck(src,o)
@@ -265,7 +330,7 @@ function render(){
  }
  if(job?.release==='pending'&&cursor===null)el(a,'button','Verificar despliegue').onclick=()=>monitorRelease(job.id);
  if(['running','review'].includes(job?.state))el(a,'button',job.state==='running'?'Cancelar':'Descartar').onclick=safe(async()=>{const id=job.id;await api('/jobs/'+id+'/cancel',{});await follow(id)});
- if(job?.state==='review'&&p?.rationale&&tab==='Cambios'&&cursor===null)el(a,'button','Aprobar y crear rama','gold').onclick=safe(async()=>{
+ if(job?.state==='review'&&p?.rationale&&tab==='Cambios'&&cursor===null&&(!lastVersion?.head||lastVersion.head===p.base))el(a,'button','Aprobar y crear rama','gold').onclick=safe(async()=>{
   const id=job.id;
   if(!confirm('¿Guardar estos cambios en una rama nueva de GitHub? No se fusionará ni desplegará.'))return;
   try{await api('/jobs/'+id+'/approve',{hash:p.hash,approved:true})}finally{await follow(id)}
@@ -332,9 +397,11 @@ function reportJob(){
  const p=job.proposal;
  let detail='';
  if(job.state==='review'){
+  resetStudioReview();cursor=null;tab='Cambios';render();revealReview();
+  t+='\n\nAbre Cambios para comparar Antes y Después. En Vista previa puedes revisar la muestra disponible.';
   if(p.rationale)t+='\n\nPor qué encaja · '+p.rationale;
   detail=p.checks.join('\n');
-  t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
+  t+='\n\nPasaron '+p.checks.length+' comprobaciones. '+(p.profilePreview?.length?'Se probó el indicador con datos simulados.':p.checks.some(v=>v.includes('QuickJS'))?'Se probó una función aislada.':'Falta probar el uso real.')+' Revisa los cambios antes de aprobar. Aún no se ha guardado nada en GitHub.';
  }
  if(job.state==='diagnosed'){
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
