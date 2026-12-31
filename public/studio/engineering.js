@@ -248,6 +248,13 @@ function render(){
  $('tabs').replaceChildren();const o=$('out'),a=$('actions');o.replaceChildren();a.replaceChildren();
  for(const name of (cursor===null?['Actividad','Archivo','Cambios','Pruebas','Vista previa']:['Actividad']))el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render();revealReview()};
  const p=job?.proposal;
+ if(p?.kind==='browser'&&cursor===null&&job.state==='diagnosed'){
+  const retry=el(a,'button','Probar corrección con DeepSeek · hasta 3 consultas');
+  retry.onclick=()=>{
+   if(working||watch||isRecording||input.value.trim()||window.pendingFiles?.length)return showNotif('Termina primero la tarea o el mensaje actual.');
+   window.studioRoute('Verificar Studio en navegador',false,'Ensayar corrección con DeepSeek en una copia',true);
+  };
+ }
  if(p?.kind==='audit'&&cursor===null&&job.state==='diagnosed'){
   const reports=[...(p.targets||[]),...(p.verdicts||[]),...(p.failed||[])];
   if(reports.length){
@@ -599,7 +606,7 @@ window.restoreProject=async()=>{
   if(ctx.state==='running'){watch=ctx.id;busy.textContent='Studio está trabajando…';await follow(ctx.id)}
  }catch{if(ready()){window.restoreStudioDialog();showNotif('No pude recuperar el historial del servidor.')}}
 };
-window.studioRoute=async function(t,explicit,visible=t){
+window.studioRoute=async function(t,explicit,visible=t,repair=false){
  const clean=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
  const message=clean(t).replace(/^(?:urus|studio|por favor)[, ]+/,'');
  if(message.startsWith('/'))return false;
@@ -631,7 +638,7 @@ window.studioRoute=async function(t,explicit,visible=t){
    await recall(turn,action==='preview');
   }else if(action==='browser'){
    panel(true);note('Verificando HTTP, escritorio, móvil y reversión…');
-   const r=await api('/browser',{project:currentProject});
+   const r=await api('/browser',{project:currentProject,repair:repair===true});
    if(turn!==thread)return true;
    cursor=null;tab='Actividad';watch=r.id;await follow(r.id);
   }else if(action==='tests'){
