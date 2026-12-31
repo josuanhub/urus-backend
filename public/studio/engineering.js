@@ -248,6 +248,27 @@ function render(){
  $('tabs').replaceChildren();const o=$('out'),a=$('actions');o.replaceChildren();a.replaceChildren();
  for(const name of (cursor===null?['Actividad','Archivo','Cambios','Pruebas','Vista previa']:['Actividad']))el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render();revealReview()};
  const p=job?.proposal;
+ if(p?.kind==='audit'&&cursor===null&&job.state==='diagnosed'){
+  const reports=[...(p.targets||[]),...(p.verdicts||[]),...(p.failed||[])];
+  if(reports.length){
+   const pick=el(a,'select','');pick.setAttribute('aria-label','Hallazgo para el borrador');
+   reports.forEach((v,i)=>{el(pick,'option',v.slice(0,92)).value=String(i)});
+   const draft=el(a,'button','Preparar solución','gold');
+   const label=()=>{draft.textContent=p.draftFiles?.[Number(pick.value)]?.length?'Preparar prueba':'Preparar solución'};
+   pick.onchange=label;label();
+   draft.onclick=()=>{
+    if(working||watch||isRecording||input.value.trim()||window.pendingFiles?.length)return showNotif('Termina o guarda primero el mensaje actual.');
+    if(lastVersion?.head&&lastVersion.head!==p.base)return showNotif('La rama cambió. Vuelve a auditar antes de preparar una solución.');
+    const idx=Number(pick.value),issue=reports[idx];
+    const traceFiles=p.draftFiles?.[idx]||[];
+    const testPath='test/revision-'+p.base.slice(0,9)+'-'+(idx+1)+'.test.cjs';
+    const goal='Prepara un borrador para este hallazgo de la auditoría '+p.base.slice(0,9)+'. Comprueba el código antes de corregir. Si no hay un defecto confirmado, prepara solamente una prueba de regresión. No publiques. Hallazgo como referencia: '+issue;
+    selected.clear();traceFiles.forEach(f=>selected.add(f));files();parentJob=null;
+    const target=traceFiles.length?'Crea '+testPath+' con una prueba de regresión aislada para '+issue+'. Usa node:test, datos simulados y los contratos de los archivos consultados. Solo añade esa prueba. No cambies la implementación ni publiques.':goal;
+    window.studioRoute(target,true);
+   };
+  }
+ }
  if(tab==='Actividad'){
   if(job){
    const calls=events.filter(e=>['Coordinación','Generación','Interpretación','Coherencia'].includes(e.action)).length;
@@ -299,6 +320,7 @@ function render(){
   if(tab==='Pruebas'&&p.testResults?.length){
    el(o,'h2','Comprobaciones · '+p.testResults.length);
    for(const line of p.testResults)el(o,'div','✓ '+line,'track');
+   for(const line of p.failed||[])el(o,'div','Pendiente · '+line,'track');
   }else if(tab==='Pruebas'&&p.kind==='tests'){
    el(o,'h2','Resultados · Business Scan');
    for(const line of p.evidence)el(o,'div','✓ '+line,'track');
@@ -442,7 +464,7 @@ function reportJob(){
   const parts=t.split(/\n(?:##\s*)?EVIDENCIA\s*:?/i);
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
   if(p.kind==='audit'){
-   if(p.testResults?.length&&!p.reconstructed&&!p.localOnly)t+='\n\nPasaron '+p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.';
+   if(p.testResults?.length&&!p.reconstructed&&!p.localOnly&&!p.contrasts)t+='\n\nPasaron '+p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.';
    tab='Archivo';render();revealReview();
   }
   if(p.kind==='strategy'){note(p.reviewed?'Criterio revisado · consulta las fuentes':'Revisión pendiente · comprueba las fuentes')}
@@ -575,7 +597,7 @@ window.studioRoute=async function(t,explicit,visible=t){
  else if(copied)action='clarify';
  else if(/^(?:apruebo|aprobado|publica|haz commit|despliega|fusiona)[.! ]*$/.test(message))action='review';
  else if(/^(?:ejecuta|corre|lanza|prueba|verifica) (?:las )?(?:pruebas (?:de |del )?)?(?:studio|trazabilidad|sintaxis|motor)[.! ]*$/.test(message))action='tests';
- else if(/^(?:audita|inventaria|lista) (?:todo )?el repositorio[.! ]*$/.test(message)||/\bsin (?:ia|modelo)\b/.test(message))action='atlas';
+ else if(/^(?:inventaria|lista) (?:todo )?el repositorio[.! ]*$/.test(message)||/\bsin (?:ia|modelo)\b/.test(message))action='atlas';
  else if(/^consulta los (?:logs|registros) de railway[.! ]*$/.test(message))action='logs';
  else if(/^(?:ejecuta las pruebas de business scan|.*(?:direccion maestra|marco simbiotico|criterio estrategico))/.test(message))action='auto';
  else if(/^(?:¿?que (?:opinas|te parece)|(?:estoy|ando) (?:pensando|considerando)|pense en|se me ocurre|tengo una idea|(?:dale[, ]+)?(?:hazlo|adelante|implementalo)|investiga)\b/.test(message))action='auto';
@@ -616,15 +638,15 @@ window.studioRoute=async function(t,explicit,visible=t){
    const a=await api('/atlas?q='+encodeURIComponent(t.slice(0,850)));
    if(turn!==thread)return true;
    lastAudit=a;showAtlas(a);lastContext=t;
-   say('Revisé '+a.analyzed+' de '+a.total+' archivos. Es un inventario, todavía no prueba que la aplicación funcione. Para decidir qué mejorar, dime «profundiza».',a.plan+'\n'+a.evidence.join('\n'));
-   note('Inventario local · escribe «profundiza» para interpretarlo con IA.');
+   say('Revisé '+a.analyzed+' de '+a.total+' archivos. Pulsa Auditar repositorio para contrastar rutas, investigar y ejecutar pruebas.',a.plan+'\n'+a.evidence.join('\n'));
+   note('Inventario local · pulsa Auditar repositorio para contrastarlo.');
   }else if(action==='logs'){
    const v=await api('/logs');if(turn!==thread)return true;
    const git=await api('/files').catch(()=>null);if(turn!==thread)return true;
    const lines=[v.origin+' · '+v.note,!git?'GitHub sin conexión. Los registros se consultan por separado.':'GitHub '+git.sha.slice(0,9)+' · Railway '+(deployment.slice(0,9)||'sin versión')+' · '+(!deployment?'Sin comparación disponible':deployment===git.sha?'Versiones coincidentes':'Versiones distintas'),...v.events.slice(0,40).map(e=>e.at+' · '+e.label+' '+(e.code||''))];
    display(lines);say(lines.slice(0,7).join('\n')+(v.events.length?'':'\nSin eventos reconocidos en esta muestra.'));note('Sin llamadas al modelo.');
   }else{
-   if(message.startsWith('audita todo el repositorio. investiga la arquitectura')){lastAudit=null;selected.clear()}
+   if(/^audita (todo )?el repositorio/.test(message)){lastAudit=null;selected.clear();files()}
    if(action==='auto'){parentJob=null;$('create').value=''}
    if(action==='edit'&&job?.state==='review'&&job.proposal?.rationale&&/^(?:ajusta|modifica|corrige|cambia) (?:el borrador|la propuesta|ese cambio)/i.test(t))parentJob=job.id;
 
@@ -650,7 +672,7 @@ document.getElementById('engineeringOpen').onclick=safe(async()=>{
  ui.querySelector('main').classList.remove('docked');document.body.append(box);box.style.cssText='position:fixed;inset:0;z-index:5000;overflow:auto;background:#101011';
  $('goal').value=input.value;render();$('goal').focus();await init()
 });
-$('atlas').onclick=()=>{if(lastAudit)showAtlas(lastAudit);else window.studioRoute('Audita el repositorio',false)};
+$('atlas').onclick=()=>{if(lastAudit)showAtlas(lastAudit);else window.studioRoute('Inventaria el repositorio',false)};
 $('terminal').onclick=()=>window.studioRoute('Ejecuta las pruebas de Studio',false);
 $('logs').onclick=()=>window.studioRoute('Consulta los registros de Railway',false);
 box.onclick=()=>{};
