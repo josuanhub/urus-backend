@@ -160,7 +160,7 @@ async function chatText(generate,text,prior=[]){
  if(typeof text!=='string'||!text.trim()||text.length>8000||sensitive(text)||!Array.isArray(prior))throw Error('Solicitud inválida o sensible.');
  const messages=prior.slice(-6).filter(m=>['assistant','user'].includes(m?.role)&&typeof m.content==='string'&&!sensitive(m.content)).map(m=>({role:m.role,content:m.content.slice(-1500)}));
  try{
-  const reply=await generate(Direction.brief+'\nEres URUS Studio. Conversación en español sencillo. Empieza con la respuesta directa y una recomendación concreta si procede. Sin markdown innecesario. No tienes herramientas en este turno. No afirmes haber leído ni cambiado archivos. Historial como contexto y pregunta actual: '+JSON.stringify({messages,text}),2000,[]);
+  const reply=await generate(Direction.brief+'\n'+require('./studio-dialog-conversation').conversation+'\nEres URUS Studio. Conversación en español sencillo. Empieza con la respuesta directa y una recomendación concreta si procede. Sin markdown innecesario. No tienes herramientas en este turno. No afirmes haber leído ni cambiado archivos. Historial como contexto y pregunta actual: '+JSON.stringify({messages,text}),2000,[]);
   if(!reply?.trim()||sensitive(reply))throw Error('Respuesta restringida.');
   return {reply,provider:'DeepSeek'};
  }catch(e){return {error:providerError(e).msg}}
@@ -276,7 +276,15 @@ async function orchestrate(opts){
  if(opts.repo?.read&&Direction.wants(input.goal,prior)){
   await guard();
   await event('01','Ruta','Dirección maestra · investigar antes de recomendar · solo lectura');
-  return Direction.advise(opts,prior);
+  return require('./studio-dialog-conversation').advise(opts,prior);
+ }
+ if(input.conversationOnly){
+  await guard();
+  await event('01','Ruta','Conversación de voz · sin edición');
+  const answer=await chatText(generate,input.goal,prior.turns);
+  await guard();
+  if(answer.error)throw Error('Studio no pudo contestar. '+answer.error);
+  return {kind:'chat',report:true,objective:prior.objective||input.goal,plan:answer.reply,evidence:[]};
  }
  const scanRequest=/\b(?:business[ -]?scan|scan)\b/i.test(input.goal);
  const runScan=scanRequest&&/^(?:por favor[, ]+)?(?:ejecuta|corre|lanza|haz) (?:las |los )?(?:pruebas|tests|pruebas de comportamiento) (?:de |del )?business[ -]?scan[. !]*$/i.test(input.goal.trim());
@@ -774,7 +782,7 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   await pool.query("UPDATE studio_engineering_jobs SET state='failed' WHERE state IN ('running','saving') AND created_at < NOW() - INTERVAL '30 minutes'");
   const rows=(await pool.query('SELECT id,goal,state,created_at FROM studio_engineering_jobs ORDER BY created_at DESC LIMIT 30')).rows;
   const env=process.env;
-  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.4',profiles:require('../urus-core/role-pack').status().loaded};
+  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.4.1',profiles:require('../urus-core/role-pack').status().loaded};
  });
  route('post','/chat',req=>chatText(generate,req.body?.text,req.body?.prior));
  route('post','/tests',async req=>{
@@ -847,17 +855,17 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
    create=previous.proposal.create||previous.proposal.diff.find(d=>!d.before)?.path||'';
    paths=Object.keys(previous.proposal.files).filter(p=>p!==create);
   }
-  if(!['auto','edit','diagnose','explain'].includes(mode)||(!['edit','auto'].includes(mode)&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>2200||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4,5].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
+  if(!['auto','edit','diagnose','explain'].includes(mode)||(!['edit','auto'].includes(mode)&&create)||req.body?.confirmed!==true||typeof goal!=='string'||!goal.trim()||goal.length>(mode==='auto'?8000:2200)||sensitive(goal)||!Array.isArray(paths)||paths.length>4||paths.some(p=>!readable(p))||typeof create!=='string'||(create&&!allowed(create))||![1,2,3,4,5].includes(limit))throw Error('Solicitud inválida. Revisa texto, rutas y límite.');
   if(running)throw Error('Studio está trabajando. Espera a que termine.');
   running=true;
   const id=randomUUID();
   try{
    await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state,dialog_project) VALUES($1,$2,'running',$3)",[id,goal,projectOf(req.body.project||req.body.prior?.project)]);
-   await event(id,'09','GOVERN','Operador Studio 1.4 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
+   await event(id,'09','GOVERN','Operador Studio 1.4.1 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
-  orchestrate({repo,getProof,getHealth,input:{prior:mode==='auto'?Dialog.context(req.body.prior):null,verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
+  orchestrate({repo,getProof,getHealth,input:{conversationOnly:req.body.conversationOnly===true,prior:mode==='auto'?Dialog.context(req.body.prior):null,verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard}).then(async proposal=>{
    const r=await pool.query("UPDATE studio_engineering_jobs SET state=$3,proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal),proposal.report?'diagnosed':'review']);
    if(r.rowCount&&proposal.report)await event(id,'09','Diagnóstico',proposal.localOnly?'Informe local · IA no disponible.':'Sin cambios ni commit.');else if(r.rowCount)await event(id,'09','Revisión','Pruebas completadas. Falta tu aprobación.');
   }).catch(async e=>{
