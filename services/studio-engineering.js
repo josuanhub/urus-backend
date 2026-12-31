@@ -453,6 +453,16 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
   sources:[]}:undefined;
  if(dependencies){
   if(healthUI){
+   dependencies.profileExamples=[
+    ['profiles false','Perfiles IA · sin verificar (carga)'],
+    ['{}','Perfiles IA · sin verificar (sin datos)'],
+    ['profiles true, sin verifiedProfiles','Perfiles IA · sin verificar (conteo ausente)'],
+    ['profiles true, verifiedProfiles -1','Perfiles IA · sin verificar (conteo inválido)'],
+    ['respuesta HTTP !ok','Perfiles IA · sin verificar (HTTP)'],
+    ['fetch rechazado','Perfiles IA · sin verificar (red)'],
+    ['profiles true, verifiedProfiles 0, dos errores','Perfiles IA · verificados 0 · errores 2 · 10:30:05']
+   ];
+   dependencies.profileGuidance='Usa un estado de texto único, por ejemplo healthLabel (label ya existe en renderVersion). Decláralo antes de renderVersion. Antes de strip.dataset.prod usa parts.push(healthLabel). Actualiza healthLabel y llama renderVersion al recibir el resultado del fetch. No hace falta un nodo nuevo, temporizadores ni AbortController. No esperes la respuesta de /status para iniciar la de salud. Conserva el formato de los ejemplos y usa new Date().toLocaleTimeString().';
    const html='public/studio/index.html',ui='public/studio/engineering.js';
    if(readableFiles.includes(html)){
     await guard();
@@ -613,8 +623,15 @@ async function runJob({repo,input,generate,event,guard,getProof,snapshot}){
     }
     throw err;
    });
-   if(healthUI&&change.files['public/studio/engineering.js']?.includes('/studio-live-health'))
-    checks.push(...await require('./studio-checks').checkProfileView(change.files['public/studio/engineering.js']));
+   if(healthUI&&change.files['public/studio/engineering.js']?.includes('/studio-live-health')){
+    const client=change.files['public/studio/engineering.js'];
+    try{checks.push(...await require('./studio-checks').checkProfileView(client))}
+    catch(err){
+     const lines=client.split('\n').filter(l=>l.trim()&&!source['public/studio/engineering.js'].includes(l)).join('\n').slice(0,3600);
+     if(!sensitive(lines))repair={discardedLines:lines,instruction:'Estas líneas pertenecen al intento fallido. Corrige el caso indicado por failure según profileExamples. Reconstruye las ediciones desde context.'};
+     throw err;
+    }
+   }
    if(change.files[Governance.strategy]||repo.inventorySupported&&(trace||strategy.checks.includes('trazabilidad')||change.files[Runner.timeline]))checks.push(...await Runner.verify(change.files));
    const missing=Object.keys(change.files).filter(path=>!cases.some(c=>c.path===path));
    if(missing.length){cases=undefined;throw Error('Falta comprobar cada archivo modificado.')}
