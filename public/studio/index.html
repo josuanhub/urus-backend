@@ -874,7 +874,7 @@
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
       <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
-      <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
+      <button id="stop-tts-btn" onclick="stopConversation();stopTTS()">DETENER</button>
     </div>
 
     <!-- INPUT -->
@@ -886,8 +886,9 @@
 <input type="file" multiple id="hidden-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(event)">
       </div>
       <div id="input-wrapper">
-        <textarea id="input" placeholder="Pregunta, pide una auditoría o describe el cambio que necesitas…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
+        <textarea id="input" placeholder="Cuéntame qué estás pensando…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
         <div id="input-toolbar">
+          <button type="button" class="tool-btn" id="talk-btn" aria-pressed="false" onclick="toggleConversation()" title="Conversación por voz. Envía cada frase al terminar de hablar.">Conversar por voz</button>
           <button class="tool-btn" id="mic-btn" onclick="toggleMic()" title="Hablar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
@@ -895,7 +896,7 @@
               <line x1="12" y1="19" x2="12" y2="23"/>
               <line x1="8" y1="23" x2="16" y2="23"/>
             </svg>
-            Hablar
+            Dictar
           </button>
           <button class="tool-btn" id="autospeak-btn" onclick="toggleAutoSpeak()" title="Respuesta automática en voz">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1041,7 +1042,7 @@ async function login() {
   }
   // ── PROJECT ──
   function setProject(id, name) {
-    stopMic();window.clearEngineering?.();
+    stopConversation();stopMic();window.clearEngineering?.();
     resetStudioReview();
     currentProject = id;
     history = [];deepHistory=[];
@@ -1062,7 +1063,7 @@ async function login() {
   }
 
   function clearChat() {
-    stopMic();window.clearEngineering?.(true);
+    stopConversation();stopMic();window.clearEngineering?.(true);
     resetStudioReview();
     history = [];deepHistory=[];
     stopTTS();
@@ -1177,7 +1178,17 @@ async function login() {
       const more=document.createElement('button');more.className='msg-action-btn';more.textContent='Copiar todo';more.onclick=()=>copyText(more,content+'\n\n'+details);actions.append(more);
       const listen=document.createElement('button');listen.className='msg-action-btn';listen.textContent='Escuchar todo';listen.onclick=()=>speakText(content+'\n'+details);actions.append(listen);
     }
-    if(role==='assistant'&&autoSpeak&&!restoring)speakText(content);
+    if(role==='assistant'&&!restoring){
+      if(conversation&&conversation.phase==='waiting'){
+        const session=conversation;
+        voicePhase('speaking','Hablando · terminar');
+        speakText(content,()=>{
+          if(session!==conversation)return;
+          clearTimeout(session.timer);
+          session.timer=setTimeout(()=>listenTurn(session),350);
+        });
+      }else if(autoSpeak)speakText(content);
+    }
     row.appendChild(meta);
     row.appendChild(contentDiv);
     if (role === 'assistant') row.appendChild(actions);
@@ -1197,6 +1208,7 @@ async function login() {
 // Reemplaza TODA esa función por esta:
 // ============================================================
 async function sendMessage(prepareEdit = false) {
+    stopConversation();
     stopMic();stopTTS();
 const input = document.getElementById('input');
     const text  = input.value.trim();
@@ -1881,7 +1893,8 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    if(paused)speechSynthesis.pause();
    else{speechSynthesis.resume();if(advance){const next=advance;advance=null;next()}}
   }
-  function speakText(text){
+  function speakText(text,finished){
+   if(!finished)stopConversation();
    stopMic();stopTTS();
    const synth=window.speechSynthesis;
    if(!synth||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no tiene lectura de voz. Prueba Chrome o Safari.');
@@ -1892,7 +1905,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    function next(retry=false){
     if(id!==speechId)return;
     if(paused){advance=()=>next(retry);return}
-    if(i===pieces.length)return stopTTS();
+    if(i===pieces.length){stopTTS();finished?.();return}
     const u=currentUtterance=new SpeechSynthesisUtterance(pieces[i]);
     const voices=synth.getVoices().filter(v=>/^es/i.test(v.lang));
     if(!retry){u.voice=voices.find(v=>v.localService&&v.lang==='es-PR')||voices.find(v=>v.localService)||voices[0]||null;u.lang=u.voice?.lang||'es-ES'}
@@ -1901,7 +1914,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
     u.onerror=e=>{
      if(id!==speechId||currentUtterance!==u)return;
      if(!retry&&e.error!=='not-allowed')return next(true);
-     stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
+     stopConversation();stopTTS();showNotif(e.error==='not-allowed'?'Pulsa Escuchar para autorizar el audio.':'No se pudo leer. Comprueba la voz del sistema y el volumen.')
     };
     try{synth.resume();synth.speak(u)}catch{u.onerror({})}
    }
@@ -1912,6 +1925,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    try{localStorage.setItem('studio-read',on?'1':'0')}catch{}
   }
   function toggleAutoSpeak(){
+   stopConversation();
    setVoice(!autoSpeak);
    if(!autoSpeak)stopTTS();else speakText('Lectura automática activada.');
    showNotif(autoSpeak?'Leeré cada respuesta nueva.':'Lectura automática desactivada.')
@@ -1922,7 +1936,60 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    if(dictButton){dictButton.classList.remove('recording');dictButton.innerHTML=dictButton.dataset.original;dictButton=null}
    if(r)try{r.stop()}catch{}
   }
+  let conversation=null;
+  function voicePhase(phase,label){
+   if(conversation)conversation.phase=phase;
+   const b=byId('talk-btn');
+   b.textContent=label;b.setAttribute('aria-pressed',String(!!conversation));
+   b.classList.toggle('recording',!!conversation);
+  }
+  function stopConversation(){
+   const old=conversation;if(!old)return;
+   conversation=null;clearTimeout(old.timer);
+   try{old.rec?.abort()}catch{}
+   stopTTS();voicePhase('off','Conversar por voz');
+  }
+  function listenTurn(session){
+   if(conversation!==session)return;
+   if(document.hidden||!window.canTalk?.()){stopConversation();return}
+   const r=session.rec=new session.R();
+   voicePhase('listening','Escuchando · terminar');
+   r.lang='es-PR';r.continuous=false;r.interimResults=false;
+   let text='';
+   r.onresult=e=>{
+    if(conversation!==session||session.rec!==r)return;
+    text=Array.from(e.results).filter(v=>v.isFinal).map(v=>v[0].transcript).join(' ').trim();
+   };
+   r.onerror=()=>{
+    if(conversation!==session||session.rec!==r)return;
+    stopConversation();showNotif('Voz detenida. Comprueba el permiso del micrófono o usa Dictar.');
+   };
+   r.onend=async()=>{
+    if(conversation!==session||session.rec!==r)return;
+    session.rec=null;
+    if(!text||document.hidden||!window.canTalk?.()||/^(?:terminar conversación|detener conversación|para de escuchar)[.!]?$/i.test(text)){
+     stopConversation();return;
+    }
+    voicePhase('waiting','Pensando · terminar');
+    clearTimeout(session.timer);
+    session.timer=setTimeout(()=>{if(conversation===session&&session.phase==='waiting')stopConversation()},120000);
+    try{await window.studioRoute(text,false,text,true)}catch{stopConversation();showNotif('No se pudo enviar el mensaje.')}
+   };
+   try{r.start()}catch{stopConversation();showNotif('No se pudo iniciar el micrófono.')}
+  }
+  function toggleConversation(){
+   if(conversation)return stopConversation();
+   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!R||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return showNotif('Este navegador no admite conversación por voz. Usa el dictado del teclado.');
+   if(!window.canTalk?.())return showNotif('Termina el mensaje o la tarea en curso antes de empezar.');
+   if(!confirm('El navegador transcribirá tu voz. Cada intervención se enviará a Studio al hacer una pausa. Al terminar de responder, volverá a escuchar. Pulsa Terminar para parar. En este modo solo conversamos.'))return;
+   stopMic();stopTTS();conversation={R};listenTurn(conversation);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopConversation()});
+  window.addEventListener('pagehide',stopConversation);
+  byId('input').addEventListener('input',()=>{if(conversation)stopConversation()});
   function toggleMic(field=byId('input'),button=byId('mic-btn')){
+   stopConversation();
    if(recognition)return stopMic();
    const R=window.SpeechRecognition||window.webkitSpeechRecognition;
    if(!R)return showNotif('Dictado no disponible. Usa el micrófono del teclado.');
@@ -2007,6 +2074,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=21"></script>
+<script src="engineering.js?v=22"></script>
 </body>
 </html>
