@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.3',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.4',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -132,6 +132,8 @@ module.exports.verify=async function(port){
   if(!result.events.length)return;
   verifyAcceptance(call,status).catch(()=>{state.acceptance='failed'});
   verifyDialog(call).catch(()=>{state.dialog='failed';console.info('Studio 1.3 dialog failed')});
+  verifyStrategy().catch(()=>{state.strategy='failed'});
+  verifyEngineering().catch(e=>{state.engineering=draftFailure(e.message)});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
@@ -147,6 +149,29 @@ async function verifyDialog(call){
  state.dialog=idea.action==='chat'&&!!idea.reply&&info.action==='explain'&&
   info.goal.includes('Business Scan')&&missing.action==='clarify'&&Array.isArray(recent.turns)?'ok':'unconfirmed';
  console.info('Studio 1.3 dialog '+state.dialog);
+}
+// Single bounded rehearsal on the staging release. No commit or promote methods.
+async function verifyEngineering(){
+ const key='studio-14-engineering-1';
+ await profilePool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
+ const claim=await profilePool.query('INSERT INTO studio_validation_runs(name) VALUES($1) ON CONFLICT DO NOTHING',[key]);
+ if(!claim.rowCount){state.engineering='previous-run';return}
+ const path='services/piloto-suma.js',sha=env.RAILWAY_GIT_COMMIT_SHA;
+ const repo={catalog:async()=>({sha,files:[],occupied:[]})};
+ state.engineering='running';
+ const result=await orchestrate({repo,input:{mode:'edit',create:path,paths:[],limit:3,verifyGoal:true,
+  goal:'Crea en services/piloto-suma.js una función pura sumar(a,b) que devuelva la suma de dos números, exportada con module.exports={sumar}. Sin dependencias. Incluye en cases dos pruebas fn sumar, args [3,2] expected 5 y args [-1,1] expected 0.'},
+  guard:async()=>{},event:async()=>{},generate});
+ if(!result.hash||!result.rationale||!result.files?.[path]){state.engineering='unconfirmed';return}
+ const checks=await require('./studio-checks').check(result.files,[{path,fn:'sumar',args:[3,2],expected:5},{path,fn:'sumar',args:[-1,1],expected:0}]);
+ state.engineering=checks.length>=3?'reviewed-draft':'unconfirmed';
+}
+async function verifyStrategy(){
+ const guard=async()=>{};
+ const result=await orchestrate({repo:git(),generate,guard,event:guard,
+  input:{goal:'Estoy pensando en cambiar Business Scan. ¿Qué opinas según la dirección maestra de URUS?',mode:'auto',limit:2}});
+ state.strategy=result.reviewed&&result.sources?.some(s=>s.includes('scan'))&&result.base===env.RAILWAY_GIT_COMMIT_SHA?'ok':'unconfirmed';
+ state.scanChecks=(await runner.run('business-scan')).length;
 }
 async function verifyRouting(){
  const dialog=require('./studio-dialog');
