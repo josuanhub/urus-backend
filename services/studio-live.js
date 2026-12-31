@@ -6,16 +6,14 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.2',replay:'pending',db:'pending',github:'pending',ai:'pending',checks:0};
 
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[]){
  const system=roles.profile(...ids);
  const messages=[...(system?[{role:'system',content:system}]:[]),{role:'user',content:prompt}];
  const result=await callModel({provider:'deepseek',model,messages,max_tokens,temperature:0.2,thinking:{type:'disabled'},raw:true});
- const c=result.choices?.[0];
- if(c?.finish_reason!=='stop'||!c.message?.content?.trim())throw Error('length');
- return c.message.content.trim();
+ return require('./studio-response').decode(result);
 }
 async function probeAI(){
  try{
@@ -56,7 +54,7 @@ function install(app,ssl){
   pool.on('error',()=>console.error('[Studio] Conexión inactiva cerrada'));
   await pool.query('CREATE SCHEMA IF NOT EXISTS studio_production');
   if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_production')throw Error('schema');
-  mount(sub,pool,generate,repo,undefined,()=>({db:state.db,ai:state.ai,checks:state.checks}));
+  mount(sub,pool,generate,repo,undefined,()=>({db:state.db,ai:state.ai,checks:state.checks,replay:state.replay}));
   state.db='ok';
  })().catch(()=>{state.db='failed'});
  (async()=>{
@@ -65,7 +63,7 @@ function install(app,ssl){
   state.github=file.length>0?'ok':'failed';
   state.staging=await repo.deployed()===catalog.sha;
  })().catch(()=>{state.github='failed'});
- (async()=>{state.checks=(await runner.run('sintaxis')).length+(await runner.run('trazabilidad')).length})().catch(()=>{state.checks=-1});
+ (async()=>{state.checks=(await runner.run('sintaxis')).length+(await runner.run('trazabilidad')).length;state.replay='ok'})().catch(()=>{state.checks=-1;state.replay='failed'});
  probeAI().catch(()=>{state.ai='failed'});
  return true;
 }

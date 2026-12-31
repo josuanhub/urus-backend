@@ -59,7 +59,7 @@ function renderVersion(){
  const v=lastVersion, commit=lastStatus?.railway?.commit;
  const valid=typeof commit==='string'&&/^[a-f0-9]{40}$/i.test(commit);
  const same=valid&&v?.deployedCommit===commit.toLowerCase()&&typeof v.matches==='boolean';
- const parts=[label,'Rama de trabajo · '+(v?.workBranch||unknown),'Despliegue · '+(valid?commit.slice(0,9):unknown),
+ const parts=[label+(lastStatus?.release?' · Studio '+lastStatus.release:''),'Rama de trabajo · '+(v?.workBranch||unknown),'Despliegue · '+(valid?commit.slice(0,9):unknown),
   label==='PRODUCCIÓN'?'Trabajo en pruebas · '+(v?.head?.slice(0,9)||unknown):same?(v.matches?'Coinciden':'Versiones distintas'):'Comparación '+unknown,
   'GitHub · '+(catalogTime||unknown),'BD · '+(statusTime||unknown)];
  if(label==='PRODUCCIÓN')parts.push(profiles?'Perfiles personalizados':'Perfiles estándar');
@@ -159,12 +159,18 @@ function visualCheck(src,container){
 }
 const releaseLabels={active:'Versión activa en pruebas',pending:'Despliegue solicitado · falta confirmar versión',ready:'Rama creada · pendiente de integración',outdated:'La base cambió · revisión anterior'};
 let integrating=false;
+function replayFrame(job,cursor){
+ const events=(job?.events||[]).slice(0,cursor??undefined);
+ const log={id:job?.id,events,version:2};
+ if(cursor===null&&job)Object.assign(log,{state:job.state,summary:job.summary,base:job.proposal?.base,hash:job.proposal?.hash,checks:job.proposal?.checks,outcome:job.outcome});
+ return log;
+}
 function render(){
- const events=(job?.events||[]).slice(0,cursor??undefined);map(events);
- $('state').textContent=job?.release&&cursor===null?releaseLabels[job.release]:job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
+ const frame=replayFrame(job,cursor),events=frame.events;map(events);
+ $('state').textContent=cursor!==null?'REPLAY · solo lectura':job?.release&&cursor===null?releaseLabels[job.release]:job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
  $('detail').textContent=events.at(-1)?.note||'Los nodos representan roles del flujo. Una consulta puede compartir perfiles.';
  $('tabs').replaceChildren();const o=$('out'),a=$('actions');o.replaceChildren();a.replaceChildren();
- for(const name of ['Actividad','Archivo','Cambios','Pruebas','Vista previa'])el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render()};
+ for(const name of (cursor===null?['Actividad','Archivo','Cambios','Pruebas','Vista previa']:['Actividad']))el($('tabs'),'button',name,name===tab?'on':'').onclick=()=>{tab=name;$('scroll').scrollTop=0;render()};
  const p=job?.proposal;
  if(tab==='Actividad'){
   if(job){
@@ -172,7 +178,7 @@ function render(){
    el(o,'small','RUN · '+job.id.slice(0,8)+'   /   '+calls+' consultas iniciadas');
    el(o,'div',job.goal,'bubble');
    if(job.summary&&cursor===null)el(o,'small',job.summary.events+' eventos · '+job.summary.controls+' controles · '+job.summary.blocks+' bloqueos');
-   if(p?.previous){el(o,'button','Abrir versión anterior').onclick=safe(()=>follow(p.previous))}
+   if(cursor===null&&p?.previous){el(o,'button','Abrir versión anterior').onclick=safe(()=>follow(p.previous))}
    if(p?.report&&cursor===null){
     el(o,'h2',p.localOnly?'Inspección local':'Revisión terminada');
     el(o,'p','Solo lectura. No hay cambios pendientes de aprobación.');
@@ -183,13 +189,16 @@ function render(){
    const audit=el(o,'details','');el(audit,'summary','GOVERN · permisos y auditoría');
    el(audit,'pre',events.filter(e=>e.role==='09').map(e=>e.action+' · '+e.note).join('\n')||'Sin decisiones en este tramo');
    el(audit,'button','AUDIT · Descargar registro').onclick=()=>{
-    const log={id:job.id,events,version:2};
-    if(cursor===null)Object.assign(log,{state:job.state,summary:job.summary,base:p?.base,hash:p?.hash,checks:p?.checks,outcome:job.outcome});
+    const log=frame;
     const url=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download='studio-'+job.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
    };
    const bar=el(o,'div','','bar');
-   for(const [label,val] of [['Inicio',0],['Anterior',Math.max(0,events.length-1)],['Siguiente',Math.min(job.events.length,events.length+1)],['En vivo',null]])el(bar,'button',label).onclick=()=>{cursor=val;render()};
+   for(const [label,val] of [['Inicio',0],['Anterior',Math.max(0,events.length-1)],['Siguiente',Math.min(job.events.length,events.length+1)],['En vivo',null]])el(bar,'button',label).onclick=()=>{
+    if(val!==null){clearTimeout(timer);clearTimeout(releaseTimer);seq++}
+    cursor=val;render();
+    if(val===null&&['running','saving'].includes(job.state))safe(()=>follow(job.id))();
+   };
    el(o,'small','REPLAY · '+events.length+' / '+job.events.length+' · sin llamadas a IA');
    if(events.at(-1)?.annotation)el(o,'p',events.at(-1).annotation.reason);
    const team=el(o,'details','');el(team,'summary','Qué hizo el equipo');
@@ -231,6 +240,7 @@ function render(){
    el(o,'small','Revisión visual estática · '+path);visualCheck(src,o)
   }
  }
+ if(cursor!==null)return;
  if(job&&['failed','cancelled','saved','review','diagnosed'].includes(job.state)){
   el(a,'button','Retomar instrucción').onclick=()=>{$('goal').value=job.goal;$('goal').focus();input.value=job.goal;input.focus();note('Instrucción recuperada. Verifica los archivos antes de iniciar un nuevo encargo.')};
  }
