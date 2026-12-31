@@ -707,6 +707,19 @@ function formatProfileStatus(h,problem){
     try{checks.push(...await ScanSuite.verify(change.files))}
     catch(e){repair={instruction:'Corrige la regresión en el código de la propuesta sin modificar las pruebas. '+e.message};throw e}
    }
+   let visual;
+   if(input.verifyBrowser&&Object.hasOwn(change.files,'public/studio/index.html')){
+    if(base.sha!==process.env.RAILWAY_GIT_COMMIT_SHA)throw Error('La rama y el despliegue deben coincidir para comparar la interfaz.');
+    try{
+     const result=await input.verifyBrowser({candidate:change.files['public/studio/index.html'],guard,event});
+     visual=result.visual;
+     checks.push('Chromium · HTML del borrador con JavaScript desplegado · 390 y 1366 px');
+    }catch(e){
+     await guard();
+     repair={instruction:'El navegador rechazó el HTML. Corrige el control indicado por failure partiendo de la base restaurada. Mantén la acción solicitada y los demás controles.'};
+     throw e;
+    }
+   }
    const profilePreview=[];
    if(healthUI&&change.files['public/studio/engineering.js']?.includes('/studio-live-health')){
     const client=change.files['public/studio/engineering.js'];
@@ -737,7 +750,7 @@ function formatProfileStatus(h,problem){
      checksPassed:['Un solo Perfiles IA tras renderVersion en version-strip','false, sin datos, falta de conteo, conteo negativo, cero, nueve, dos errores, HTTP y rechazo de red','hora local visible y éxito o fallo antiguo ignorado tras refresh nuevo'],
      pending:'Comprobar el diseño en navegador móvil antes de publicar.'
     }:undefined;
-    const material=JSON.stringify({objective,request:goal,executedView,finalContext,viewEvidence,diff:change.diff,base:base.sha,comparison:previous?'base a resultado final':'edición inicial',checks,cases,dependencies,previas:input.preflight,plan:spec.plan.slice(0,1500)});
+    const material=JSON.stringify({objective,browser:visual?.map(({width,difference})=>({width,difference,scope:'HTML con JS desplegado'})),request:goal,executedView,finalContext,viewEvidence,diff:change.diff,base:base.sha,comparison:previous?'base a resultado final':'edición inicial',checks,cases,dependencies,previas:input.preflight,plan:spec.plan.slice(0,1500)});
     if(material.length>42000)throw Error('Cambio demasiado extenso para verificarlo. Reduce el alcance.');
     attempt++;
     await event('09','Coherencia','Consulta independiente · perfiles 8, 9 · comparar objetivo, cambios y pruebas');
@@ -752,7 +765,7 @@ function formatProfileStatus(h,problem){
     if(verdict.ok!==true){reviewFeedback=rationale;cases=undefined;throw Error('Cambio rechazado por alcance. '+rationale)}
     await event('09','Coherencia validada',rationale);
    }
-   const proposed={...(profilePreview.length?{profilePreview}:{}),objective,rationale:rationale||null,base:base.sha,create,previous:previous?.id||null,plan:spec.plan.slice(0,1500),...change,checks,cases};
+   const proposed={...(visual?{visual}:{}),...(profilePreview.length?{profilePreview}:{}),objective,rationale:rationale||null,base:base.sha,create,previous:previous?.id||null,plan:spec.plan.slice(0,1500),...change,checks,cases};
    return {...proposed,hash:digest(canonical(proposed))};
   }catch(e){
    failure=e.message;
@@ -766,7 +779,7 @@ function versionInfo(head,deployed){
  const sha=valid(head),commit=valid(deployed);
  return {workBranch:BASE,head:sha,deployedCommit:commit,matches:sha&&commit?sha===commit:null};
 }
-function mount(router,pool,generate,repo=git(),getProof,getHealth){
+function mount(router,pool,generate,repo=git(),getProof,getHealth,verifyBrowser){
  let setup,running=false;
  const atlas=Atlas.cache(repo);
  Observability.capture();
@@ -805,9 +818,32 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   if(req.query?.project&&!project)throw Error('Solicitud inválida.');
   const rows=(await pool.query('SELECT id,goal,state,created_at FROM studio_engineering_jobs WHERE ($1::text IS NULL OR dialog_project=$1) ORDER BY created_at DESC LIMIT 30',[project])).rows;
   const env=process.env;
-  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.6',profiles:require('../urus-core/role-pack').status().loaded};
+  return {branch:BASE,rows,railway:{environment:env.RAILWAY_ENVIRONMENT_NAME||null,commit:env.RAILWAY_GIT_COMMIT_SHA||null,deploy:env.RAILWAY_DEPLOYMENT_ID||null},release:'1.7',profiles:require('../urus-core/role-pack').status().loaded};
  });
  route('post','/chat',req=>chatText(generate,req.body?.text,req.body?.prior));
+ if(verifyBrowser)route('post','/browser',async req=>{
+  if(running)throw Error('Studio está trabajando.');
+  const id=randomUUID(),project=projectOf(req.body?.project);
+  if(!project)throw Error('Solicitud inválida.');
+  running=true;
+  try{
+   await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state,dialog_project) VALUES($1,$2,'running',$3)",[id,'Verificar Studio en navegador',project]);
+   await event(id,'09','GOVERN','Ensayo aislado · HTTP local autenticado · sin escritura en GitHub');
+  }catch(e){running=false;throw e}
+  const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
+  verifyBrowser({drill:true,event:(...a)=>event(id,...a),guard}).then(async r=>{
+   await guard();
+   const evidence=[...r.http,...r.detected.map(x=>'Fallo inducido · '+x),...r.visual.map(v=>v.width+' px · diferencia tras restaurar frente a la base '+v.baselineDifference+' %')];
+   const proposal={kind:'browser',report:true,visual:r.visual,rolledBack:r.rolledBack,http:r.http,detected:r.detected,evidence,
+    plan:'Pasaron '+r.http.length+' controles HTTP en pruebas. En Chromium oculté Enviar en una copia, detecté el fallo, revertí la regla y comprobé el resultado a 390 y 1366 px. El navegador usa datos simulados y las rutas HTTP se prueban por separado. Abre Vista previa para comparar.'};
+   await event(id,'08','Resultado','Ensayo completado · restauración verificada');
+   await pool.query("UPDATE studio_engineering_jobs SET state='diagnosed',proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal)]);
+  }).catch(async e=>{
+   await pool.query("UPDATE studio_engineering_jobs SET state='failed' WHERE id=$1 AND state='running'",[id]);
+   await event(id,'08','Detenido',clean(e));
+  }).catch(()=>console.error('STUDIO_BROWSER_STORAGE')).finally(()=>{running=false});
+  return {id};
+ });
  route('post','/tests',async req=>{
   const task=req.body?.task;
   if(!['trazabilidad','sintaxis','business-scan'].includes(task)||running)throw Error('Solicitud de prueba inválida o Studio ocupado.');
@@ -899,11 +935,11 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   const id=randomUUID();
   try{
    await pool.query("INSERT INTO studio_engineering_jobs(id,goal,state,dialog_project) VALUES($1,$2,'running',$3)",[id,goal,projectOf(req.body.project||req.body.prior?.project)]);
-   await event(id,'09','GOVERN','Operador Studio 1.6 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
+   await event(id,'09','GOVERN','Operador Studio 1.7 · '+(versionInfo(null,process.env.RAILWAY_GIT_COMMIT_SHA).deployedCommit||'versión local')+' · '+mode+' · sin acceso a producción');
    await event(id,'01','Inicio',BASE+(mode==='diagnose'?' · solo lectura':' · límite '+limit));
   }catch(e){running=false;throw e}
   const guard=async()=>{if((await one(id)).state!=='running')throw Error('Encargo cancelado.')};
-  runWithMemory({repo,getProof,getHealth,input:{conversationOnly:req.body.conversationOnly===true,prior:mode==='auto'?Dialog.context(req.body.prior):null,verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard},projectOf(req.body.project||req.body.prior?.project)).then(async proposal=>{
+  runWithMemory({repo,getProof,getHealth,input:{verifyBrowser,conversationOnly:req.body.conversationOnly===true,prior:mode==='auto'?Dialog.context(req.body.prior):null,verifyGoal:true,provider,goal,paths,create,limit,mode,previous,atlas:repo.inventorySupported?atlas:null},generate:provider==='original'?claude:generate,event:(...args)=>event(id,...args),guard},projectOf(req.body.project||req.body.prior?.project)).then(async proposal=>{
    const r=await pool.query("UPDATE studio_engineering_jobs SET state=$3,proposal=$2::jsonb WHERE id=$1 AND state='running'",[id,JSON.stringify(proposal),proposal.report?'diagnosed':'review']);
    if(r.rowCount&&proposal.report)await event(id,'09','Diagnóstico',proposal.localOnly?'Informe local · IA no disponible.':'Sin cambios ni commit.');else if(r.rowCount)await event(id,'09','Revisión','Pruebas completadas. Falta tu aprobación.');
   }).catch(async e=>{
@@ -957,6 +993,10 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
    if(ScanSuite.affected(p.files))await ScanSuite.verify(p.files);
    if(p.checks?.some(c=>c.includes('DOM simulado')))await require('./studio-checks').checkProfileView(p.files['public/studio/engineering.js']);
    if(tracing(p.objective)||p.files[Runner.timeline]||p.files[Governance.strategy])await Runner.verify(p.files);
+   if(verifyBrowser&&Object.hasOwn(p.files,'public/studio/index.html')){
+    if(p.base!==process.env.RAILWAY_GIT_COMMIT_SHA||!p.visual)throw Error('Prueba visual caducada. Prepara de nuevo el borrador.');
+    await verifyBrowser({candidate:p.files['public/studio/index.html'],event:(...a)=>event(id,...a)});
+   }
    const result=await repo.commit({id,base:p.base,files:p.files});
    await pool.query("UPDATE studio_engineering_jobs SET state='saved',outcome=$2::jsonb WHERE id=$1",[id,JSON.stringify(result)]);
    await event(id,'09','Commit',result.sha+' · '+result.branch);return result;
