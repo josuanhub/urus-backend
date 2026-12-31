@@ -28,7 +28,6 @@
     --radius: 8px;
     --radius-sm: 4px;
   }
-
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
@@ -772,6 +771,11 @@
 #welcome p{color:#ccc8bf;line-height:1.5;max-width:460px}
 #panel-toggle[aria-expanded=true]{color:var(--gold)}
 #studio-busy{font-size:13px;color:#e8ca86;padding:4px 12px;text-align:center}
+#studio-actions{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+#studio-actions button{background:#191918;color:#e8dfc9;border:1px solid #383631;border-radius:8px;font:inherit;font-size:12px;padding:7px 10px;cursor:pointer}
+#studio-actions button:hover,#studio-actions button:focus-visible{border-color:var(--gold)}
+#studio-actions button:nth-child(2){color:#f2d38b;border-color:#886f3c}
+@media(max-width:850px){#studio-actions{flex-wrap:nowrap;overflow-x:auto}#studio-actions button{white-space:nowrap}}
 #studio-busy:empty{display:none}
 #topbar-right{flex-wrap:wrap}
 @media(max-width:700px){#topbar-right{gap:4px}#topbar-right .top-btn{padding:5px;font-size:11px}#version-strip{max-height:42px;overflow:auto}}
@@ -848,6 +852,15 @@
     </div>
 
     <div id="studio-workspace"><div id="studio-conversation">
+    <nav id="studio-actions" aria-label="Acciones de ingeniería">
+      <button data-task="Audita el repositorio" title="Inventario de archivos sin usar IA">Inventario</button>
+      <button data-task="Audita todo el repositorio. Investiga la arquitectura, componentes y dependencias. Ejecuta las pruebas de Studio. Prioriza los hallazgos. No modifiques nada." title="Revisión del código con IA y pruebas de Studio">Auditar repositorio</button>
+      <button data-task="Ejecuta las pruebas de Studio">Probar Studio</button>
+      <button data-task="Ejecuta las pruebas de Business Scan">Probar Business Scan</button>
+      <button data-task="Enséñame cómo quedó">Último borrador</button>
+      <button data-task="Consulta los logs de Railway">Railway</button>
+      <button data-task="Explícame la arquitectura de Factory">Entender Factory</button>
+    </nav>
     <!-- MESSAGES -->
     <div id="messages">
       <div id="welcome">
@@ -1983,6 +1996,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=23"></script>
+<script src="engineering.js?v=24"></script>
 </body>
 </html>
