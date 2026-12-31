@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-11') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-12') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -173,7 +173,7 @@ function draftFailure(reason){
   [/^Ancla/,'anchor'],[/^Cambio demasiado extenso/,'size'],[/^Cambio rechazado por alcance/,'review'],
   [/^No se pudo verificar|^No se obtuvo una revisión/,'verifier'],
   [/^No hay cambios/,'empty'],[/^El cambio final/,'reconstruction'],[/^Sintaxis/,'syntax'],
-  [/^Archivo|^Cambio fuera|^Contenido/,'scope'],[/^Falta|^Prueba|^Texto/,'test'],
+  [/^Archivo|^Cambio fuera|^Contenido/,'scope'],[/^Falta el texto requerido/,'literal'],[/^Falta|^Prueba|^Texto/,'test'],
   [/^Respuesta sin JSON|^Plan ausente|^Se esperan/,'format'],[/^Generación detenida/,'provider']
  ])if(re.test(s))return category;
  return 'other';
@@ -183,7 +183,7 @@ async function verifyDraft(){
  const result=state.draftCheck={status:'running',queries:0};
  const repo=git(),snapshot=await repo.catalog();
  if(snapshot.sha!==env.RAILWAY_GIT_COMMIT_SHA)throw Error('version');
- const goal='Implementa en public/studio/engineering.js un indicador compacto del estado de los perfiles de IA utilizando los datos disponibles en /studio-live-health. Conserva el diseño existente. Genera el código, ejecuta las comprobaciones y presenta el borrador para revisión. No publiques nada.';
+ const goal='Implementa el indicador de perfiles de IA utilizando /studio-live-health en version-strip. Ejecuta las pruebas funcionales del contrato y del renderizado, corrige automáticamente cualquier fallo y presenta el borrador consolidado para revisión. No publiques nada.';
  const rehearse=(input,result)=>orchestrate({repo:{read:repo.read},snapshot,getProof:()=>deploymentProof,
   input:{mode:'edit',paths:[],limit:5,verifyGoal:true,...input},
   guard:async()=>{},generate:async(...args)=>{

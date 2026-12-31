@@ -69,7 +69,11 @@ async function check(files,cases=[]){
  for(const [index,c] of cases.entries()){
   if(!c||!Object.hasOwn(files,c.path))throw Error('Prueba fuera del cambio.');
   if(typeof c.contains==='string'&&c.contains.trim()){
-   if(!files[c.path].includes(c.contains))throw Error('Falta el texto requerido en '+c.path);
+   if(!files[c.path].includes(c.contains)){
+    const fault=Error('Falta el texto requerido en '+c.path+' · caso '+(index+1)+'. Comprueba el literal en el código final y distingue texto generado en pantalla de texto fuente.');
+    fault.textCase=index;
+    throw fault;
+   }
    checks.push('Texto '+(index+1)+' · '+c.path);
   }else{
    if(!/\.(c?js)$/.test(c.path)||!/^[a-zA-Z_$][\w$]*$/.test(c.fn)||!Array.isArray(c.args)||!Object.hasOwn(c,'expected'))throw Error('Prueba de función incompleta.');

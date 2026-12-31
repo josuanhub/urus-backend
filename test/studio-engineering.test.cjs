@@ -375,3 +375,25 @@ test('integración limitada a pruebas, sin forzar y recuperable tras una interru
  assert.deepEqual(writes,[work]);fail=false;assert.equal(await run(),sha);
  await run();assert.deepEqual(writes,[work,target]);
 });
+test('literal ausente identifica el caso heredado sin revelar el texto en los eventos',async()=>{
+ const events=[];let attempts=0;
+ const result=await runJob({repo,input:{goal:'suma',paths:[path],limit:3},event:async(...args)=>events.push(args),guard:async()=>{},generate:async prompt=>{
+  const data=JSON.parse(prompt.split('\n').at(-1));
+  const patch=JSON.parse(answer('a+b'));
+  if(++attempts===1)patch.cases.push({path,contains:'resultado dinámico 5'});
+  if(attempts===2){
+   assert.equal(data.repair.caseNumber,2);
+   assert.equal(data.repair.fromPreviousAttempt,false);
+   delete patch.cases;
+  }
+  if(attempts===3){
+   assert.equal(data.repair.fromPreviousAttempt,true);
+   assert.equal(data.repair.literal,'resultado dinámico 5');
+   patch.cases.push({path,contains:'return a+b'});
+  }
+  return JSON.stringify(patch);
+ }});
+ assert.equal(attempts,3);
+ assert.equal(result.cases.length,2);
+ assert(!JSON.stringify(events).includes('resultado dinámico 5'));
+});
