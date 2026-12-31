@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.2',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.3',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -131,10 +131,23 @@ module.exports.verify=async function(port){
   state.replay=result.state==='diagnosed'&&result.events.length>1?'ok':'failed';
   if(!result.events.length)return;
   verifyAcceptance(call,status).catch(()=>{state.acceptance='failed'});
+  verifyDialog(call).catch(()=>{state.dialog='failed';console.info('Studio 1.3 dialog failed')});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
 };
 
+// Exercise coordination only. No repository writes, no job submission.
+async function verifyDialog(call){
+ const {coordinate}=require('./studio-dialog');
+ const ask=(goal,prior)=>coordinate({goal,prior,generate,event:async()=>{},guard:async()=>{}});
+ const idea=await ask('Estoy pensando en cambiar Business Scan. ¿Qué opinas?');
+ const info=await ask('Investiga cómo funciona y qué falta',{objective:idea.objective});
+ const missing=await ask('Dale, hazlo');
+ const recent=await call('/resume?project=GENERAL');
+ state.dialog=idea.action==='chat'&&!!idea.reply&&info.action==='explain'&&
+  info.goal.includes('Business Scan')&&missing.action==='clarify'&&Array.isArray(recent.turns)?'ok':'unconfirmed';
+ console.info('Studio 1.3 dialog '+state.dialog);
+}
 async function verifyRouting(){
  const dialog=require('./studio-dialog');
  for(const [name,goal] of [
