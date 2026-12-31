@@ -39,7 +39,7 @@ async function start(router){
  if((await pool.query('SELECT current_schema() AS s')).rows[0].s!=='studio_integration')throw Error('schema');
  claimTest=async()=>{
   await pool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
-  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-08') ON CONFLICT DO NOTHING")).rowCount===1;
+  return (await pool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-12-acceptance-09') ON CONFLICT DO NOTHING")).rowCount===1;
  };
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
@@ -213,10 +213,15 @@ async function verifyDraft(){
   const revision=await rehearse({previous,paths:[path],goal:'Ajusta el borrador para que el indicador se integre una sola vez en version-strip del documento principal, también en móvil. Usa la etiqueta exacta «Perfiles IA» y una hora de lectura local. Distingue falta de datos y fallos de false. Evita respuestas obsoletas. Conserva el diseño y respeta el Shadow DOM. Presenta el ajuste sin guardar ni publicar.'},adjustment);
   if(revision.report){adjustment.status='diagnosis';return}
   const original=await repo.read(path,snapshot.sha);
-  const h=revision.diff[0];
-  const start=original.split('\n').slice(0,h.line-1).join('\n').length+(h.line>1?1:0);
-  adjustment.reconstructed=revision.diff.length===1&&h.path===path&&original.slice(start,start+h.before.length)===h.before&&
-   original.slice(0,start)+h.after+original.slice(start+h.before.length)===revision.files[path];
+  let cursor=0,rebuilt='';
+  adjustment.blocksInDiff=revision.diff.length;
+  adjustment.reconstructed=revision.diff.length>0&&revision.diff.every(h=>{
+   const start=original.split('\n').slice(0,h.line-1).join('\n').length+(h.line>1?1:0);
+   if(h.path!==path||start<cursor||original.slice(start,start+h.before.length)!==h.before)return false;
+   rebuilt+=original.slice(cursor,start)+h.after;
+   cursor=start+h.before.length;
+   return true;
+  })&&rebuilt+original.slice(cursor)===revision.files[path];
   adjustment.reviewed=!!revision.rationale;
   adjustment.checks=revision.checks.length;
   adjustment.status=adjustment.reconstructed&&adjustment.checks&&adjustment.reviewed&&revision.files[path].includes('verifiedProfiles')&&revision.files[path].includes('/studio-live-health')?'ok':'unconfirmed';

@@ -73,14 +73,31 @@ function netChange(original,final){
   let first=0,endA=a.length,endB=b.length;
   while(first<endA&&first<endB&&a[first]===b[first])first++;
   while(endA>first&&endB>first&&a[endA-1]===b[endB-1]){endA--;endB--}
-  // One unchanged line on either side anchors insertions and deletions.
-  const start=Math.max(0,first-1);
-  const before=a.slice(start,endA+1).join('\n'),after=b.slice(start,endB+1).join('\n');
-  const offset=start?a.slice(0,start).join('\n').length+1:0;
-  if(base.slice(0,offset)+after+base.slice(offset+before.length)!==content)
-   throw Error('El cambio final no se puede reconstruir.');
+  // Split on matching lines in order, retaining one context line per side.
+  // Ignore repeated anchors and require a run of at least four unchanged lines.
+  const positions=new Map();
+  for(let i=first;i<endA;i++)positions.set(a[i],positions.has(a[i])?-1:i);
+  let left=Math.max(0,first-1),right=left,offset=0,rebuilt='';
+  function emit(x,y){
+   const before=a.slice(left,x).join('\n'),after=b.slice(right,y).join('\n');
+   const start=left?a.slice(0,left).join('\n').length+1:0;
+   if(start<offset||base.slice(start,start+before.length)!==before)throw Error('El cambio final contiene solapamientos.');
+   rebuilt+=base.slice(offset,start)+after;
+   offset=start+before.length;
+   if(before!==after)diff.push({path,line:left+1,before,after});
+  }
+  for(let j=first;j<endB&&diff.length<24;j++){
+   const i=positions.get(b[j]);
+   if(i===undefined||i<=left||j<=right)continue;
+   let n=1;
+   while(i+n<endA&&j+n<endB&&a[i+n]===b[j+n])n++;
+   if(n<4)continue;
+   emit(i+1,j+1);
+   left=i+n-1;right=j+n-1;j+=n-1;
+  }
+  emit(endA+1,endB+1);
+  if(rebuilt+base.slice(offset)!==content)throw Error('El cambio final no se puede reconstruir.');
   files[path]=content;
-  diff.push({path,line:start+1,before,after});
  }
  if(!diff.length)throw Error('No hay cambios respecto a la base original.');
  return {files,diff};
@@ -788,4 +805,4 @@ function mount(router,pool,generate,repo=git(),getProof,getHealth){
   }
  });
 }
-module.exports={versionInfo,orchestrate,chatText,mount,runJob,apply,select,explain,inspect};
+module.exports={versionInfo,orchestrate,chatText,mount,runJob,apply,netChange,select,explain,inspect};

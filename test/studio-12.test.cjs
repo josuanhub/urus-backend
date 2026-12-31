@@ -152,3 +152,18 @@ test('ajuste de interfaz conserva la fuente de salud y excluye inserciones rever
  assert.equal(result.previous,'prev');assert.equal(result.diff.length,1);
  assert.equal(previous.proposal.files[ui],draft);
 });
+test('ajustes distantes excluyen el tramo intacto y reconstruyen el archivo en orden',()=>{
+ const {netChange}=require('../services/studio-engineering');
+ const base=Array.from({length:1800},(_,i)=>'// línea larga de ejemplo '+i).join('\n');
+ const final=base.replace('ejemplo 1\n','nuevo\n// adicional\n').replace('ejemplo 1798','final');
+ const {diff}=netChange({[ui]:base},{[ui]:final});
+ assert.equal(diff.length,2);
+ assert(JSON.stringify(diff).length<1200);
+ let result=base;
+ for(const h of diff.slice().reverse()){
+  const start=base.split('\n').slice(0,h.line-1).join('\n').length+Number(h.line>1);
+  assert.equal(result.slice(start,start+h.before.length),h.before);
+  result=result.slice(0,start)+h.after+result.slice(start+h.before.length);
+ }
+ assert.equal(result,final);
+});
