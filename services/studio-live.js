@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.5.2',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.6',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 async function generate(prompt,max_tokens,ids=[],options={}){
@@ -312,7 +312,7 @@ async function verifyDraft(){
 // Staging only. Run the exact button request once per release, without write tools.
 async function verifyRepositoryAudit(){
  await profilePool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
- const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-152-repository') ON CONFLICT DO NOTHING");
+ const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-160-repository') ON CONFLICT DO NOTHING");
  if(!ticket.rowCount){state.repositoryAudit='previous-run';return}
  state.repositoryAudit='running';
  const {catalog,read}=git();
@@ -324,5 +324,10 @@ async function verifyRepositoryAudit(){
  state.repositoryAuditChecks=result.testResults?.length||0;
  state.repositoryAuditSources=result.auditEvidence?.length||0;
  state.repositoryAuditQueries=queries;
- state.repositoryAudit=result.base===env.RAILWAY_GIT_COMMIT_SHA&&result.reconstructed&&result.auditEvidence?.length>0&&result.testResults?.length===12&&queries<=2?'ok':'unconfirmed';
+ state.auditContrasts=result.contrasts||0;
+ state.auditAdditionalFiles=result.consulted?.length||0;
+ state.auditReviews=result.verdicts?.length||0;
+ state.auditSessionTrace=result.targets?.includes('DELETE /api/espejo/session')||false;
+ state.auditPrefixTrace=result.targets?.includes('/v1/urus')||false;
+ state.repositoryAudit=result.base===env.RAILWAY_GIT_COMMIT_SHA&&result.reconstructed&&result.auditEvidence?.length>0&&result.testResults?.length===33&&result.reviewed&&state.auditAdditionalFiles>0&&queries<=3?'ok':'unconfirmed';
 }
