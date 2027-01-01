@@ -18,6 +18,9 @@ async function generate(prompt,max_tokens,ids=[],options={}){
   throw e;
  });
  balanceBlocked=false;
+ const choice=result?.choices?.[0];
+ if(choice?.finish_reason==='length'&&!choice.message?.tool_calls&&!choice.message?.refusal)
+  options.onPartial?.(choice.message?.content);
  return require('./studio-response').decode(result);
 }
 async function probeAI(){
@@ -161,6 +164,7 @@ module.exports.verify=async function(port){
   verifyStrategy().catch(()=>{state.strategy='failed'});
   verifyEngineering().catch(e=>{state.engineering=draftFailure(e.message)});
   verifyRepositoryAudit().catch(()=>{state.repositoryAudit='failed'});
+  verifyResearch().catch(()=>{state.researchRecovery='failed'});
   verifyBrowserBoot(call).catch(()=>{state.browser='failed'});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
@@ -400,4 +404,29 @@ async function verifyRepair(options={}){
  }});
  state.visualRepairQueries=queries;
  state.visualRepair=rolled&&result.rationale&&result.visual?.length===2&&result.files?.[file]?.includes('title="Enviar texto"')?'ok':'unconfirmed';
+}
+
+// Staging-only acceptance test. Force one short output and require a cited synthesis.
+async function verifyResearch(){
+ await profilePool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
+ const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-17-research-01') ON CONFLICT DO NOTHING");
+ if(!ticket.rowCount)return;
+ state.researchRecovery='running';
+ const path='urus-core/scan-enterprise.js';
+ const sha=env.RAILWAY_GIT_COMMIT_SHA;
+ const repo={catalog:async()=>({files:[path],sha}),read:async p=>{
+  if(p!==path)throw Error('scope');
+  return require('node:fs/promises').readFile(require('node:path').resolve(__dirname,'..',path),'utf8');
+ }};
+ let count=0,partial=false,resumed=false,visible;
+ const result=await orchestrate({repo,input:{mode:'explain',paths:[path],limit:3,goal:'Explica en español cómo se revisa Business Scan y qué validaciones tiene. Cita líneas exactas de urus-core/scan-enterprise.js.'},
+ guard:async()=>{},event:async()=>{},generate:async(prompt,budget,ids,options)=>{
+  count++;state.researchQueries=count;
+  if(count>1){
+   const facts=JSON.parse(prompt.slice(prompt.indexOf('{"goal"')));
+   resumed=facts.workingNotes.length>0;visible=facts;
+  }
+  return generate(prompt,count===1?48:budget,ids,{onPartial:text=>{partial=!!text;options.onPartial(text)}});
+ }});
+ state.researchRecovery=partial&&resumed&&!result.localOnly&&result.plan.includes(path+':L')&&!require('./studio-dialog-direction').missingCitations(result.plan,visible).length?'ok':'unconfirmed';
 }
