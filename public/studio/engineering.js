@@ -241,6 +241,38 @@ function showDiff(o,p){
   el(item,'small','Después');el(item,'pre',d.after||'Texto eliminado','add');
  }
 }
+function operations(out,row){
+ const m=row.metrics;
+ if(!m){el(out,'small','RUN · '+row.id.slice(0,8)+' · sin medición de consultas');return}
+ el(out,'small','RUN · '+row.id.slice(0,8)+'  /  '+m.queries+' de '+m.limit+' consultas IA · '+m.files.length+' archivos · '+m.rereads+' relecturas');
+ const report=el(out,'details','');
+ el(report,'summary','Autonomía · '+m.checks+' comprobaciones · '+m.retries+' reintentos');
+ el(report,'p','Rechazos del revisor · '+m.rejected+' | Referencias del índice pendientes · '+(m.unresolved??'sin medir')+' | Citas pendientes · '+(m.pendingCitations??'sin medir'));
+ el(report,'p','Herramientas · '+(Object.entries(m.tools).map(([k,n])=>k+' × '+n).join(' · ')||'ninguna'));
+ el(report,'pre',[...m.files,...m.missing.map(x=>'Pendiente · '+x)].join('\n')||'Sin lectura directa de archivos');
+ if(row.release==='active'){
+  const h=row.health;
+  el(out,'small','Tras el despliegue · BD '+(h?.db||'pendiente')+' · REPLAY '+(h?.replay||'pendiente')+' · navegador '+(h?.browser||'pendiente'));
+ }
+ const batch=lastStatus?.batch;
+ if(!batch)return;
+ const box=el(out,'details','');
+ el(box,'summary','Cierre · '+batch.passed+' logrados de '+batch.total+' evaluados · meta 8/10');
+ el(box,'p',(batch.threshold?'Umbral alcanzado. Revisa permisos, continuidad y autocorrección.':'Faltan '+(10-batch.total)+' evaluaciones para completar la muestra.')+(batch.missing.length?' Cobertura pendiente · '+batch.missing.join(', '):''));
+ if(row.assessment){el(box,'p',row.assessment.category+' · '+(row.assessment.success?'logrado':'no logrado'));return}
+ if(!['diagnosed','saved','failed','cancelled'].includes(row.state)||!row.dialog_project||/^STUDIO_QA/.test(row.dialog_project))return;
+ el(box,'p','Evalúa los diez encargos reales consecutivos, incluidos los fallos. Excluye ensayos. La calificación es definitiva.');
+ const select=el(box,'select','');select.setAttribute('aria-label','Tipo de encargo');
+ for(const c of ['investigación','visual','multiarchivo','backend','otro'])select.add(new Option(c,c));
+ for(const success of [true,false]){
+  if(success&&(row.state==='saved'?row.release!=='active':row.state!=='diagnosed'||row.proposal?.localOnly))continue;
+  el(box,'button',success?'Logrado sin Codex':'No logrado').onclick=safe(async()=>{
+   if(job?.id!==row.id||cursor!==null||!confirm(success?'¿Confirmas que verificaste el resultado y que Studio terminó sin ayuda de Codex?':'¿Registrar como encargo real no logrado?'))return;
+   const b=await api('/jobs/'+row.id+'/assessment',{category:select.value,success,independent:success,checked:success});
+   if(job?.id===row.id){lastStatus.batch=b;await follow(row.id)}
+  });
+ }
+}
 function render(){
  const frame=replayFrame(job,cursor),events=frame.events;map(events);
  $('state').textContent=cursor!==null?'REPLAY · solo lectura':job?.release&&cursor===null?releaseLabels[job.release]:job?.state==='review'&&!job.proposal?.rationale?'Propuesta antigua · requiere nueva revisión':states[job?.state]||'En espera';
@@ -290,8 +322,8 @@ function render(){
   }
  }else if(tab==='Actividad'){
   if(job){
-   const calls=events.filter(e=>['Coordinación','Generación','Interpretación','Coherencia'].includes(e.action)).length;
-   el(o,'small','RUN · '+job.id.slice(0,8)+'   /   '+calls+' consultas iniciadas');
+   if(cursor===null)operations(o,job);
+   else el(o,'small','REPLAY · '+events.length+' eventos visibles');
    el(o,'div',job.goal,'bubble');
    if(job.summary&&cursor===null)el(o,'small',job.summary.events+' eventos · '+job.summary.controls+' controles · '+job.summary.blocks+' bloqueos');
    if(cursor===null&&p?.previous){el(o,'button','Abrir versión anterior').onclick=safe(()=>follow(p.previous))}
@@ -421,9 +453,9 @@ function monitorRelease(id,remaining=36){
   try{
    const latest=await api('/jobs/'+id);
    if(job?.id!==id||cursor!==null)return;
-   if(latest.release==='active'){
+   if(latest.release==='active'&&latest.health?.db==='ok'&&latest.health?.replay==='ok'&&latest.health?.browser==='ok'&&latest.health?.checks>0){
     job=latest;render();await init();
-    note('Versión activa en pruebas. Recarga para ver los cambios.');return;
+    note('Versión, servidor y navegador verificados. Comprueba el cambio específico.');return;
    }
   }catch{}
   if(remaining>1)monitorRelease(id,remaining-1);
