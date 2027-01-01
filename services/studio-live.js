@@ -165,6 +165,7 @@ module.exports.verify=async function(port){
   verifyEngineering().catch(e=>{state.engineering=draftFailure(e.message)});
   verifyRepositoryAudit().catch(()=>{state.repositoryAudit='failed'});
   verifyResearch().catch(()=>{state.researchRecovery='failed'});
+  verifyCitations().catch(()=>{state.citationRecovery='failed'});
   verifyBrowserBoot(call).catch(()=>{state.browser='failed'});
   verifyRouting().catch(()=>{state.routing='failed'});
  }catch(e){state.replay=/^\d{3}$/.test(e.message)?e.message:'failed'}
@@ -429,4 +430,27 @@ async function verifyResearch(){
   return generate(prompt,count===1?48:budget,ids,{onPartial:text=>{partial=!!text;options.onPartial(text)}});
  }});
  state.researchRecovery=partial&&resumed&&!result.localOnly&&result.plan.includes(path+':L')&&!require('./studio-dialog-direction').missingCitations(result.plan,visible).length?'ok':'unconfirmed';
+}
+
+// Staging only. Seed a reference outside the initial excerpts, then require
+// a fresh, grounded answer from DeepSeek using the deployed source tree.
+async function verifyCitations(){
+ await profilePool.query('CREATE TABLE IF NOT EXISTS studio_validation_runs (name text PRIMARY KEY, created_at timestamptz DEFAULT now())');
+ const ticket=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-17-citations-01') ON CONFLICT DO NOTHING");
+ if(!ticket.rowCount)return;
+ state.citationRecovery='running';
+ const sha=env.RAILWAY_GIT_COMMIT_SHA,files=['urus-core/scan-enterprise.js','urus-core/scan.js'];
+ let read=false,seed=true;
+ const repo={inventorySupported:true,catalog:async()=>({sha,files}),read:async(p,rev)=>{
+  if(rev!==sha||!files.includes(p))throw Error('scope');
+  if(p===files[1])read=true;
+  return require('node:fs/promises').readFile(require('node:path').resolve(__dirname,'..',p),'utf8');
+ }};
+ state.citationQueries=0;
+ const result=await orchestrate({repo,input:{mode:'explain',goal:'¿Qué devuelve la ruta de listado de expedientes? Indica qué prueba HTTP falta.',verifyGoal:true,paths:[files[0]],limit:3},
+ guard:async()=>{},event:async()=>{},generate:async(...args)=>{
+  if(seed){seed=false;return 'Por comprobar en urus-core/scan.js:L13'}
+  state.citationQueries++;return generate(...args);
+ }});
+ state.citationRecovery=read&&result.reconstructed&&result.auditEvidence.some(x=>x.includes('urus-core/scan.js:L13'))?'ok':'unconfirmed';
 }
