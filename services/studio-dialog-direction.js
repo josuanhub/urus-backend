@@ -111,8 +111,8 @@ function missingCitations(answer,facts){
  const invalid=[];
  for(const [,path,first,last] of answer.matchAll(/([\w./-]+\.(?:[cm]?js|html|css|md)):(?:L)?(\d+)(?:[-–]L?(\d+))?/g)){
   const section=facts.context[path];
-  const valid=+first>0&&+(last||first)>=+first&&section?.blocks.some(b=>+first>=b.first&&+(last||first)<=b.last);
-  if(!valid&&![...facts.calls,...facts.mounts].some(s=>String(s).includes(path+':L'+first)&&!last))invalid.push(path+':L'+first);
+  const valid=+first>0&&+(last||first)>=+first&&section?.blocks.some(b=>+first>=b.first&&+(last||first)<=(typeof b.code==='string'?Math.min(b.last,b.first+b.code.split('\n').length-1):b.last));
+  if(!valid&&![...facts.calls,...facts.mounts].some(s=>String(s).split(/\s/)[0]===path+':L'+first&&!last))invalid.push(path+':L'+first);
  }
  return invalid;
 }
