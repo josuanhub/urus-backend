@@ -461,10 +461,23 @@ async function verifyCitations(){
 
 // One paid, isolated exercise. Fixtures and QA runs never enter the operator's score.
 async function exercise18(call){
- const claimed=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-18-operations-01') ON CONFLICT DO NOTHING");
- if(!claimed.rowCount)return;
- state.continuity='running';
  const project='STUDIO_QA_18',file='urus-core/scan.js';
+ const resumePath='/resume?project='+project;
+ const past=await profilePool.query(`SELECT id FROM studio_engineering_jobs
+  WHERE dialog_project=$1 AND state='diagnosed' AND metrics IS NOT NULL
+  AND COALESCE(proposal->>'localOnly','false')='false'
+  ORDER BY created_at DESC LIMIT 2`,[project]);
+ const history=await call(resumePath);
+ const old=await Promise.all(past.rows.map(r=>call('/jobs/'+r.id)));
+ const initial=old.find(j=>j.goal.startsWith('Explica GET')&&j.metrics?.files.includes(file));
+ const follow=old.find(j=>j.goal.startsWith('Profundiza')&&j.metrics?.files.includes(file)&&j.events.some(e=>e.action==='Memoria técnica'));
+ if(initial&&follow&&history.id===follow.id&&history.messages?.some(t=>t.content===initial.goal)){
+  state.continuity='ok';state.memorySource='restored';state.memoryRevision=follow.metrics.revision?.slice(0,9);
+  state.measuredQueries=[initial.metrics.queries,follow.metrics.queries];return;
+ }
+ const claimed=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-18-operations-02') ON CONFLICT DO NOTHING");
+ if(!claimed.rowCount){state.continuity='unconfirmed';return}
+ state.continuity='running';
  async function job(goal,mode,limit){
   const {id}=await call('/jobs',{project,mode,goal,limit,confirmed:true,paths:[file]});
   for(let i=0;i<60;i++){
@@ -474,15 +487,16 @@ async function exercise18(call){
   }
   throw Error('timeout');
  }
- const first=await job('Explica GET /scans en urus-core/scan.js. Solo lectura. Cita la línea.', 'explain',2);
+ const first=initial&&history.id===initial.id?initial:await job('Explica GET /scans en urus-core/scan.js. Solo lectura. Cita la línea.', 'explain',2);
  const resume=await call('/resume?project='+project);
  const second=await job('Profundiza en la investigación anterior de Business Scan. Revisa en urus-core/scan.js cómo se lista el expediente. Solo lectura, sin cambios.', 'auto',3);
  state.continuity=first.state==='diagnosed'&&first.metrics?.files.includes(file)&&resume.id===first.id&&second.state==='diagnosed'&&second.events.some(e=>e.action==='Memoria técnica')&&second.metrics?.files.includes(file)&&!second.proposal?.localOnly?'ok':'unconfirmed';
+ state.memorySource=initial&&initial.id===first.id?'resumed':'live';state.memoryRevision=second.metrics?.revision?.slice(0,9);
  state.measuredQueries=[first.metrics?.queries,second.metrics?.queries];
 }
 async function pair18(){
  const claimed=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-18-pair-01') ON CONFLICT DO NOTHING");
- if(!claimed.rowCount)return;
+ if(!claimed.rowCount){state.pair='previous-run';return}
  state.pair='running';
  const a='services/total.js',b='public/total.js';
  const files={[a]:'function total(a,b){return a-b}',[b]:'function label(n){return "Error "+n}'};
