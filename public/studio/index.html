@@ -894,7 +894,6 @@
         <span></span><span></span><span></span><span></span><span></span>
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
-      <select id="studio-voice" aria-label="Voz en español" title="Voz de lectura en este dispositivo"><option value="">Voz automática</option></select>
       <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
       <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
     </div>
@@ -907,6 +906,11 @@
     📎 Adjuntar imagen o PDF · Claude procesa los adjuntos
   </div>
 <input type="file" multiple id="hidden-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(event)">
+      </div>
+      <div id="voice-options" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0">
+        <label for="studio-voice" style="font-size:12px;color:var(--text2)">Voz</label>
+      <select id="studio-voice" aria-label="Voz en español" title="Voz de lectura en este dispositivo"><option value="">Voz automática</option></select>
+        <button type="button" id="sample-voice" class="tool-btn">Probar voz</button>
       </div>
       <div id="input-wrapper">
         <textarea id="input" placeholder="Cuéntame qué estás pensando…" onkeydown="handleKey(event)" oninput="updateCount()"></textarea>
@@ -1876,16 +1880,27 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
   const voiceMenu=byId('studio-voice');
   let voicePreference='';
   try{voicePreference=localStorage.getItem('studio-voice-es')||''}catch{}
-  function loadSpanish(){
+  function preferredVoices(){
    const voices=spanishVoices(window.speechSynthesis?.getVoices()||[]);
+   const google=voices.find(v=>/google/i.test(v.name));
+   return google?[google,...voices.filter(v=>v!==google)]:voices;
+  }
+  function loadSpanish(){
+   const voices=preferredVoices();
    voiceMenu.replaceChildren(new Option('Auto · '+(voices[0]?.name||'Español'),''));
    for(const v of voices)voiceMenu.add(new Option(v.name+' · '+v.lang,v.voiceURI||v.name));
    if(voices.some(v=>(v.voiceURI||v.name)===voicePreference))voiceMenu.value=voicePreference;
    return voices;
   }
   voiceMenu.onchange=()=>{
+   if(currentUtterance)stopTTS();
    voicePreference=voiceMenu.value;
    try{localStorage.setItem('studio-voice-es',voicePreference)}catch{}
+  };
+  byId('sample-voice').onclick=()=>{
+   const voices=loadSpanish();
+   if(!voices.length)return showNotif('El navegador no ofrece voces en español. Instala una voz española en el sistema o prueba otro navegador.');
+   speakText('Hola, Josuán. Soy URUS Studio. Revisemos el objetivo y las pruebas de tu proyecto.');
   };
   function speakText(text,finished){
 
@@ -1901,10 +1916,11 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
     if(paused){advance=()=>next(retry);return}
     if(i===pieces.length){stopTTS();finished?.();return}
     const u=currentUtterance=new SpeechSynthesisUtterance(pieces[i]);
-    const voices=spanishVoices(synth.getVoices());
+    const voices=preferredVoices();
     const chosen=voices.find(v=>(v.voiceURI||v.name)===voicePreference)||voices[0];
     u.voice=(retry?voices.find(v=>v.localService&&v!==chosen):chosen)||null;
-    u.lang=u.voice?.lang||'es-ES';u.rate=0.98;u.pitch=1;
+    if(retry)showNotif('La voz seleccionada falló. Reintentando con '+(u.voice?.name||'la voz predeterminada')+'.');
+    u.lang=u.voice?.lang||'es-ES';u.rate=0.96;u.pitch=voicePreference?1:0.9;
     byId('tts-label').textContent=(u.voice?.name||'Español')+' · '+(i+1)+' de '+pieces.length;
     u.onend=()=>{if(id===speechId&&currentUtterance===u){i++;next()}};
     u.onerror=e=>{
@@ -2022,6 +2038,6 @@ function renderPendingFiles() {
 }
 
 </script>
-<script src="engineering.js?v=27"></script>
+<script src="engineering.js?v=18-1"></script>
 </body>
 </html>
