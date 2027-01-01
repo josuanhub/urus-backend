@@ -74,8 +74,12 @@ module.exports = function osRouter({ pool, openai }) {
   router.use('/reveal', require('./reveal.routes')({ pool }));
   router.use('/enterprise', require('./enterprise')(pool));
   router.use(require('./studio-auth'));
-  if(process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66' && process.env.RAILWAY_GIT_COMMIT_MESSAGE?.trim()==='URUS piloto · urus-core/routes.js'){
-    require('./pilot').smoke().catch(()=>console.warn('URUS_GATE_TEST failed'));
+  if(process.env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'){
+    const pilot=require('./pilot-flow');
+    pilot.mount(router,pool);
+    if(process.env.RAILWAY_GIT_COMMIT_MESSAGE?.trim()==='URUS piloto · urus-core/routes.js'){
+      pilot.run(pool,'741ae648-a5c0-46cd-adcb-84ae4c9cbcff').catch(e=>console.warn('URUS_FLOW_TEST',e.code||'DB_ERROR'));
+    }
   }
   // Los encargos de ingeniería tienen su propio ciclo de vida, independiente de os_runs.
   require('../services/studio-live').install(router);
