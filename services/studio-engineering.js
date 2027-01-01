@@ -286,7 +286,7 @@ async function orchestrate(opts){
   if(answer.error)throw Error('Studio no pudo contestar. '+answer.error);
   return {kind:'chat',report:true,objective:prior.objective||input.goal,plan:answer.reply,evidence:[]};
  }
- const scanRequest=/\b(?:business[ -]?scan|scan)\b/i.test(input.goal);
+ const scanRequest=/\b(?:business[ -]?scan|scan)\b/i.test(input.goal+' '+(prior?.objective||''));
  const runScan=scanRequest&&/^(?:por favor[, ]+)?(?:ejecuta|corre|lanza|haz) (?:las |los )?(?:pruebas|tests|pruebas de comportamiento) (?:de |del )?business[ -]?scan[. !]*$/i.test(input.goal.trim());
  if(runScan){
   await guard();
@@ -597,18 +597,23 @@ function formatProfileStatus(h,problem){
    }
    await guard();
    if(input.verifyGoal&&repo.inventorySupported){
-    const recover=async canRetry=>{
-     const r=await require('./studio-dialog-audit').recover({facts,generate,event,guard,canRetry});
-     await guard();
+    const missing=Direction.missingCitations(answer,facts);
+    const uncited=Object.keys(facts.context).length&&!/[.](?:[cm]?js|html|css|md):L\d+/.test(answer);
+    if(missing.length||uncited){
+     const audit=require('./studio-dialog-audit');
+     const restored=await audit.restore({facts,refs:missing,repo,sha:base.sha,files:readableFiles,event,guard});
+     let r;
+     for(let k=0;k<=1;k++){
+      const canRetry=i+k<limit;
+      r=await audit.recover({facts:restored,generate,event,guard,canRetry});
+      await guard();
+      if(r.reconstructed||!canRetry||!r.retryable)break;
+     }
      return {...local,...r,kind:'audit',evidence:[...r.auditEvidence,...local.evidence]};
-    };
-    if(i>=limit){
-     if(Direction.missingCitations(answer,facts).length)return recover(false);
-     return {...local,plan:answer,reviewed:false};
     }
+    if(i>=limit)return {...local,plan:answer,reviewed:false};
     const checked=await Direction.review({answer,facts,generate,event,guard});
     await guard();
-    if(!checked.reviewed&&Direction.missingCitations(answer,facts).length)return recover(i+1<limit);
     return {...local,...checked};
    }
    return {...local,plan:answer};
