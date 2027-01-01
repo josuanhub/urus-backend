@@ -26,8 +26,12 @@ function meter(repo,generate,limit,guard){
  }
  return {repo:tracked,generate:ask,tool,data,snapshot};
 }
+function continuation(goal){
+ const q=goal.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[¿?!.,]/g,' ').replace(/\s+/g,' ').trim();
+ return /^(?:y )?(?:eso (?:que falta )?)?(?:tu )?(?:lo )?puedes? (?:tu )?(?:resolver|arreglar|comprobar|verificar|solucionar|revisar)(?:lo)?(?: tu)?(?: eso| lo que falta| lo pendiente)?(?: por favor)?$/.test(q);
+}
 function previous(rows,goal){
- const follow=/anterior|pasaste por alto|pasando por alto|profundiza|contin[uú]a|retoma|pendiente|lagunas|contrasta|revisa cr[ií]ticamente|recu[eé]rdame/i.test(goal);
+ const follow=continuation(goal)||/anterior|pasaste por alto|pasando por alto|profundiza|contin[uú]a|retoma|pendiente|lagunas|contrasta|revisa cr[ií]ticamente|recu[eé]rdame/i.test(goal);
  const history=rows.map(r=>({revision:r.revision,files:(r.files||[]).filter(readable).slice(0,10),objective:r.objective,conclusion:r.conclusion,refs:r.refs}))
   .filter(v=>!sensitive([v.objective,v.conclusion,...(v.refs||[])].join("\n")));
  const paths=follow?[...new Set(history.flatMap(h=>h.files))].slice(0,6):[];
@@ -55,13 +59,13 @@ function score(rows){
 function gaps(answer,files,context){
  const todo=new Set();
  for(const line of answer.split('\n')){
-  if(!/no (?:vi|inspeccion|le[ií]|verifi|comprob|se (?:ley|inspeccion|verific))|pendiente|falta (?:leer|verificar|inspeccionar)|sin (?:leer|revisar|inspeccionar)/i.test(line))continue;
+  if(!/no (?:vi|inspeccion|le[ií]|verifi|comprob|se (?:ley|inspeccion|verific))|pendiente|no (?:est[aá]|aparece) en (?:el )?contexto|falta (?:leer|verificar|inspeccionar)|sin (?:leer|revisar|inspeccionar)/i.test(line))continue;
   for(const [name] of line.matchAll(/[\w./-]+\.(?:[cm]?js|html|css|md)\b/g)){
    const found=files.filter(p=>(p===name||!name.includes('/')&&p.endsWith('/'+name))&&readable(p));
-   if(found.length===1&&!context[found[0]])todo.add(found[0]);
+   if(found.length===1&&(!context[found[0]]||context[found[0]].partial))todo.add(found[0]);
    if(todo.size>=3)return [...todo];
   }
  }
  return [...todo];
 }
-module.exports={gaps,meter,previous,assess,score};
+module.exports={continuation,gaps,meter,previous,assess,score};

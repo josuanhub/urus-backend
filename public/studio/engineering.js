@@ -484,7 +484,7 @@ $('history').onchange=safe(async()=>{if($('history').value){watch=null;parentJob
 $('refresh').onclick=safe(init);
 $('mic').onclick=()=>toggleMic($('goal'),$('mic'));
 $('quiet').onclick=stopTTS;
-$('say').onclick=()=>speakText(job?.proposal?.plan||$('detail').textContent);
+$('say').onclick=()=>speakText(spokenResult(job?.proposal?.plan||$('detail').textContent,job?.proposal));
 let deployment='',watch=null,working=false,lastContext='',lastAudit=null,thread=0;
 const input=document.getElementById('input'),dock=document.getElementById('studio-dock');
 function attach(){
@@ -495,6 +495,30 @@ function attach(){
 function say(t,details=''){
  addMessage('assistant',t,true,details);
  history.push({role:'assistant',content:t.slice(0,20000)});remember();
+}
+function spokenResult(text,proposal){
+ const body=String(text||'').split(/\n\s*(?:#+\s*)?\**EVIDENCIA\b/i)[0]
+  .replace(/\*\*/g,'').replace(/^#+\s*/gm,'').trim();
+ if(proposal?.localOnly)return 'Pude revisar parte del código, pero el análisis quedó incompleto. No hice cambios.';
+ const tech=/[\x60{}]|(?:[\w.-]+\/)+[\w.-]+|\.([cm]?js|html|css|md)\b|:L\d+|verifiedTools|QuickJS|snapshot\(|operations\(|\b(?:SQL|POST|HTTP|GET|DELETE)\b/i;
+ const clean=body.split(/\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚ¿¡])/)
+  .map(l=>l.trim().replace(/^(?:veredicto|conclusión|resumen ejecutivo|hecho)\s*[:·]\s*/i,''))
+  .filter(l=>l.length>8&&!tech.test(l)&&!/^([#|*-]|informe (?:final|técnico)|clasificación epistémica|rectificación al|fuentes|segunda lectura|evidencia|lectura estática|hechos verificados)/i.test(l));
+ let brief='';
+ for(const line of clean.slice(0,3)){
+  if(brief.length+line.length>570)break;
+  brief+=(brief?' ':'')+line;
+ }
+ return brief||'No tengo una conclusión clara todavía. Dejé lo que pude comprobar en los detalles.';
+}
+function restoreTurn(m,detail=''){
+ let text=m.content;
+ if(m.role==='assistant'&&/EVIDENCIA|Informe final|:L\d+|QuickJS|verifiedTools|INVESTIGACIÓN SOLICITADA/i.test(text)){
+  const brief=spokenResult(text);
+  if(brief!==text)detail=[text,detail].filter(Boolean).join('\n\n');
+  text=brief;
+ }
+ history.push({role:m.role,content:text});addMessage(m.role,text,true,detail,true);
 }
 function reportJob(){
  if(!watch||job?.id!==watch||['running','saving'].includes(job.state))return;
@@ -518,13 +542,22 @@ function reportJob(){
   t=parts.shift().replace(/^#+\s*/gm,'').replace(/\*\*/g,'').trim();
   if(p.kind==='browser'){tab='Vista previa';render();revealReview()}
   if(p.kind==='audit'){
-   if(p.testResults?.length&&!p.reconstructed&&!p.localOnly&&!p.contrasts)t+='\n\nPasaron '+p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.';
+   if(p.testResults?.length)parts.push(p.testResults.length+' comprobaciones parciales. Consulta Pruebas para verlas.');
    tab='Archivo';render();revealReview();
   }
   if(p.kind==='strategy'){note(p.reviewed?'Criterio revisado · consulta las fuentes':'Revisión pendiente · comprueba las fuentes')}
   if(p.kind==='tests'){tab='Pruebas';render();revealReview();note('Pruebas aisladas · servicios simulados')}
   if(p.sources?.length)parts.push('Fuentes leídas · '+p.base.slice(0,9)+'\n'+p.sources.join(' · '));
   detail=[...parts,...p.evidence].join('\n');
+ }
+ if(job.state==='diagnosed'&&p?.report&&!['chat','clarify','memory','browser','tests'].includes(p.kind)){
+  const brief=spokenResult(t,p);
+  if(brief!==t)detail=t+'\n\n'+detail;
+  t=brief;
+ }
+ if(job.state==='review'){
+  detail=t+'\n\n'+detail;
+  t=spokenResult(p.plan,p)+'\n\nPreparé un borrador. Puedes comparar los cambios antes de aprobar. Aún no lo guardé.';
  }
  const model=job.events.find(e=>e.action==='Modelo');
  say(t,(model?model.note+'\n':'')+detail)
@@ -563,8 +596,8 @@ function summarizeTask(task){
  const lines=[head];
  if(p?.report){
   lines.push(p.kind==='chat'?'Conversación · sin edición':p.kind==='clarify'?'Falta precisar el objetivo':p.localOnly?'Inspección local · análisis incompleto':'Informe de solo lectura');
-  lines.push((p.plan||'').slice(0,550));
-  if(p.sources?.length)lines.push('Fuentes · '+p.sources.slice(0,3).join(', '));
+  lines.push(spokenResult(p.plan,p));
+  
  }else if(p?.diff?.length){
   lines.push(task.state==='review'?'Borrador pendiente de aprobación. Sin guardar.':releaseLabels[task.release]||states[task.state]);
   lines.push('Cambios · '+[...new Set(p.diff.map(d=>d.path))].join(', '));
@@ -611,7 +644,7 @@ window.restoreStudioDialog=()=>{
      !ctx.turns.every(m=>['user','assistant'].includes(m?.role)&&typeof m.content==='string'))return false;
   showNotif('Historial recuperado de '+currentProject);
   lastContext=ctx.objective||'';
-  for(const m of ctx.turns){history.push(m);addMessage(m.role,m.content,true,'',true)}
+  for(const m of ctx.turns){restoreTurn(m)}
   return true;
  }catch{return false}
 };
@@ -630,7 +663,7 @@ window.restoreProject=async()=>{
     const parts=m.content.split('INVESTIGACIÓN SOLICITADA');
     detail=parts.shift().trim();m.content=parts.join('\n').trim();
    }
-   history.push(m);addMessage(m.role,m.content,true,detail,true);
+   restoreTurn(m,detail);
   }
   remember();
   const msgs=document.getElementById('messages');msgs.scrollTop=msgs.scrollHeight;
