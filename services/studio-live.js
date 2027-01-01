@@ -6,7 +6,7 @@ const runner=require('./studio-runner');
 const roles=require('../urus-core/role-pack');
 const {callModel}=require('../urus-gateway');
 const {Pool}=require('pg');
-const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.7',db:'pending',github:'pending',ai:'pending',checks:0};
+const state={version:env.RAILWAY_GIT_COMMIT_SHA?.slice(0,9),release:'1.8',db:'pending',github:'pending',ai:'pending',checks:0};
 const staging=env.RAILWAY_ENVIRONMENT_ID==='3c5a4d63-d7b5-4850-af38-62cb4db2dd66'&&env.RAILWAY_SERVICE_ID==='d3ef19e2-8462-47a1-ad39-e5977e5741f0';
 let model=env.FACTORY_DEEPSEEK_MODEL||'deepseek-flash';
 let balanceBlocked=false;
@@ -52,7 +52,7 @@ async function start(router){
  profilePool=pool;
  state.db='ok';
  mount(router,pool,generate,repo,()=>deploymentProof,()=>({
-  db:state.db,ai:state.ai,checks:state.checks,replay:state.replay
+  db:state.db,ai:state.ai,checks:state.checks,replay:state.replay,browser:state.browser
  }),verifyBrowser);
 }
 let deploymentProof,claimTest,profilePool,localPort;
@@ -377,6 +377,10 @@ async function verifyBrowserBoot(call){
   state.browserRollback=!!p?.rolledBack&&p.visual.every(v=>v.baselineDifference<=1);
   state.browserDetected=p?.detected?.length||0;
   state.browser=job.state==='diagnosed'&&state.browserHTTP===4&&state.browserViews.length===2&&state.browserRollback&&state.browserDetected>=2?'ok':'unconfirmed';
+  if(state.browser==='ok'){
+   exercise18(call).catch(()=>{state.continuity='failed'});
+   pair18().catch(()=>{state.pair='failed'});
+  }
   if(state.browser==='ok')verifyRepair().catch(e=>{state.visualRepair='failed';state.visualRepairStage=draftFailure(e.message)});
   if(state.browser!=='ok')state.browserStage=job.events.at(-1)?.note?.match(/^(?:Prueba de navegador · [a-z]+|Prueba base|Prueba HTTP fallida|Prueba de restauración visual|Prueba sin detección)/)?.[0]||'other';
   return;
@@ -453,4 +457,40 @@ async function verifyCitations(){
   state.citationQueries++;return generate(...args);
  }});
  state.citationRecovery=read&&result.reconstructed&&result.auditEvidence.some(x=>x.includes('urus-core/scan.js:L13'))?'ok':'unconfirmed';
+}
+
+// One paid, isolated exercise. Fixtures and QA runs never enter the operator's score.
+async function exercise18(call){
+ const claimed=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-18-operations-01') ON CONFLICT DO NOTHING");
+ if(!claimed.rowCount)return;
+ state.continuity='running';
+ const project='STUDIO_QA_18',file='urus-core/scan.js';
+ async function job(goal,mode,limit){
+  const {id}=await call('/jobs',{project,mode,goal,limit,confirmed:true,paths:[file]});
+  for(let i=0;i<60;i++){
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   const j=await call('/jobs/'+id);
+   if(j.state!=='running')return j;
+  }
+  throw Error('timeout');
+ }
+ const first=await job('Explica GET /scans en urus-core/scan.js. Solo lectura. Cita la línea.', 'explain',2);
+ const resume=await call('/resume?project='+project);
+ const second=await job('Profundiza en la investigación anterior de Business Scan. Revisa en urus-core/scan.js cómo se lista el expediente. Solo lectura, sin cambios.', 'auto',3);
+ state.continuity=first.state==='diagnosed'&&first.metrics?.files.includes(file)&&resume.id===first.id&&second.state==='diagnosed'&&second.events.some(e=>e.action==='Memoria técnica')&&second.metrics?.files.includes(file)&&!second.proposal?.localOnly?'ok':'unconfirmed';
+ state.measuredQueries=[first.metrics?.queries,second.metrics?.queries];
+}
+async function pair18(){
+ const claimed=await profilePool.query("INSERT INTO studio_validation_runs(name) VALUES('studio-18-pair-01') ON CONFLICT DO NOTHING");
+ if(!claimed.rowCount)return;
+ state.pair='running';
+ const a='services/total.js',b='public/total.js';
+ const files={[a]:'function total(a,b){return a-b}',[b]:'function label(n){return "Error "+n}'};
+ const repo={catalog:async()=>({sha:env.RAILWAY_GIT_COMMIT_SHA,files:[a,b]}),read:async p=>files[p]};
+ const guard=async()=>{};
+ const m=require('./studio-dialog-operations').meter(repo,generate,4,guard);
+ const r=await orchestrate({repo:m.repo,generate:m.generate,guard,event:guard,input:{meter:m,mode:'edit',paths:[a,b],limit:4,verifyGoal:true,goal:'Corrección multiarchivo. En services/total.js total(a,b) debe sumar a+b. En public/total.js label(n) debe devolver "Total "+n. Conserva ambas funciones puras. Incluye pruebas fn total con args [4,3] expected 7 y fn label con args [7] expected "Total 7".'}});
+ const checks=await require('./studio-checks').check(r.files,[{path:a,fn:'total',args:[4,3],expected:7},{path:b,fn:'label',args:[7],expected:'Total 7'}]);
+ state.pairQueries=m.snapshot().queries;
+ state.pair=r.rationale&&checks.filter(c=>c.startsWith('QuickJS')).length===2?'ok':'unconfirmed';
 }
