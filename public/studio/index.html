@@ -669,7 +669,7 @@
     color: var(--text2);
   }
 
-  #tts-bar.visible { display: flex; }
+  #tts-bar.visible { display: flex; flex-wrap:wrap; } #studio-voice { max-width: min(220px, 65vw); min-width:0; border:1px solid var(--border); border-radius:6px; padding:5px; color:inherit; background:var(--bg3); font-size:12px } #tts-label { overflow-wrap:anywhere }
 
   #stop-tts-btn {
     background: none;
@@ -894,6 +894,7 @@
         <span></span><span></span><span></span><span></span><span></span>
       </div>
       <span id="tts-label">Reproduciendo respuesta...</span>
+      <select id="studio-voice" aria-label="Voz en español" title="Voz de lectura en este dispositivo"><option value="">Voz automática</option></select>
       <button id="pause-voice" class="top-btn" onclick="pauseVoice()">Pausar</button>
       <button id="stop-tts-btn" onclick="stopTTS()">DETENER</button>
     </div>
@@ -1864,6 +1865,28 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
    if(paused)speechSynthesis.pause();
    else{speechSynthesis.resume();if(advance){const next=advance;advance=null;next()}}
   }
+  function spanishVoices(list){
+   const rank=v=>{
+    const male=/\b(?:male|masculin[oa]|jorge|juan|diego|pablo|carlos|miguel|andrés|andres|álvaro|alvaro|raul|raúl|enrique|damián|damian|javier|pedro|antonio|alonso|gonzalo|sergio|martín|martin|rodrigo|manuel|guillermo|mateo|alejandro)\b/i.test(v.name);
+    const google=/google/i.test(v.name);
+    return (male?100:0)+(google?40:0)+(/^es[-_]ES$/i.test(v.lang)?8:0)+(/natural|premium|enhanced/i.test(v.name)?5:0);
+   };
+   return list.filter(v=>/^es(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>rank(b)-rank(a));
+  }
+  const voiceMenu=byId('studio-voice');
+  let voicePreference='';
+  try{voicePreference=localStorage.getItem('studio-voice-es')||''}catch{}
+  function loadSpanish(){
+   const voices=spanishVoices(window.speechSynthesis?.getVoices()||[]);
+   voiceMenu.replaceChildren(new Option('Auto · '+(voices[0]?.name||'Español'),''));
+   for(const v of voices)voiceMenu.add(new Option(v.name+' · '+v.lang,v.voiceURI||v.name));
+   if(voices.some(v=>(v.voiceURI||v.name)===voicePreference))voiceMenu.value=voicePreference;
+   return voices;
+  }
+  voiceMenu.onchange=()=>{
+   voicePreference=voiceMenu.value;
+   try{localStorage.setItem('studio-voice-es',voicePreference)}catch{}
+  };
   function speakText(text,finished){
 
    stopMic();stopTTS();
@@ -1878,9 +1901,11 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
     if(paused){advance=()=>next(retry);return}
     if(i===pieces.length){stopTTS();finished?.();return}
     const u=currentUtterance=new SpeechSynthesisUtterance(pieces[i]);
-    const voices=synth.getVoices().filter(v=>/^es/i.test(v.lang));
-    if(!retry){u.voice=voices.find(v=>v.localService&&v.lang==='es-PR')||voices.find(v=>v.localService)||voices[0]||null;u.lang=u.voice?.lang||'es-ES'}
-    byId('tts-label').textContent='URUS · '+(i+1)+' de '+pieces.length;
+    const voices=spanishVoices(synth.getVoices());
+    const chosen=voices.find(v=>(v.voiceURI||v.name)===voicePreference)||voices[0];
+    u.voice=(retry?voices.find(v=>v.localService&&v!==chosen):chosen)||null;
+    u.lang=u.voice?.lang||'es-ES';u.rate=0.98;u.pitch=1;
+    byId('tts-label').textContent=(u.voice?.name||'Español')+' · '+(i+1)+' de '+pieces.length;
     u.onend=()=>{if(id===speechId&&currentUtterance===u){i++;next()}};
     u.onerror=e=>{
      if(id!==speechId||currentUtterance!==u)return;
@@ -1938,7 +1963,7 @@ async function handleSelfEdit(instruction, previewOnly, targetFile) {
 
 
   // Preload voices
-  if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=loadSpanish;loadSpanish()}
 
 function handleFileDrop(event) {
   event.preventDefault();
