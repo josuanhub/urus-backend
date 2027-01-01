@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Conexiones · URUS Studio</title>
+<style>
+body{background:#101520;color:#eff4ff;font:16px/1.5 system-ui;margin:6vh auto;padding:0 20px;max-width:780px}
+a,small{color:#86daca}p,output{color:#c5d2e4}section{border-top:1px solid #344054;padding:16px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+strong{min-width:170px}button,input{font:inherit;border-radius:8px;padding:9px 14px;border:1px solid #537482;background:#192536;color:white}button{cursor:pointer}button:hover{background:#245061}input{width:100%;box-sizing:border-box;margin:8px 0 16px}output{font-size:14px}
+</style>
+<main><a href="/studio/">← Studio</a><h1>Conexiones de Google</h1>
+<small>URUS · Entorno de pruebas · Solo lectura</small>
+<p>Selecciona tu cuenta en Google. Cada prueba consulta como máximo un identificador o el perfil de Gmail. Los permisos de lectura pueden ser más amplios. El token solo se utiliza en esta página y no se entrega a los agentes.</p>
+<label>ID público de cliente web de Google<input id="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+<p id="notice" role="status">Cargando Google…</p><div id="apps"></div>
+<p>Para retirar el acceso, abre <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Conexiones de Google</a>.</p></main>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+'use strict';
+const config=[
+ ['Gmail','gmail.metadata','gmail.googleapis.com/gmail/v1/users/me/profile?fields=messagesTotal'],
+ ['Drive','drive.metadata.readonly','www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)'],
+ ['Calendar','calendar.calendarlist.readonly','www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=1&fields=items(id)'],
+ ['Contactos','contacts.readonly','people.googleapis.com/v1/people/me/connections?personFields=names&pageSize=1&fields=connections(resourceName)'],
+ ['Tasks','tasks.readonly','tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=1&fields=items(id)'],
+ ['Docs','drive.metadata.readonly','www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)&q=mimeType%3D%27application%2Fvnd.google-apps.document%27'],
+ ['Sheets','drive.metadata.readonly','www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)&q=mimeType%3D%27application%2Fvnd.google-apps.spreadsheet%27'],
+ ['Slides','drive.metadata.readonly','www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)&q=mimeType%3D%27application%2Fvnd.google-apps.presentation%27']
+];
+const notice=document.getElementById('notice'),input=document.getElementById('client');
+const ready=location.origin==='https://lucid-consideration-studio-pruebas.up.railway.app'&&window.google?.accounts?.oauth2;
+notice.textContent=ready?'Usa el ID de URUS. Nunca introduzcas un secreto. Docs, Sheets y Slides comprueban solo metadatos por Drive.':'Google no disponible en este origen.';
+for(const [name,permission,url] of config){
+ const row=document.createElement('section'),label=document.createElement('strong'),button=document.createElement('button'),out=document.createElement('output');
+ label.textContent=name;button.textContent='Autorizar y probar';button.disabled=!ready;
+ out.textContent='Sin verificar';row.append(label,button,out);document.getElementById('apps').append(row);
+ input.addEventListener('input',()=>out.textContent='Sin verificar');
+ button.onclick=()=>{
+ const id=input.value.trim(),scope='https://www.googleapis.com/auth/'+permission;
+ if(!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(id)){out.textContent='Falta el ID web válido';return}
+ button.disabled=true;input.disabled=true;out.textContent='Esperando a Google…';
+ const finish=s=>{out.textContent=s;button.disabled=false;input.disabled=false};
+ try{ready.initTokenClient({client_id:id,scope,include_granted_scopes:false,prompt:'select_account',
+ error_callback:()=>finish('Ventana cerrada o bloqueada'),
+ callback:async r=>{
+ if(!r.access_token||!ready.hasGrantedAllScopes(r,scope))return finish('Permiso no concedido');
+ try{
+ const res=await fetch('https://'+url,{headers:{Authorization:'Bearer '+r.access_token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+ finish(res.ok?'Lectura verificada · '+new Date().toLocaleTimeString():res.status===403?'Revisa API y permisos':'Error HTTP '+res.status);
+ }catch{finish('No se pudo verificar la conexión')}
+ }}).requestAccessToken()}catch{finish('Revisa la configuración web')}
+ };
+}
+</script></html>
