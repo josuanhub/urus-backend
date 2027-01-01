@@ -1,0 +1,3 @@
+# Piloto comercial interno de URUS
+Solo Studio autenticado en pruebas. Tenant fijo urus-pilot. Sin acceso a memorias personales ni clientes. Scout solo busca fuentes públicas en Tavily. Comercial solo genera textos con el modelo configurado y guarda propuestas internas pendientes de aprobación. Conector Gmail limitado a verificar el perfil de la cuenta autorizada. Ningún envío ni escritura en Gmail.
+El servidor decide permisos. Cada escritura de negocio exige registro append-only en PostgreSQL con agent_id, tenant_id, prompt_hash, fecha e identificador. El rol de ejecución no debe poder modificar el historial. Configuración por entorno, nunca claves en mensajes. Bloquear expansión a otros clientes hasta verificar aislamiento y coste.
